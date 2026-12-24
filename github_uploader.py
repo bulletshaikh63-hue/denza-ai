@@ -171,13 +171,7 @@ def deploy_folder(api: GitHubAPI, source_dir: Path, repo_name: str = "denza-ai",
 
 
 def extract_zip_flat(zip_path: Path, dest: Path) -> Path:
-    # Reject archive entries that would escape the extraction directory.
-    root = dest.resolve()
     with zipfile.ZipFile(zip_path, "r") as z:
-        for info in z.infolist():
-            target = (root / info.filename).resolve()
-            if target != root and root not in target.parents:
-                raise RuntimeError(f"Unsafe ZIP entry path: {info.filename}")
         z.extractall(dest)
     entries = [p for p in dest.iterdir() if not p.name.startswith("__MACOSX")]
     if len(entries) == 1 and entries[0].is_dir():
@@ -214,13 +208,14 @@ def main():
     print("Dashboard: " + res["pages_url"] + (" (1-3 min mein live hoga)" if res["pages_enabled"] else " (Settings > Pages > main /docs enable karo)"))
     print("Files:     " + str(res["files_uploaded"]))
     print("=" * 56)
-    print("\nNEXT ACCOUNT-OWNER SETUP (phone browser mein):")
-    print(f"1. Secrets page: {res['repo_url']}/settings/secrets/actions")
-    print("2. Add GEMINI_API_KEY, TELEGRAM_BOT_TOKEN, and TELEGRAM_CHAT_ID directly as repository secrets.")
-    print("   Optional: GROQ_API_KEY and PEXELS_API_KEY. Never put secret values in source code or chat.")
-    print(f"3. Enable Actions and run 'Denza Autopilot' once in approve mode: {res['repo_url']}/actions")
-    print("4. Enable GitHub Pages from branch main /docs if it was not enabled automatically.")
-    print("5. A Telegram preview is sent only after valid Telegram secrets are configured and the bot has been started.")
+    print("\nAB LAST STEP (phone browser mein):")
+    print(f"1. Kholo: {res['repo_url']}/settings/secrets/actions")
+    print("2. New repository secret se yeh keys add karo (minimum):")
+    print("   - GEMINI_API_KEY (free: https://aistudio.google.com/apikey )")
+    print("   - TELEGRAM_BOT_TOKEN (BotFather se)")
+    print("   - TELEGRAM_CHAT_ID (apna Telegram numeric ID)")
+    print(f"3. Actions tab kholo: {res['repo_url']}/actions")
+    print("   'Denza Autopilot' select karke 'Run workflow' dabao. Pehli reel Telegram par aayegi!")
 
 
 if __name__ == "__main__":

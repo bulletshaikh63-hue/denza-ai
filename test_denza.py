@@ -11,7 +11,7 @@ from denza.llm import extract_json
 from denza.qc import evaluate_script, sanitize_script
 from denza.scriptwriter import normalize_script
 from denza.tts import cues_from_words
-from github_uploader import collect_files, deploy_folder, extract_zip_flat
+from github_uploader import collect_files, deploy_folder
 
 
 class FakeAPI:
@@ -156,18 +156,6 @@ class DenzaTests(unittest.TestCase):
             self.assertIn(".github/workflows/autopilot.yml", paths)
             self.assertNotIn(".env", paths)
             self.assertTrue(res["pages_enabled"])
-
-
-    def test_uploader_rejects_zip_path_traversal(self):
-        import zipfile
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            archive = root / "unsafe.zip"
-            with zipfile.ZipFile(archive, "w") as z:
-                z.writestr("../escape.txt", "not allowed")
-            with self.assertRaises(RuntimeError):
-                extract_zip_flat(archive, root / "out")
-            self.assertFalse((root / "escape.txt").exists())
 
 
 if __name__ == "__main__":

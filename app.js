@@ -1,0 +1,940 @@
+/* Denza AI Studio — Mobile-first control panel (vanilla JS, zero build step) */
+(function () {
+  'use strict';
+
+  const LS_SETTINGS = 'denza_settings_v1';
+  const LS_UI = 'denza_ui_v1';
+
+  const DEFAULT_BRAIN = {
+    brand_name: 'Denza',
+    page_handle: '@yourpage',
+    niche: 'AI tools and practical tech news for Indian creators',
+    search_query: 'AI tools India technology',
+    language: 'hinglish',
+    voice: 'en-IN-NeerjaNeural',
+    voice_rate: '+8%',
+    target_duration_sec: 38,
+    resolution: '720x1280',
+    mode: 'approve',
+    paused: false,
+    qc_min_score: 72,
+    daily_post_limit: 4,
+    banned_words: ['guaranteed profit', '100% guarantee', 'sure shot'],
+    custom_instructions: 'Hook pehle 2 second mein sharp ho. Fake statistics ya unverified views/income claims mat banao.',
+    rss_feeds: [],
+    auto_post_youtube: false,
+    youtube_privacy: 'private',
+    auto_post_instagram: false,
+  };
+
+  const SAMPLE_JOB = {
+  "id": "denza-sample-01",
+  "is_sample": true,
+  "status": "awaiting_approval",
+  "created_at": "2026-12-24T14:30:00Z",
+  "duration_sec": 42.18,
+  "resolution": "720x1280",
+  "video_url": "assets/sample.mp4",
+  "thumbnail": "assets/sample-cover.jpg",
+  "llm_provider": "demo",
+  "script": {
+    "topic": "UK-India AI partnership update",
+    "headline": "4 UK AI firms partner with India",
+    "hook": "AI world mein ek fresh international deal aayi hai — creators ko kya fayda?",
+    "scenes": [
+      {
+        "narration": "AI world mein ek fresh international deal aayi hai — creators ko kya fayda?",
+        "visual_query": "ai technology abstract",
+        "on_screen": "AI DEAL NEWS"
+      },
+      {
+        "narration": "UK AI Minister ke announcement ke mutabik, chaar British AI companies ne Indian developers ke saath naye partnerships announce kiye hain.",
+        "visual_query": "developers teamwork technology",
+        "on_screen": "4 AI PARTNERSHIPS"
+      },
+      {
+        "narration": "Aise collaborations ka matlab hota hai local developers ko global AI tools aur research tak aur tezi se access mil sakta hai.",
+        "visual_query": "coding laptop screen",
+        "on_screen": "WHAT IT MEANS"
+      },
+      {
+        "narration": "Lekin yaad raho, partnership ka announcement aur ready product mein farq hota hai — real tools ka launch kab hoga woh official update se hi pata chalega.",
+        "visual_query": "tech keynote stage",
+        "on_screen": "KEEP IT REAL"
+      },
+      {
+        "narration": "Aisi honest AI updates aur tools ki jaankari ke liye follow karo aur yeh reel save kar lo.",
+        "visual_query": "smartphone social media",
+        "on_screen": "SAVE & FOLLOW"
+      }
+    ],
+    "caption": "UK ke AI Minister ke announcement ke aadhar par 4 British AI firms aur Indian developers ke partnerships ki quick Hinglish breakdown. Official launch updates ke liye primary sources follow karo.",
+    "hashtags": [
+      "ai",
+      "ainews",
+      "tech",
+      "creators",
+      "hinglish"
+    ],
+    "sources": [
+      "https://news.google.com/"
+    ]
+  },
+  "qc": {
+    "score": 100,
+    "passed": true,
+    "critical": false,
+    "estimated_seconds": 41.6,
+    "word_count": 102,
+    "checks": [
+      {
+        "name": "Hook strength & length",
+        "passed": true,
+        "detail": "14 words — scroll-stopping window mein hai"
+      },
+      {
+        "name": "Scene pacing structure",
+        "passed": true,
+        "detail": "5 scenes — fast visual switching"
+      },
+      {
+        "name": "Duration fit",
+        "passed": true,
+        "detail": "Est. 41.6s (target ~38s)"
+      },
+      {
+        "name": "Policy & false-claim filter",
+        "passed": true,
+        "detail": "Koi banned phrase ya guarantee claim nahi"
+      },
+      {
+        "name": "Originality / anti-repeat",
+        "passed": true,
+        "detail": "Recent posts se distinct hook"
+      },
+      {
+        "name": "Source grounding",
+        "passed": true,
+        "detail": "1 source link attached"
+      }
+    ]
+  }
+};
+
+  const state = {
+    tab: 'studio',
+    filter: 'all',
+    search: '',
+    jobs: [],
+    brain: Object.assign({}, DEFAULT_BRAIN),
+    bannedList: [],
+    settings: loadLS(LS_SETTINGS, { repo: '', branch: 'main', token: '' }),
+    ui: loadLS(LS_UI, { theme: 'light', hideSample: false }),
+    verified: false,
+    lastFocus: null,
+    jobsUpdatedAt: null,
+  };
+
+  function loadLS(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? Object.assign({}, fallback, JSON.parse(raw)) : Object.assign({}, fallback);
+    } catch (_) {
+      return Object.assign({}, fallback);
+    }
+  }
+  function saveLS(key, obj) {
+    try { localStorage.setItem(key, JSON.stringify(obj)); } catch (_) {}
+  }
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function icon(name) {
+    return '<svg class="ico" aria-hidden="true"><use href="#i-' + name + '"></use></svg>';
+  }
+  function $(id) { return document.getElementById(id); }
+
+  function detectRepoFromUrl() {
+    if (state.settings.repo) return state.settings.repo;
+    const host = location.hostname || '';
+    if (host.endsWith('.github.io')) {
+      const owner = host.split('.')[0];
+      const seg = (location.pathname || '/').split('/').filter(Boolean)[0];
+      if (owner && seg && seg !== 'assets' && seg !== 'data') return owner + '/' + seg;
+    }
+    return '';
+  }
+
+  /* ---------- Toast & Modals ---------- */
+  function toast(msg, actionLabel, actionFn) {
+    const region = $('toast-region');
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.innerHTML = '<span>' + esc(msg) + '</span>';
+    if (actionLabel && typeof actionFn === 'function') {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = actionLabel;
+      btn.addEventListener('click', function () {
+        el.remove();
+        actionFn();
+      });
+      el.appendChild(btn);
+    }
+    region.appendChild(el);
+    setTimeout(function () { if (el.parentNode) el.remove(); }, 7000);
+  }
+
+  function openModal(id) {
+    state.lastFocus = document.activeElement;
+    const m = $(id);
+    m.hidden = false;
+    const focusable = m.querySelector('input, button');
+    if (focusable) setTimeout(function () { focusable.focus(); }, 20);
+  }
+
+  function closeModal(m) {
+    if (!m) return;
+    const vid = m.querySelector('video');
+    if (vid) { try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (_) {} }
+    m.hidden = true;
+    if (state.lastFocus && state.lastFocus.focus) state.lastFocus.focus();
+  }
+
+  document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
+    btn.addEventListener('click', function () { closeModal(btn.closest('.modal-backdrop')); });
+  });
+  document.querySelectorAll('.modal-backdrop').forEach(function (bd) {
+    bd.addEventListener('click', function (e) { if (e.target === bd) closeModal(bd); });
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal-backdrop:not([hidden])').forEach(closeModal);
+    }
+  });
+
+  /* ---------- Theme & Navigation ---------- */
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', state.ui.theme === 'dark' ? 'dark' : 'light');
+    $('theme-icon').innerHTML = '<use href="#i-' + (state.ui.theme === 'dark' ? 'sun' : 'moon') + '"></use>';
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', state.ui.theme === 'dark' ? '#0e1420' : '#0064E6');
+  }
+  $('theme-btn').addEventListener('click', function () {
+    state.ui.theme = state.ui.theme === 'dark' ? 'light' : 'dark';
+    saveLS(LS_UI, state.ui);
+    applyTheme();
+  });
+
+  function switchTab(tab) {
+    state.tab = tab;
+    document.querySelectorAll('.view').forEach(function (v) { v.classList.toggle('active', v.id === 'view-' + tab); });
+    document.querySelectorAll('[data-tab]').forEach(function (b) {
+      const active = b.getAttribute('data-tab') === tab;
+      b.classList.toggle('active', active);
+      if (b.classList.contains('tab-btn') || b.classList.contains('bnav-btn')) {
+        if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      }
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  document.querySelectorAll('[data-tab]').forEach(function (b) {
+    b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab')); });
+  });
+  $('brand-home').addEventListener('click', function (e) { e.preventDefault(); switchTab('studio'); });
+  $('head-new-run').addEventListener('click', function () { switchTab('run'); });
+  $('side-run-btn').addEventListener('click', function () { switchTab('run'); });
+  $('side-edit-brain').addEventListener('click', function () { switchTab('brain'); });
+
+  function openSettings(feedbackMsg) {
+    $('s-repo').value = state.settings.repo || detectRepoFromUrl();
+    $('s-branch').value = state.settings.branch || 'main';
+    $('s-token').value = state.settings.token || '';
+    setFeedback('settings-feedback', feedbackMsg || '', '');
+    openModal('settings-modal');
+  }
+  $('settings-btn').addEventListener('click', function () { openSettings(''); });
+  $('side-connect-btn').addEventListener('click', function () { openSettings(''); });
+
+  $('toggle-token-vis').addEventListener('click', function () {
+    const inp = $('s-token');
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    $('toggle-token-vis').textContent = show ? 'Hide' : 'Show';
+  });
+
+  /* ---------- GitHub API ---------- */
+  function ghHeaders() {
+    return {
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'Authorization': 'Bearer ' + state.settings.token,
+    };
+  }
+
+  async function ghRequest(path, options) {
+    options = options || {};
+    const method = options.method || 'GET';
+    const headers = ghHeaders();
+    if (options.body) headers['Content-Type'] = 'application/json';
+    const resp = await fetch('https://api.github.com' + path, {
+      method: method,
+      headers: headers,
+      body: options.body ? JSON.stringify(options.body) : undefined,
+      cache: 'no-store',
+    });
+    let data = {};
+    try { data = await resp.json(); } catch (_) {}
+    if (!resp.ok) {
+      const msg = data && data.message ? data.message : ('HTTP ' + resp.status);
+      const err = new Error(msg);
+      err.status = resp.status;
+      throw err;
+    }
+    return data;
+  }
+
+  function b64EncodeUnicode(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function b64DecodeUnicode(b64) {
+    const bin = atob(b64.replace(/\n/g, ''));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  async function writeRepoFile(path, contentStr, message) {
+    const repo = state.settings.repo;
+    const branch = state.settings.branch || 'main';
+    async function attempt(allowRetry) {
+      const getResp = await fetch('https://api.github.com/repos/' + repo + '/contents/' + path + '?ref=' + encodeURIComponent(branch), {
+        headers: ghHeaders(), cache: 'no-store',
+      });
+      let sha;
+      if (getResp.status === 200) {
+        const meta = await getResp.json();
+        sha = meta.sha;
+      }
+      try {
+        await ghRequest('/repos/' + repo + '/contents/' + path, {
+          method: 'PUT',
+          body: { message: message, content: b64EncodeUnicode(contentStr), branch: branch, sha: sha },
+        });
+      } catch (e) {
+        if (allowRetry && (e.status === 409 || e.status === 422)) return attempt(false);
+        throw e;
+      }
+    }
+    return attempt(true);
+  }
+
+  function requireConnection(reasonText) {
+    openSettings('Live action ke liye pehle GitHub token connect karo. ' + (reasonText || ''));
+  }
+
+  /* ---------- Connection & Settings ---------- */
+  function setFeedback(id, text, kind) {
+    const el = $(id);
+    el.textContent = text || '';
+    el.className = 'form-feedback' + (kind ? ' ' + kind : '');
+  }
+
+  function updateConnectionUI() {
+    const hasTok = Boolean(state.settings.token);
+    const hasRepo = Boolean(state.settings.repo || detectRepoFromUrl());
+    const live = state.verified && hasTok && hasRepo;
+    $('conn-pill').classList.toggle('connected', live);
+    $('conn-label').textContent = live ? 'Connected' : (hasTok ? 'Token saved' : 'Demo mode');
+
+    $('chk-repo').classList.toggle('done', hasRepo);
+    $('chk-token').classList.toggle('done', hasTok);
+    $('chk-live').classList.toggle('done', live);
+
+    const repo = state.settings.repo || detectRepoFromUrl();
+    const base = repo ? 'https://github.com/' + repo : 'https://github.com';
+    $('link-secrets').href = base + (repo ? '/settings/secrets/actions' : '');
+    $('link-actions').href = base + (repo ? '/actions' : '');
+    $('link-pages').href = base + (repo ? '/settings/pages' : '');
+  }
+
+  $('settings-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const repo = $('s-repo').value.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/, '').replace(/\/+$/, '');
+    const branch = $('s-branch').value.trim() || 'main';
+    const token = $('s-token').value.trim();
+    if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) {
+      setFeedback('settings-feedback', 'Repository format sahi nahi hai. Example: yourusername/denza-ai', 'err');
+      return;
+    }
+    if (!token) {
+      setFeedback('settings-feedback', 'Personal Access Token paste karo (repo aur workflow permissions ke saath).', 'err');
+      return;
+    }
+    const btn = $('settings-save-btn');
+    btn.disabled = true;
+    btn.textContent = 'Verifying…';
+    setFeedback('settings-feedback', 'GitHub API se connection check ho raha hai…', '');
+    const prevToken = state.settings.token;
+    state.settings.token = token;
+    try {
+      const info = await ghRequest('/repos/' + repo);
+      state.settings.repo = repo;
+      state.settings.branch = branch;
+      state.verified = true;
+      saveLS(LS_SETTINGS, state.settings);
+      updateConnectionUI();
+      setFeedback('settings-feedback', 'Connected! Repo: ' + info.full_name, 'ok');
+      closeModal($('settings-modal'));
+      toast('GitHub connect ho gaya. Ab Brain Save aur Approve live chalenge.');
+      loadLiveData(true);
+      loadRuns();
+    } catch (err) {
+      state.settings.token = prevToken;
+      let hint = err.message;
+      if (err.status === 401) hint = 'Token invalid ya expire ho gaya (401). Naya PAT generate karke paste karo.';
+      else if (err.status === 404) hint = 'Repo nahi mila ya token ko access nahi hai (404). Repo public hai ya token mein Contents access hai check karo.';
+      setFeedback('settings-feedback', hint, 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Verify & Save';
+    }
+  });
+
+  $('settings-clear-btn').addEventListener('click', function () {
+    state.settings.token = '';
+    state.verified = false;
+    saveLS(LS_SETTINGS, state.settings);
+    updateConnectionUI();
+    closeModal($('settings-modal'));
+    toast('GitHub token is browser se hata diya.');
+  });
+
+  /* ---------- Status & Data ---------- */
+  async function fetchLocalJSON(rel) {
+    try {
+      const r = await fetch(rel + '?ts=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) return null;
+      return await r.json();
+    } catch (_) { return null; }
+  }
+
+  async function loadLiveData(silent) {
+    try {
+      let statusData = null;
+      let brainData = null;
+      if (state.verified && state.settings.token && state.settings.repo) {
+        try {
+          const stRes = await ghRequest('/repos/' + state.settings.repo + '/contents/docs/data/status.json?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+          statusData = JSON.parse(b64DecodeUnicode(stRes.content));
+          const bRes = await ghRequest('/repos/' + state.settings.repo + '/contents/docs/data/brain.json?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+          brainData = JSON.parse(b64DecodeUnicode(bRes.content));
+        } catch (_) {
+          statusData = await fetchLocalJSON('data/status.json');
+          brainData = await fetchLocalJSON('data/brain.json');
+        }
+      } else {
+        statusData = await fetchLocalJSON('data/status.json');
+        brainData = await fetchLocalJSON('data/brain.json');
+      }
+      if (statusData && Array.isArray(statusData.queue)) {
+        state.jobs = statusData.queue;
+        state.jobsUpdatedAt = statusData.updated_at || null;
+      }
+      if (brainData && typeof brainData === 'object') {
+        state.brain = Object.assign({}, DEFAULT_BRAIN, brainData);
+        state.bannedList = Array.isArray(state.brain.banned_words) ? state.brain.banned_words.slice() : [];
+      }
+      renderJobs();
+      populateBrainForm();
+      updateSidebarBrain();
+      if (!silent) {
+        const t = new Date().toLocaleTimeString();
+        toast('Queue refreshed at ' + t);
+      }
+    } catch (err) {
+      if (!silent) toast('Refresh error: ' + err.message);
+    }
+  }
+
+  $('refresh-btn').addEventListener('click', function () {
+    const btn = $('refresh-btn');
+    btn.classList.add('spin');
+    loadLiveData(false).finally(function () { btn.classList.remove('spin'); });
+  });
+  $('runs-refresh-btn').addEventListener('click', loadRuns);
+
+  function statusLabel(status) {
+    return ({
+      awaiting_approval: 'Needs Review',
+      approved: 'Approved',
+      posted: 'Posted',
+      rejected: 'Rejected',
+      failed: 'Failed',
+      rendering: 'Rendering',
+    })[status] || status;
+  }
+
+  function pillClass(status) {
+    return ({
+      awaiting_approval: 'pill-review',
+      approved: 'pill-approved',
+      posted: 'pill-posted',
+      rejected: 'pill-rejected',
+      failed: 'pill-failed',
+      rendering: 'pill-approved',
+    })[status] || 'pill-sample';
+  }
+
+  function formatDate(iso) {
+    if (!iso) return '';
+    try {
+      return new Date(iso).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+    } catch (_) { return iso; }
+  }
+
+  function getDisplayJobs() {
+    const all = state.jobs.slice();
+    if (!state.ui.hideSample) all.push(SAMPLE_JOB);
+    return all;
+  }
+
+  function renderJobs() {
+    const jobs = getDisplayJobs();
+    const realJobs = state.jobs;
+    $('stat-total').textContent = realJobs.length || (state.ui.hideSample ? '0' : '1 (sample)');
+    $('stat-review').textContent = realJobs.filter(function (j) { return j.status === 'awaiting_approval'; }).length;
+    $('stat-done').textContent = realJobs.filter(function (j) { return j.status === 'approved' || j.status === 'posted'; }).length;
+    const scores = realJobs.map(function (j) { return j.qc && j.qc.score; }).filter(function (n) { return typeof n === 'number'; });
+    $('stat-qc').textContent = scores.length ? Math.round(scores.reduce(function (a, b) { return a + b; }, 0) / scores.length) : (state.ui.hideSample ? '—' : '100*');
+
+    const synLabel = state.jobsUpdatedAt ? ('Last sync: ' + formatDate(state.jobsUpdatedAt)) : 'Sample preview active — live runs ka data yahan aayega.';
+    $('sync-time-label').textContent = synLabel;
+    $('sample-banner').hidden = state.ui.hideSample;
+
+    const filtered = jobs.filter(function (j) {
+      if (state.filter === 'review' && j.status !== 'awaiting_approval') return false;
+      if (state.filter === 'approved' && j.status !== 'approved') return false;
+      if (state.filter === 'posted' && j.status !== 'posted') return false;
+      if (state.filter === 'rejected' && j.status !== 'rejected' && j.status !== 'failed') return false;
+      if (state.search) {
+        const hay = ((j.script && j.script.headline) || '') + ' ' + ((j.script && j.script.hook) || '') + ' ' + (j.topic || '') + ' ' + (j.source_title || '');
+        if (hay.toLowerCase().indexOf(state.search.toLowerCase()) === -1) return false;
+      }
+      return true;
+    });
+
+    const container = $('jobs-list');
+    if (!filtered.length) {
+      container.innerHTML = '<div class="empty-state"><h3>Is filter mein koi reel nahi hai</h3><p>Naya topic banao ya filter badal kar dekho.</p><button type="button" class="btn btn-primary btn-sm" id="empty-run-btn">Generate New Reel</button></div>';
+      $('empty-run-btn').addEventListener('click', function () { switchTab('run'); });
+      return;
+    }
+
+    container.innerHTML = filtered.map(function (j) {
+      const sc = j.script || {};
+      const qc = j.qc || { score: 0, checks: [] };
+      const qcClass = qc.score >= 80 ? 'pill-posted' : (qc.score >= 65 ? 'pill-review' : 'pill-rejected');
+      const thumb = j.thumbnail || 'assets/sample-cover.jpg';
+      const dur = j.duration_sec ? Math.round(j.duration_sec) + 's' : '';
+      const checksHtml = (qc.checks || []).map(function (c) {
+        return '<li class="' + (c.passed ? 'ok' : 'bad') + '"><strong>' + esc(c.name) + ':</strong> ' + esc(c.detail) + '</li>';
+      }).join('');
+      const canApprove = j.status === 'awaiting_approval' || j.status === 'approved' || j.is_sample;
+      return '<article class="job-card" data-jobcard="' + esc(j.id) + '">' +
+        '<button type="button" class="job-thumb-btn" data-play="' + esc(j.id) + '" aria-label="Watch reel preview: ' + esc(sc.headline || sc.topic || '') + '">' +
+          (thumb ? '<img src="' + esc(thumb) + '" alt="Reel cover" loading="lazy" onerror="this.style.display=\'none\'" />' : '') +
+          '<span class="play-overlay"><span>' + icon('play') + '</span></span>' +
+        '</button>' +
+        '<div class="job-info">' +
+          '<div class="badge-row">' +
+            '<span class="pill ' + pillClass(j.status) + '">' + esc(j.is_sample ? 'Sample Preview' : statusLabel(j.status)) + '</span>' +
+            '<span class="pill ' + qcClass + '">QC ' + esc(qc.score) + '/100</span>' +
+            (dur ? '<span class="job-meta">' + esc(dur) + '</span>' : '') +
+          '</div>' +
+          '<h3 class="job-headline">' + esc(sc.headline || sc.topic || 'Untitled Reel') + '</h3>' +
+          '<p class="job-meta">' + esc(formatDate(j.created_at)) + (j.resolution ? ' · ' + esc(j.resolution) : '') + '</p>' +
+          '<div class="job-actions">' +
+            (canApprove ? '<button type="button" class="btn btn-primary btn-sm" data-act="approve" data-id="' + esc(j.id) + '">' + icon('check') + '<span>Approve</span></button>' : '') +
+            (j.status !== 'rejected' ? '<button type="button" class="btn btn-outline-danger btn-sm" data-act="reject" data-id="' + esc(j.id) + '">' + icon('x') + '<span>Reject</span></button>' : '') +
+            '<a class="btn btn-ghost btn-sm" href="' + esc(j.video_url || '#') + '" target="_blank" rel="noopener">Download MP4</a>' +
+          '</div>' +
+          '<details class="job-details"><summary>QC report, script &amp; caption</summary>' +
+            '<p class="job-meta"><strong>Spoken hook:</strong> ' + esc(sc.hook || '') + '</p>' +
+            '<ul class="qc-list">' + checksHtml + '</ul>' +
+            '<div class="caption-box">' + esc(sc.caption || '') + '\n\n' + esc((sc.hashtags || []).map(function (t) { return '#' + t; }).join(' ')) + '</div>' +
+          '</details>' +
+        '</div>' +
+      '</article>';
+    }).join('');
+  }
+
+  document.querySelectorAll('.filter-chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      document.querySelectorAll('.filter-chip').forEach(function (c) { c.classList.remove('active'); });
+      chip.classList.add('active');
+      state.filter = chip.getAttribute('data-filter');
+      renderJobs();
+    });
+  });
+  $('job-search').addEventListener('input', function (e) { state.search = e.target.value || ''; renderJobs(); });
+  $('hide-sample-btn').addEventListener('click', function () {
+    state.ui.hideSample = true;
+    saveLS(LS_UI, state.ui);
+    renderJobs();
+    toast('Sample card hide ho gaya.', 'Show again', function () {
+      state.ui.hideSample = false; saveLS(LS_UI, state.ui); renderJobs();
+    });
+  });
+
+  function findJob(id) {
+    if (id === SAMPLE_JOB.id) return SAMPLE_JOB;
+    return state.jobs.find(function (j) { return j.id === id; });
+  }
+
+  $('jobs-list').addEventListener('click', function (e) {
+    const playBtn = e.target.closest('[data-play]');
+    if (playBtn) {
+      const j = findJob(playBtn.getAttribute('data-play'));
+      if (j) openVideoModal(j);
+      return;
+    }
+    const actBtn = e.target.closest('[data-act]');
+    if (actBtn) {
+      doJobAction(actBtn.getAttribute('data-act'), actBtn.getAttribute('data-id'), actBtn);
+    }
+  });
+
+  function openVideoModal(job) {
+    $('video-modal-title').textContent = (job.script && job.script.headline) || 'Reel Preview';
+    const v = $('preview-video');
+    v.src = job.video_url || '';
+    const actions = $('video-modal-actions');
+    actions.innerHTML = '';
+    const dl = document.createElement('a');
+    dl.className = 'btn btn-ghost btn-sm';
+    dl.href = job.video_url || '';
+    dl.target = '_blank';
+    dl.rel = 'noopener';
+    dl.textContent = 'Open / Download MP4';
+    actions.appendChild(dl);
+    if (job.status === 'awaiting_approval') {
+      const app = document.createElement('button');
+      app.type = 'button';
+      app.className = 'btn btn-primary btn-sm';
+      app.textContent = 'Approve';
+      app.addEventListener('click', function () { doJobAction('approve', job.id, app); });
+      actions.appendChild(app);
+    }
+    openModal('video-modal');
+  }
+
+  async function doJobAction(action, jobId, btn) {
+    const job = findJob(jobId);
+    if (job && job.is_sample) {
+      toast('Yeh sample preview hai. Apne live reels par Approve use karne ke liye GitHub connect karo.', 'Connect GitHub', function () { openSettings(''); });
+      openSettings('Sample par live action nahi hoga. Apne GitHub repo ka token connect karo.');
+      return;
+    }
+    if (!state.settings.token || !state.settings.repo) {
+      requireConnection('Approve/Reject GitHub workflow ko dispatch karta hai.');
+      return;
+    }
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.textContent = 'Dispatching…'; }
+    try {
+      await ghRequest('/repos/' + state.settings.repo + '/dispatches', {
+        method: 'POST',
+        body: { event_type: 'denza_control', client_payload: { action: action, job_id: jobId } },
+      });
+      toast('Action bhej diya (' + action + '). Denza cloud par 1–3 minute mein complete hoga — Refresh dabakar status dekho.');
+      if (btn) btn.textContent = 'Sent ✓';
+      setTimeout(function () { loadLiveData(true); }, 20000);
+    } catch (err) {
+      let msg = 'Action fail: ' + err.message;
+      if (err.status === 404) msg = 'GitHub Actions ya token permissions issue (404). Token mein Actions: Read & Write aur Contents: Read & Write hona chahiye.';
+      toast(msg);
+      if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+    }
+  }
+
+  /* ---------- Brain Form ---------- */
+  function renderBannedChips() {
+    const box = $('banned-chips');
+    if (!state.bannedList.length) {
+      box.innerHTML = '<span class="job-meta">Koi banned word nahi — add karoge toh script controller isse reject karega.</span>';
+      return;
+    }
+    box.innerHTML = state.bannedList.map(function (w, i) {
+      return '<span class="banned-chip">' + esc(w) + '<button type="button" data-del-banned="' + i + '" aria-label="Remove ' + esc(w) + '">' + icon('x') + '</button></span>';
+    }).join('');
+  }
+
+  function populateBrainForm() {
+    const b = state.brain;
+    $('b-brand_name').value = b.brand_name || 'Denza';
+    $('b-page_handle').value = b.page_handle || '';
+    $('b-niche').value = b.niche || '';
+    $('b-search_query').value = b.search_query || '';
+    $('b-language').value = b.language || 'hinglish';
+    $('b-voice').value = b.voice || 'en-IN-NeerjaNeural';
+    if (!Array.from($('b-voice').options).some(function (o) { return o.value === b.voice; })) {
+      const opt = document.createElement('option');
+      opt.value = b.voice; opt.textContent = b.voice + ' (custom)';
+      $('b-voice').appendChild(opt);
+      $('b-voice').value = b.voice;
+    }
+    $('b-target_duration_sec').value = b.target_duration_sec || 38;
+    $('dur-val').textContent = (b.target_duration_sec || 38) + 's';
+    $('b-resolution').value = b.resolution || '720x1280';
+    document.querySelectorAll('input[name="b-mode"]').forEach(function (r) { r.checked = r.value === (b.mode || 'approve'); });
+    $('b-qc_min_score').value = b.qc_min_score || 72;
+    $('qc-val').textContent = b.qc_min_score || 72;
+    $('b-daily_post_limit').value = b.daily_post_limit || 4;
+    $('b-custom_instructions').value = b.custom_instructions || '';
+    $('b-rss').value = (b.rss_feeds || []).join('\n');
+    $('b-auto_post_youtube').checked = Boolean(b.auto_post_youtube);
+    $('b-youtube_privacy').value = b.youtube_privacy || 'private';
+    $('b-auto_post_instagram').checked = Boolean(b.auto_post_instagram);
+    $('b-paused').checked = Boolean(b.paused);
+    state.bannedList = Array.isArray(b.banned_words) ? b.banned_words.slice() : [];
+    renderBannedChips();
+  }
+
+  function updateSidebarBrain() {
+    const b = state.brain;
+    $('side-niche').textContent = b.niche || '—';
+    $('side-lang').textContent = ({ hinglish: 'Hinglish', hindi: 'Hindi', english: 'English' })[b.language] || b.language;
+    $('side-mode').textContent = b.mode === 'auto' ? 'Full Auto' : 'Approve-first';
+    $('side-voice').textContent = b.voice || '—';
+    $('side-dur').textContent = (b.target_duration_sec || 38) + 's';
+  }
+
+  $('b-target_duration_sec').addEventListener('input', function (e) { $('dur-val').textContent = e.target.value + 's'; });
+  $('b-qc_min_score').addEventListener('input', function (e) { $('qc-val').textContent = e.target.value; });
+  $('b-language').addEventListener('change', function (e) {
+    const v = { hindi: 'hi-IN-SwaraNeural', english: 'en-US-AriaNeural', hinglish: 'en-IN-NeerjaNeural' }[e.target.value];
+    if (v) $('b-voice').value = v;
+  });
+
+  function addBannedFromInput() {
+    const val = $('banned-input').value.trim();
+    if (!val) return;
+    if (val.length < 2 || val.length > 60) { toast('Banned phrase 2–60 characters ke beech rakho.'); return; }
+    if (!state.bannedList.some(function (w) { return w.toLowerCase() === val.toLowerCase(); })) {
+      state.bannedList.push(val);
+      renderBannedChips();
+    }
+    $('banned-input').value = '';
+    $('banned-input').focus();
+  }
+  $('add-banned-btn').addEventListener('click', addBannedFromInput);
+  $('banned-input').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addBannedFromInput(); } });
+  $('banned-chips').addEventListener('click', function (e) {
+    const b = e.target.closest('[data-del-banned]');
+    if (b) { state.bannedList.splice(Number(b.getAttribute('data-del-banned')), 1); renderBannedChips(); }
+  });
+
+  function collectBrainForm() {
+    const modeRadio = document.querySelector('input[name="b-mode"]:checked');
+    const rssLines = $('b-rss').value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+    for (const u of rssLines) {
+      if (!/^https?:\/\//i.test(u)) {
+        return { error: 'RSS URL sahi format mein nahi hai: ' + u + ' (https:// se shuru hona chahiye)' };
+      }
+    }
+    const niche = $('b-niche').value.trim();
+    if (niche.length < 3) return { error: 'Niche kam se kam 3 characters ka hona chahiye.' };
+    const brand = $('b-brand_name').value.trim();
+    if (!brand) return { error: 'Brand name khaali nahi ho sakta.' };
+
+    const merged = Object.assign({}, state.brain, {
+      brand_name: brand,
+      page_handle: $('b-page_handle').value.trim(),
+      niche: niche,
+      search_query: $('b-search_query').value.trim() || niche,
+      language: $('b-language').value,
+      voice: $('b-voice').value,
+      target_duration_sec: Number($('b-target_duration_sec').value),
+      resolution: $('b-resolution').value,
+      mode: modeRadio ? modeRadio.value : 'approve',
+      qc_min_score: Number($('b-qc_min_score').value),
+      daily_post_limit: Math.max(1, Math.min(10, Number($('b-daily_post_limit').value) || 4)),
+      custom_instructions: $('b-custom_instructions').value.trim(),
+      rss_feeds: rssLines,
+      banned_words: state.bannedList.slice(),
+      auto_post_youtube: $('b-auto_post_youtube').checked,
+      youtube_privacy: $('b-youtube_privacy').value,
+      auto_post_instagram: $('b-auto_post_instagram').checked,
+      paused: $('b-paused').checked,
+    });
+    return { brain: merged };
+  }
+
+  $('brain-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const res = collectBrainForm();
+    if (res.error) { setFeedback('brain-feedback', res.error, 'err'); toast(res.error); return; }
+    if (!state.settings.token || !state.settings.repo) {
+      setFeedback('brain-feedback', 'Changes form mein ready hain, par GitHub connect nahi hai — isliye repo par save nahi hue. “Download brain.json” se file save karke repo mein replace kar sakte ho, ya GitHub connect karo.', 'err');
+      toast('GitHub connect karoge toh Brain ek click mein live save hoga.', 'Connect GitHub', function () { openSettings(''); });
+      return;
+    }
+    const btn = $('brain-save-btn');
+    btn.disabled = true;
+    setFeedback('brain-feedback', 'brain.json GitHub par save ho raha hai…', '');
+    try {
+      await writeRepoFile('brain.json', JSON.stringify(res.brain, null, 2), 'denza: update Brain rules from dashboard');
+      state.brain = res.brain;
+      updateSidebarBrain();
+      setFeedback('brain-feedback', 'Saved! Nayi Brain rules agli generation run se apply hongi.', 'ok');
+      toast('Brain rules GitHub par save ho gayi.');
+    } catch (err) {
+      setFeedback('brain-feedback', 'Save failed: ' + err.message + ' (Contents: Read and Write permission check karo).', 'err');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('brain-download-btn').addEventListener('click', function () {
+    const res = collectBrainForm();
+    if (res.error) { toast(res.error); return; }
+    const blob = new Blob([JSON.stringify(res.brain, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'brain.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    toast('brain.json download ho gaya — isse repo root mein upload/replace kar sakte ho.');
+  });
+
+  /* ---------- New Run & Runs List ---------- */
+  $('run-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const topic = $('run-topic').value.trim();
+    const count = $('run-count').value || '1';
+    const mode = $('run-mode').value || 'approve';
+    if (!state.settings.token || !state.settings.repo) {
+      requireConnection('Cloud Run start karne ke liye GitHub connection chahiye.');
+      return;
+    }
+    const btn = $('run-submit-btn');
+    btn.disabled = true;
+    btn.classList.add('spin');
+    setFeedback('run-feedback', 'GitHub Actions workflow trigger ho raha hai…', '');
+    try {
+      await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/autopilot.yml/dispatches', {
+        method: 'POST',
+        body: { ref: state.settings.branch || 'main', inputs: { topic: topic, count: String(count), mode: mode } },
+      });
+      setFeedback('run-feedback', 'Success! Workflow dispatch ho gaya. GitHub runner queue + render milakar ~5–8 minute mein reel Telegram par aayegi (auto mode mein post bhi).', 'ok');
+      toast('Run started on GitHub Actions.');
+      setTimeout(loadRuns, 4000);
+    } catch (err) {
+      let hint = err.message;
+      if (err.status === 404) hint = 'Workflow file nahi mili (404). Check karo repo root mein .github/workflows/autopilot.yml upload hua hai aur Actions tab enable hai. Branch name bhi check karo.';
+      setFeedback('run-feedback', 'Run start nahi hua: ' + hint, 'err');
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('spin');
+    }
+  });
+
+  async function loadRuns() {
+    const box = $('runs-list');
+    if (!state.settings.token || !state.settings.repo) {
+      box.innerHTML = '<div class="empty-state"><h3>Live cloud runs connect nahi hain</h3><p>Settings mein GitHub token save karoge toh yahan actual GitHub Actions runs dikhenge.</p><button type="button" class="btn btn-primary btn-sm" id="runs-connect-btn">Connect GitHub</button></div>';
+      $('runs-connect-btn').addEventListener('click', function () { openSettings(''); });
+      return;
+    }
+    box.innerHTML = '<p class="job-meta">GitHub se runs load ho rahe hain…</p>';
+    try {
+      const data = await ghRequest('/repos/' + state.settings.repo + '/actions/runs?per_page=6');
+      const runs = data.workflow_runs || [];
+      if (!runs.length) {
+        box.innerHTML = '<p class="job-meta">Abhi koi workflow run nahi mila. Upar se pehla run trigger karo.</p>';
+        return;
+      }
+      box.innerHTML = runs.map(function (r) {
+        const statusText = r.status === 'completed' ? (r.conclusion || 'completed') : r.status;
+        const cls = r.conclusion === 'success' ? 'pill-posted' : (r.status === 'in_progress' || r.status === 'queued' ? 'pill-review' : (r.conclusion ? 'pill-rejected' : 'pill-sample'));
+        return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(r.name || r.display_title) + '</div><div class="run-row-sub">' + esc(formatDate(r.created_at)) + '</div></div><div style="display:flex;align-items:center;gap:8px"><span class="pill ' + cls + '">' + esc(statusText) + '</span><a href="' + esc(r.html_url) + '" target="_blank" rel="noopener" aria-label="Open workflow run on GitHub">' + icon('external') + '</a></div></div>';
+      }).join('');
+    } catch (err) {
+      box.innerHTML = '<p class="form-feedback err">Runs load nahi hue: ' + esc(err.message) + '</p>';
+    }
+  }
+
+  /* ---------- Copy & PWA ---------- */
+  document.querySelectorAll('.copy-btn').forEach(function (btn) {
+    btn.addEventListener('click', async function () {
+      const txt = btn.getAttribute('data-copy') || '';
+      let ok = false;
+      try { await navigator.clipboard.writeText(txt); ok = true; } catch (_) {}
+      if (!ok) {
+        const ta = document.createElement('textarea');
+        ta.value = txt; document.body.appendChild(ta); ta.select();
+        try { ok = document.execCommand('copy'); } catch (_) {}
+        ta.remove();
+      }
+      const orig = btn.textContent;
+      btn.textContent = ok ? 'Copied' : 'Select & copy';
+      setTimeout(function () { btn.textContent = orig; }, 1800);
+    });
+  });
+
+  function applyDeepLink() {
+    try {
+      const params = new URLSearchParams(location.search);
+      const jobId = params.get('job');
+      if (!jobId) return;
+      const card = document.querySelector('[data-jobcard="' + CSS.escape(jobId) + '"]');
+      if (card) {
+        card.classList.add('deep-linked');
+        const det = card.querySelector('details');
+        if (det) det.open = true;
+        setTimeout(function () { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 200);
+      }
+    } catch (_) {}
+  }
+
+  async function boot() {
+    applyTheme();
+    if (!state.settings.repo) state.settings.repo = detectRepoFromUrl();
+    updateConnectionUI();
+    populateBrainForm();
+    renderJobs();
+    loadRuns();
+    await loadLiveData(true);
+    applyDeepLink();
+
+    if (state.settings.token && state.settings.repo) {
+      try {
+        await ghRequest('/repos/' + state.settings.repo);
+        state.verified = true;
+      } catch (_) {
+        state.verified = false;
+      }
+      updateConnectionUI();
+      if (state.verified) {
+        loadLiveData(true);
+        loadRuns();
+      }
+    }
+
+    if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    }
+  }
+
+  boot();
+})();

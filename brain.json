@@ -1,0 +1,34 @@
+{
+  "brand_name": "Denza",
+  "page_handle": "@yourpage",
+  "niche": "AI tools and practical tech news for Indian creators",
+  "search_query": "AI tools India technology",
+  "language": "hinglish",
+  "voice": "en-IN-NeerjaNeural",
+  "voice_rate": "+8%",
+  "target_duration_sec": 38,
+  "resolution": "720x1280",
+  "mode": "approve",
+  "paused": false,
+  "qc_min_score": 72,
+  "daily_post_limit": 4,
+  "banned_words": [
+    "guaranteed profit",
+    "100% guarantee",
+    "sure shot",
+    "double your money",
+    "free money",
+    "account hack"
+  ],
+  "custom_instructions": "Hook pehle 2 second mein sharp ho. Fake statistics ya unverified views/income claims mat banao. Real news ho toh source name mention karo. Simple conversational Hinglish use karo.",
+  "rss_feeds": [
+    "https://news.google.com/rss/search?q=AI+tools+OR+artificial+intelligence+technology&hl=en-IN&gl=IN&ceid=IN:en",
+    "https://news.google.com/rss/search?q=YouTube+OR+Instagram+creator+tools&hl=en-IN&gl=IN&ceid=IN:en"
+  ],
+  "visual_style": "auto",
+  "auto_post_youtube": false,
+  "youtube_privacy": "private",
+  "auto_post_instagram": false,
+  "caption_footer": "",
+  "max_videos_per_run": 2
+}
