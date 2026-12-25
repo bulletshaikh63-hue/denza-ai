@@ -1,5 +1,104 @@
 [
   {
+    "id": "12251406-56093d",
+    "created_at": "2026-12-25T14:07:02.036256+00:00",
+    "status": "awaiting_approval",
+    "mode": "approve",
+    "llm_provider": "fallback",
+    "attempts": 3,
+    "source_title": "British AI innovators team up with leading Indian tech firms to put AI to work - Wired-Gov",
+    "topic_kind": "news",
+    "video_url": "https://github.com/bulletshaikh63-hue/denza-ai/releases/download/denza-reels/12251406-56093d.mp4",
+    "thumbnail": "assets/covers/12251406-56093d.jpg",
+    "publish_results": [],
+    "script": {
+      "topic": "British AI innovators team up with leading Indian tech firms to put AI to work - Wired-Gov",
+      "headline": "British AI innovators team up with leading",
+      "hook": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+      "language": "hinglish",
+      "scenes": [
+        {
+          "narration": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+          "visual_query": "technology innovation abstract",
+          "on_screen": "NEW UPDATE"
+        },
+        {
+          "narration": "Samaachar ye hai: British AI innovators team up with leading Indian tech firms to put AI to work - Wired-Gov.",
+          "visual_query": "British AI innovators team up with leading Indian tech firms",
+          "on_screen": "KHABAR"
+        },
+        {
+          "narration": "Wired-Gov ke report ke mutabik, British AI innovators team up with leading Indian tech firms to put AI to work &nbsp;&nbsp; Wired-Gov.",
+          "visual_query": "newsroom data screen",
+          "on_screen": "DETAILS"
+        },
+        {
+          "narration": "Practical baat simple hai — hype par bharosa karne se pehle cheez ko khud test karo aur source verify karo.",
+          "visual_query": "creator workspace laptop",
+          "on_screen": "TAKEAWAY"
+        },
+        {
+          "narration": "Aisi seedhi aur verified tech updates ke liye follow karo aur reel save kar lo.",
+          "visual_query": "smartphone social media",
+          "on_screen": "SAVE & FOLLOW"
+        }
+      ],
+      "caption": "British AI innovators team up with leading Indian tech firms to put AI to work - Wired-Gov\n\nWired-Gov ke aadhar par quick breakdown. Decision se pehle original source bhi check kar lena.",
+      "hashtags": [
+        "tech",
+        "ai",
+        "technews",
+        "creators"
+      ],
+      "sources": [
+        "https://news.google.com/rss/articles/CBMi3gFBVV95cUxOQmxCaVhDQy00WGl4TVExV3lsWG83eGotMGp6Vndic3BUUkRXaHRGTmFxTjZyNXNsbk9CNEdUNl9OMHZna29ESXk5NDI5MFFXV04zYlM0WUtpSVN2UkFrWGJDNnJYTTRqVzNDMEN2WXVJek82RGF5bTR2Rk5Cc2RiVThSdEtIeDhDc2hUWE9TUDMyZFlfWXNESVBHZmpoMzBvdWllS1RScDBqUEdUZ24xVmhDallhdTFfZTQwM1daQ0F1TWhKbTd1VzJFaDFwUHA2NzRnQUtNU1pJNDMzVUE?oc=5"
+      ]
+    },
+    "qc": {
+      "score": 75,
+      "passed": true,
+      "critical": false,
+      "estimated_seconds": 37.1,
+      "word_count": 91,
+      "checks": [
+        {
+          "name": "Hook strength & length",
+          "passed": true,
+          "detail": "14 words — scroll-stopping window mein hai"
+        },
+        {
+          "name": "Scene pacing structure",
+          "passed": true,
+          "detail": "5 scenes — fast visual switching"
+        },
+        {
+          "name": "Duration fit",
+          "passed": true,
+          "detail": "Est. 37.1s (target ~38s)"
+        },
+        {
+          "name": "Policy & false-claim filter",
+          "passed": true,
+          "detail": "Koi banned phrase ya guarantee claim nahi"
+        },
+        {
+          "name": "Originality / anti-repeat",
+          "passed": false,
+          "detail": "Purane hook se 100% milta hai"
+        },
+        {
+          "name": "Source grounding",
+          "passed": true,
+          "detail": "1 source link attached"
+        }
+      ]
+    },
+    "duration_sec": 39.28,
+    "resolution": "720x1280",
+    "size_mb": 1.3,
+    "local_cover_path": "/home/runner/work/denza-ai/denza-ai/output/12251406-56093d/cover.jpg"
+  },
+  {
     "id": "12250925-5fa49f",
     "created_at": "2026-12-25T09:25:52.826435+00:00",
     "status": "rejected",
