@@ -1,1 +1,15 @@
-{}
+{
+  "seen_urls": [
+    "https://news.google.com/rss/articles/CBMi2wFBVV95cUxPZ004ZkJLMTFpbVd1RGt0NXplNTdERUFwTDA1UHhRYXFpNzN6YnRkN3prUVN1TXhkZWFxY042NVl3bHcwa3dTaEZIQnJQaFlkb29COFZaMlBPMzFmWnBBVS1GV2h1aXZfeUlzQU85WXhRb3A1TjdYckVITGlSV0NsbEtUcGtBTF9tbllzQnBsd3lmQWFveFliWTJLb05kalZybzdSeXF0eHZMU190VkdsLTV3TGUwaE14bTdoSVloaDYtbVpzTkRDQmtxYnpzQlNCbHJPRkE0T01KZUE?oc=5"
+  ],
+  "seen_titles": [
+    "UK AI Minister announces partnerships between 4 British AI developers and Indian tech firms - ANI News"
+  ],
+  "last_runs": [
+    {
+      "time": "2026-12-25T07:21:14.171111+00:00",
+      "count": 1,
+      "result": "ok"
+    }
+  ]
+}

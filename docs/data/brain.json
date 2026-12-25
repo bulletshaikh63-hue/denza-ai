@@ -25,10 +25,10 @@
     "https://news.google.com/rss/search?q=AI+tools+OR+artificial+intelligence+technology&hl=en-IN&gl=IN&ceid=IN:en",
     "https://news.google.com/rss/search?q=YouTube+OR+Instagram+creator+tools&hl=en-IN&gl=IN&ceid=IN:en"
   ],
-  "visual_style": "auto",
   "auto_post_youtube": false,
   "youtube_privacy": "private",
   "auto_post_instagram": false,
+  "visual_style": "auto",
   "caption_footer": "",
   "max_videos_per_run": 2
 }

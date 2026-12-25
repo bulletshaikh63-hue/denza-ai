@@ -1,1 +1,101 @@
-[]
+[
+  {
+    "id": "12250720-91a0c3",
+    "created_at": "2026-12-25T07:20:53.820367+00:00",
+    "status": "awaiting_approval",
+    "mode": "approve",
+    "llm_provider": "fallback",
+    "attempts": 1,
+    "source_title": "UK AI Minister announces partnerships between 4 British AI developers and Indian tech firms - ANI News",
+    "topic_kind": "news",
+    "video_url": "https://github.com/bulletshaikh63-hue/denza-ai/releases/download/denza-reels/12250720-91a0c3.mp4",
+    "thumbnail": "assets/covers/12250720-91a0c3.jpg",
+    "publish_results": [],
+    "script": {
+      "topic": "UK AI Minister announces partnerships between 4 British AI developers and Indian tech firms - ANI News",
+      "headline": "UK AI Minister announces partnerships",
+      "hook": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+      "language": "hinglish",
+      "scenes": [
+        {
+          "narration": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+          "visual_query": "technology innovation abstract",
+          "on_screen": "NEW UPDATE"
+        },
+        {
+          "narration": "Samaachar ye hai: UK AI Minister announces partnerships between 4 British AI developers and Indian tech firms - ANI News.",
+          "visual_query": "UK AI Minister announces partnerships between 4 British AI d",
+          "on_screen": "KHABAR"
+        },
+        {
+          "narration": "ANI News ke report ke mutabik, UK AI Minister announces partnerships between 4 British AI developers and Indian tech firms &nbsp;&nbsp; ANI News.",
+          "visual_query": "newsroom data screen",
+          "on_screen": "DETAILS"
+        },
+        {
+          "narration": "Practical baat simple hai — hype par bharosa karne se pehle cheez ko khud test karo aur source verify karo.",
+          "visual_query": "creator workspace laptop",
+          "on_screen": "TAKEAWAY"
+        },
+        {
+          "narration": "Aisi seedhi aur verified tech updates ke liye follow karo aur reel save kar lo.",
+          "visual_query": "smartphone social media",
+          "on_screen": "SAVE & FOLLOW"
+        }
+      ],
+      "caption": "UK AI Minister announces partnerships between 4 British AI developers and Indian tech firms - ANI News\n\nANI News ke aadhar par quick breakdown. Decision se pehle original source bhi check kar lena.",
+      "hashtags": [
+        "tech",
+        "ai",
+        "technews",
+        "creators"
+      ],
+      "sources": [
+        "https://news.google.com/rss/articles/CBMi2wFBVV95cUxPZ004ZkJLMTFpbVd1RGt0NXplNTdERUFwTDA1UHhRYXFpNzN6YnRkN3prUVN1TXhkZWFxY042NVl3bHcwa3dTaEZIQnJQaFlkb29COFZaMlBPMzFmWnBBVS1GV2h1aXZfeUlzQU85WXhRb3A1TjdYckVITGlSV0NsbEtUcGtBTF9tbllzQnBsd3lmQWFveFliWTJLb05kalZybzdSeXF0eHZMU190VkdsLTV3TGUwaE14bTdoSVloaDYtbVpzTkRDQmtxYnpzQlNCbHJPRkE0T01KZUE?oc=5"
+      ]
+    },
+    "qc": {
+      "score": 100,
+      "passed": true,
+      "critical": false,
+      "estimated_seconds": 37.6,
+      "word_count": 92,
+      "checks": [
+        {
+          "name": "Hook strength & length",
+          "passed": true,
+          "detail": "14 words — scroll-stopping window mein hai"
+        },
+        {
+          "name": "Scene pacing structure",
+          "passed": true,
+          "detail": "5 scenes — fast visual switching"
+        },
+        {
+          "name": "Duration fit",
+          "passed": true,
+          "detail": "Est. 37.6s (target ~38s)"
+        },
+        {
+          "name": "Policy & false-claim filter",
+          "passed": true,
+          "detail": "Koi banned phrase ya guarantee claim nahi"
+        },
+        {
+          "name": "Originality / anti-repeat",
+          "passed": true,
+          "detail": "Recent posts se distinct hook"
+        },
+        {
+          "name": "Source grounding",
+          "passed": true,
+          "detail": "1 source link attached"
+        }
+      ]
+    },
+    "duration_sec": 41.91,
+    "resolution": "720x1280",
+    "size_mb": 1.38,
+    "local_cover_path": "/home/runner/work/denza-ai/denza-ai/output/12250720-91a0c3/cover.jpg"
+  }
+]
