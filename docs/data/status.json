@@ -1,15 +1,114 @@
 {
-  "updated_at": "2026-12-25T08:51:20.337452+00:00",
+  "updated_at": "2026-12-25T09:25:01.124342+00:00",
   "stats": {
-    "total": 2,
-    "awaiting_approval": 2,
+    "total": 3,
+    "awaiting_approval": 3,
     "approved": 0,
     "posted": 0,
     "rejected": 0,
-    "avg_qc": 88
+    "avg_qc": 83
   },
   "paused": false,
   "queue": [
+    {
+      "id": "12250924-d19b74",
+      "created_at": "2026-12-25T09:24:40.282584+00:00",
+      "status": "awaiting_approval",
+      "mode": "approve",
+      "llm_provider": "fallback",
+      "attempts": 3,
+      "source_title": "India’s Military AI Preparedness amidst Strategic Competition for AI Sovereignty in the Contemporary Technology Control Regime - CAPSS India",
+      "topic_kind": "news",
+      "video_url": "https://github.com/bulletshaikh63-hue/denza-ai/releases/download/denza-reels/12250924-d19b74.mp4",
+      "thumbnail": "assets/covers/12250924-d19b74.jpg",
+      "publish_results": [],
+      "script": {
+        "topic": "India’s Military AI Preparedness amidst Strategic Competition for AI Sovereignty in the Contemporary Technology Control ",
+        "headline": "India’s Military AI Preparedness amidst",
+        "hook": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+        "language": "hinglish",
+        "scenes": [
+          {
+            "narration": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+            "visual_query": "technology innovation abstract",
+            "on_screen": "NEW UPDATE"
+          },
+          {
+            "narration": "Samaachar ye hai: India’s Military AI Preparedness amidst Strategic Competition for AI Sovereignty in the Contemporary Technology Control Regime - CAPSS India.",
+            "visual_query": "India’s Military AI Preparedness amidst Strategic Competitio",
+            "on_screen": "KHABAR"
+          },
+          {
+            "narration": "CAPSS India ke report ke mutabik, India’s Military AI Preparedness amidst Strategic Competition for AI Sovereignty in the Contemporary Technology Control Regime &nbsp;&nbsp; CAPSS India.",
+            "visual_query": "newsroom data screen",
+            "on_screen": "DETAILS"
+          },
+          {
+            "narration": "Practical baat simple hai — hype par bharosa karne se pehle cheez ko khud test karo aur source verify karo.",
+            "visual_query": "creator workspace laptop",
+            "on_screen": "TAKEAWAY"
+          },
+          {
+            "narration": "Aisi seedhi aur verified tech updates ke liye follow karo aur reel save kar lo.",
+            "visual_query": "smartphone social media",
+            "on_screen": "SAVE & FOLLOW"
+          }
+        ],
+        "caption": "India’s Military AI Preparedness amidst Strategic Competition for AI Sovereignty in the Contemporary Technology Control Regime - CAPSS India\n\nCAPSS India ke aadhar par quick breakdown. Decision se pehle original source bhi check kar lena.",
+        "hashtags": [
+          "tech",
+          "ai",
+          "technews",
+          "creators"
+        ],
+        "sources": [
+          "https://news.google.com/rss/articles/CBMi4wFBVV95cUxNaVMwam9xYWV0VkhodUVEa1pBbk5vS3RTMWpnek1BV2lZeWY4RXJ5cXRQRjh5eGR6M0RXazZGM1N1cXFHaEJRcjNMV3lzUFRTa2JKUkFQQ2w5MlBNTDNiQXRhQkQ3QTh5dEhBZ0kxMUN4cHFWNjd6eVVXNU5zODJlZTNoQ1dha2FIVVAzZVJScXltYmdlVEdRcFhQMDZFVF9vSVRlSTQxYUVzTmVHZEJuZUFKZnVOVXoyOGFtTURFQnVIT2FhaERkZFJfVUtleXJrOWtnRmNRT2JDOS1PTnN4TU1ucw?oc=5"
+        ]
+      },
+      "qc": {
+        "score": 75,
+        "passed": true,
+        "critical": false,
+        "estimated_seconds": 39.2,
+        "word_count": 96,
+        "checks": [
+          {
+            "name": "Hook strength & length",
+            "passed": true,
+            "detail": "14 words — scroll-stopping window mein hai"
+          },
+          {
+            "name": "Scene pacing structure",
+            "passed": true,
+            "detail": "5 scenes — fast visual switching"
+          },
+          {
+            "name": "Duration fit",
+            "passed": true,
+            "detail": "Est. 39.2s (target ~38s)"
+          },
+          {
+            "name": "Policy & false-claim filter",
+            "passed": true,
+            "detail": "Koi banned phrase ya guarantee claim nahi"
+          },
+          {
+            "name": "Originality / anti-repeat",
+            "passed": false,
+            "detail": "Purane hook se 100% milta hai"
+          },
+          {
+            "name": "Source grounding",
+            "passed": true,
+            "detail": "1 source link attached"
+          }
+        ]
+      },
+      "duration_sec": 45.08,
+      "resolution": "720x1280",
+      "size_mb": 1.44,
+      "local_cover_path": "/home/runner/work/denza-ai/denza-ai/output/12250924-d19b74/cover.jpg"
+    },
     {
       "id": "12250734-7d241c",
       "created_at": "2026-12-25T07:34:12.953601+00:00",
@@ -210,6 +309,11 @@
     }
   ],
   "recent_runs": [
+    {
+      "time": "2026-12-25T09:25:01.122169+00:00",
+      "count": 1,
+      "result": "ok"
+    },
     {
       "time": "2026-12-25T07:34:33.258362+00:00",
       "count": 1,
