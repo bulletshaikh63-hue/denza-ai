@@ -1,0 +1,7 @@
+{
+  "appId": "com.denza.ai",
+  "appName": "Denza AI",
+  "webDir": "docs",
+  "bundledWebRuntime": false,
+  "server": { "androidScheme": "https" }
+}

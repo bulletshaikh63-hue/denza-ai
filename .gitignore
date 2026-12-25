@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.env
+.cache/
+build/
+output/
+*.mp3
+.venv/
+.DS_Store
+
+.pytest_cache/
+.coverage
+*.log

@@ -1,0 +1,94 @@
+name: Denza Autopilot
+
+on:
+  schedule:
+    # 08:47 IST aur 18:47 IST (off-peak minute taaki GitHub top-of-hour delay kam ho)
+    - cron: "17 3,13 * * *"
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Optional custom topic (khaali chhoro toh auto research)"
+        required: false
+        type: string
+        default: ""
+      count:
+        description: "Kitni reels banani hain (max 2/run recommended)"
+        required: true
+        type: choice
+        options:
+          - "1"
+          - "2"
+          - "3"
+        default: "1"
+      mode:
+        description: "Publishing mode"
+        required: true
+        type: choice
+        options:
+          - approve
+          - auto
+        default: approve
+
+permissions:
+  contents: write
+
+concurrency:
+  group: denza-pipeline
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install FFmpeg and fonts
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-noto-core
+
+      - name: Install Python packages
+        run: pip install --upgrade pip && pip install -r requirements.txt
+
+      - name: Run Denza pipeline
+        env:
+          PYTHONPATH: src
+          PYTHONUNBUFFERED: "1"
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DASHBOARD_URL: ${{ vars.DASHBOARD_URL }}
+          YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+          YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+          YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+          IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          DENZA_COUNT: ${{ github.event.inputs.count || '1' }}
+          DENZA_TOPIC: ${{ github.event.inputs.topic || '' }}
+          DENZA_MODE: ${{ github.event.inputs.mode || '' }}
+        run: |
+          python -m denza.cli run \
+            --count "$DENZA_COUNT" \
+            --topic "$DENZA_TOPIC" \
+            --mode "$DENZA_MODE" \
+            --force
+
+      - name: Save state and dashboard data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data brain.json docs
+          if ! git diff --cached --quiet; then
+            git commit -m "denza: update queue and dashboard"
+            git pull --rebase origin "${GITHUB_REF_NAME}" || true
+            git push
+          fi

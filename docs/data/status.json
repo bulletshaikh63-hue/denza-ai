@@ -1,0 +1,14 @@
+{
+  "updated_at": "",
+  "stats": {
+    "total": 0,
+    "awaiting_approval": 0,
+    "approved": 0,
+    "posted": 0,
+    "rejected": 0,
+    "avg_qc": 0
+  },
+  "paused": false,
+  "queue": [],
+  "recent_runs": []
+}
