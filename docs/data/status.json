@@ -1,15 +1,114 @@
 {
-  "updated_at": "2026-12-25T07:21:14.214053+00:00",
+  "updated_at": "2026-12-25T07:34:33.483937+00:00",
   "stats": {
-    "total": 1,
-    "awaiting_approval": 1,
+    "total": 2,
+    "awaiting_approval": 2,
     "approved": 0,
     "posted": 0,
     "rejected": 0,
-    "avg_qc": 100
+    "avg_qc": 88
   },
   "paused": false,
   "queue": [
+    {
+      "id": "12250734-7d241c",
+      "created_at": "2026-12-25T07:34:12.953601+00:00",
+      "status": "awaiting_approval",
+      "mode": "approve",
+      "llm_provider": "fallback",
+      "attempts": 3,
+      "source_title": "Hackers are using fake AI tools to steal passwords from Windows PCs - India Today",
+      "topic_kind": "news",
+      "video_url": "https://github.com/bulletshaikh63-hue/denza-ai/releases/download/denza-reels/12250734-7d241c.mp4",
+      "thumbnail": "assets/covers/12250734-7d241c.jpg",
+      "publish_results": [],
+      "script": {
+        "topic": "Hackers are using fake AI tools to steal passwords from Windows PCs - India Today",
+        "headline": "Hackers are using fake AI tools to steal",
+        "hook": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+        "language": "hinglish",
+        "scenes": [
+          {
+            "narration": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+            "visual_query": "technology innovation abstract",
+            "on_screen": "NEW UPDATE"
+          },
+          {
+            "narration": "Samaachar ye hai: Hackers are using fake AI tools to steal passwords from Windows PCs - India Today.",
+            "visual_query": "Hackers are using fake AI tools to steal passwords from Wind",
+            "on_screen": "KHABAR"
+          },
+          {
+            "narration": "India Today ke report ke mutabik, Hackers are using fake AI tools to steal passwords from Windows PCs &nbsp;&nbsp; India Today.",
+            "visual_query": "newsroom data screen",
+            "on_screen": "DETAILS"
+          },
+          {
+            "narration": "Practical baat simple hai — hype par bharosa karne se pehle cheez ko khud test karo aur source verify karo.",
+            "visual_query": "creator workspace laptop",
+            "on_screen": "TAKEAWAY"
+          },
+          {
+            "narration": "Aisi seedhi aur verified tech updates ke liye follow karo aur reel save kar lo.",
+            "visual_query": "smartphone social media",
+            "on_screen": "SAVE & FOLLOW"
+          }
+        ],
+        "caption": "Hackers are using fake AI tools to steal passwords from Windows PCs - India Today\n\nIndia Today ke aadhar par quick breakdown. Decision se pehle original source bhi check kar lena.",
+        "hashtags": [
+          "tech",
+          "ai",
+          "technews",
+          "creators"
+        ],
+        "sources": [
+          "https://news.google.com/rss/articles/CBMizwFBVV95cUxPdE5oTDBrRGJBS3ItNEZiUWtJVi1kYTV0OUU1S3dyejBJZ3A1M1c2WHFMYWVnZXhkM1pEcE50TTlpR05lUzV2OWpSc2tsMmZyd1F4YzU0Um5ST3RtMHM3ZTZJSFNRWHV1eTVQQUJDQkJlM2g4dzZ4ZFdINWJpWUplLUNaQ250RW03NEZOakFWZGlBMEJXSzVDR3V4Zy1NaVpPLTItU3MxUmh2RFRMYmp5RV9uQkt3U0l4aEZJRWVFekdsUGVibEFMRE1Cb1JZZnfSAdQBQVVfeXFMTmkyQWJoZTUzWnBwUVhjSmhOVVJPNTRLMExoU1NWQThvcWJPMzhqa2ZqVmxXTHR6YWNPUVo1UjhtWlNEaG9nQy1nRW9BbGQ4OXF3Uk9rOFVLTGRuNUN5TFA5RE5IX2NKcF9oR2lqZWl5ZkRBRHhLNUk2ZF9MZzFOOWwyR01XdktnMm4wZzhibFMycWtqc3RCSFdJVE5xdVVDZmVmb3ZGVTVtSlVOUHMzZjlIaURPaUdiSkFXVnVMRFk5d2Vvd25mY05laW41eFdJS1E4b1Y?oc=5"
+        ]
+      },
+      "qc": {
+        "score": 75,
+        "passed": true,
+        "critical": false,
+        "estimated_seconds": 35.9,
+        "word_count": 88,
+        "checks": [
+          {
+            "name": "Hook strength & length",
+            "passed": true,
+            "detail": "14 words — scroll-stopping window mein hai"
+          },
+          {
+            "name": "Scene pacing structure",
+            "passed": true,
+            "detail": "5 scenes — fast visual switching"
+          },
+          {
+            "name": "Duration fit",
+            "passed": true,
+            "detail": "Est. 35.9s (target ~38s)"
+          },
+          {
+            "name": "Policy & false-claim filter",
+            "passed": true,
+            "detail": "Koi banned phrase ya guarantee claim nahi"
+          },
+          {
+            "name": "Originality / anti-repeat",
+            "passed": false,
+            "detail": "Purane hook se 100% milta hai"
+          },
+          {
+            "name": "Source grounding",
+            "passed": true,
+            "detail": "1 source link attached"
+          }
+        ]
+      },
+      "duration_sec": 38.47,
+      "resolution": "720x1280",
+      "size_mb": 1.28,
+      "local_cover_path": "/home/runner/work/denza-ai/denza-ai/output/12250734-7d241c/cover.jpg"
+    },
     {
       "id": "12250720-91a0c3",
       "created_at": "2026-12-25T07:20:53.820367+00:00",
@@ -111,6 +210,11 @@
     }
   ],
   "recent_runs": [
+    {
+      "time": "2026-12-25T07:34:33.258362+00:00",
+      "count": 1,
+      "result": "ok"
+    },
     {
       "time": "2026-12-25T07:21:14.171111+00:00",
       "count": 1,
