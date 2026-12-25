@@ -18,17 +18,19 @@
     "sure shot",
     "double your money",
     "free money",
-    "account hack"
+    "account hack",
+    "Cartoon",
+    "Mrbeast"
   ],
   "custom_instructions": "Hook pehle 2 second mein sharp ho. Fake statistics ya unverified views/income claims mat banao. Real news ho toh source name mention karo. Simple conversational Hinglish use karo.",
   "rss_feeds": [
     "https://news.google.com/rss/search?q=AI+tools+OR+artificial+intelligence+technology&hl=en-IN&gl=IN&ceid=IN:en",
     "https://news.google.com/rss/search?q=YouTube+OR+Instagram+creator+tools&hl=en-IN&gl=IN&ceid=IN:en"
   ],
-  "visual_style": "auto",
-  "auto_post_youtube": false,
+  "auto_post_youtube": true,
   "youtube_privacy": "private",
-  "auto_post_instagram": false,
+  "auto_post_instagram": true,
+  "visual_style": "auto",
   "caption_footer": "",
   "max_videos_per_run": 2
 }
