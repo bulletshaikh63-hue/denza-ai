@@ -1,5 +1,99 @@
 [
   {
+    "id": "12250925-5fa49f",
+    "created_at": "2026-12-25T09:25:52.826435+00:00",
+    "status": "rejected",
+    "mode": "approve",
+    "llm_provider": "fallback",
+    "attempts": 3,
+    "source_title": "Cartoon",
+    "topic_kind": "brief",
+    "video_url": "",
+    "thumbnail": "",
+    "publish_results": [],
+    "script": {
+      "topic": "Cartoon",
+      "headline": "Cartoon",
+      "hook": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+      "language": "hinglish",
+      "scenes": [
+        {
+          "narration": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+          "visual_query": "technology innovation abstract",
+          "on_screen": "NEW UPDATE"
+        },
+        {
+          "narration": "Samaachar ye hai: Cartoon.",
+          "visual_query": "Cartoon",
+          "on_screen": "KHABAR"
+        },
+        {
+          "narration": "User Brief ke report ke mutabik, User-requested topic in niche: AI tools and practical tech news for Indian creators. Provide accurate practical explanation, avoid unverified numbers..",
+          "visual_query": "newsroom data screen",
+          "on_screen": "DETAILS"
+        },
+        {
+          "narration": "Practical baat simple hai — hype par bharosa karne se pehle cheez ko khud test karo aur source verify karo.",
+          "visual_query": "creator workspace laptop",
+          "on_screen": "TAKEAWAY"
+        },
+        {
+          "narration": "Aisi seedhi aur verified tech updates ke liye follow karo aur reel save kar lo.",
+          "visual_query": "smartphone social media",
+          "on_screen": "SAVE & FOLLOW"
+        }
+      ],
+      "caption": "Cartoon\n\nUser Brief ke aadhar par quick breakdown. Decision se pehle original source bhi check kar lena.",
+      "hashtags": [
+        "tech",
+        "ai",
+        "technews",
+        "creators"
+      ],
+      "sources": []
+    },
+    "qc": {
+      "score": 69,
+      "passed": false,
+      "critical": false,
+      "estimated_seconds": 32.2,
+      "word_count": 79,
+      "checks": [
+        {
+          "name": "Hook strength & length",
+          "passed": true,
+          "detail": "14 words — scroll-stopping window mein hai"
+        },
+        {
+          "name": "Scene pacing structure",
+          "passed": true,
+          "detail": "5 scenes — fast visual switching"
+        },
+        {
+          "name": "Duration fit",
+          "passed": true,
+          "detail": "Est. 32.2s (target ~38s)"
+        },
+        {
+          "name": "Policy & false-claim filter",
+          "passed": true,
+          "detail": "Koi banned phrase ya guarantee claim nahi"
+        },
+        {
+          "name": "Originality / anti-repeat",
+          "passed": false,
+          "detail": "Purane hook se 100% milta hai"
+        },
+        {
+          "name": "Source grounding",
+          "passed": true,
+          "detail": "Evergreen topic (news claim nahi kiya)"
+        }
+      ]
+    },
+    "error": "QC Controller ne script reject kar di (auto-rewrite ke baad bhi score low)."
+  },
+  {
     "id": "12250924-d19b74",
     "created_at": "2026-12-25T09:24:40.282584+00:00",
     "status": "awaiting_approval",
