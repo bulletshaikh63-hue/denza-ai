@@ -560,3 +560,62 @@ test('repository writer never attempts a PUT after permission failure', async ()
   await assert.rejects(write('docs/blocked.json', '{}', 'blocked'), /Repository Contents\/Actions permissions/);
   assert.equal(putCount, 0);
 });
+
+
+function getLoadSettings(rawValue) {
+  const start = app.indexOf('  function loadLS(key, fallback) {');
+  const end = app.indexOf('  function saveLS', start);
+  assert.ok(start >= 0 && end > start, 'loadLS helper should be present');
+  const helper = app.slice(start, end);
+  const writes = [];
+  const store = {
+    getItem: () => rawValue,
+    setItem: (key, value) => writes.push({ key, value })
+  };
+  const load = require('node:vm').runInNewContext(helper + '\\nloadLS;', {
+    LS_SETTINGS: 'denza_settings_v1',
+    localStorage: store,
+    JSON,
+    Object
+  });
+  return { load, writes };
+}
+
+test('settings migration removes legacy tokens and persists the sanitized value', () => {
+  const { load, writes } = getLoadSettings(JSON.stringify({
+    repo: 'owner/repo',
+    branch: 'feature/safe',
+    token: 'legacy-secret'
+  }));
+  const value = load('denza_settings_v1', { repo: '', branch: 'main', token: '' });
+  assert.equal(value.token, undefined);
+  assert.equal(value.repo, 'owner/repo');
+  assert.equal(value.branch, 'feature/safe');
+  assert.equal(JSON.parse(writes[0].value).token, undefined);
+});
+
+test('settings migration clears malformed repository names', () => {
+  const { load } = getLoadSettings(JSON.stringify({ repo: '../owner/repo', branch: 'main' }));
+  const value = load('denza_settings_v1', { repo: '', branch: 'main', token: '' });
+  assert.equal(value.repo, '');
+});
+
+test('settings migration resets unsafe branch routing values', () => {
+  for (const branch of ['../main', '/main', 'main/', 'feature//unsafe', 'bad branch']) {
+    const { load } = getLoadSettings(JSON.stringify({ repo: 'owner/repo', branch }));
+    const value = load('denza_settings_v1', { repo: '', branch: 'main', token: '' });
+    assert.equal(value.branch, 'main', 'unsafe branch should be reset: ' + branch);
+  }
+});
+
+test('settings migration preserves a valid nested feature branch', () => {
+  const { load } = getLoadSettings(JSON.stringify({ repo: 'owner/repo', branch: 'feature/clip-lab-v2' }));
+  const value = load('denza_settings_v1', { repo: '', branch: 'main', token: '' });
+  assert.equal(value.branch, 'feature/clip-lab-v2');
+});
+
+test('settings loader falls back safely when persisted JSON is malformed', () => {
+  const { load } = getLoadSettings('{invalid');
+  const fallback = { repo: '', branch: 'main', token: '' };
+  assert.deepEqual(load('denza_settings_v1', fallback), fallback);
+});
