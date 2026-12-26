@@ -228,6 +228,40 @@ class PrivateMediaStore:
                     pass
         return dict(metadata, private=True, materialized_path=str(target))
 
+    def open_verified(self, account_id: str, media_id: str):
+        """Open a private blob after streaming a full integrity check.
+
+        The returned binary handle is positioned at byte zero. Callers must
+        close it, including when a downstream client disconnects.
+        """
+        account = self._account(account_id)
+        key = self._media_id(media_id)
+        directory = self.root / account
+        meta_path, blob_path = directory / f"{key}.json", directory / key
+        try:
+            metadata = json.loads(meta_path.read_text(encoding="utf-8"))
+        except FileNotFoundError as exc:
+            raise KeyError("media not found for this account") from exc
+        if metadata.get("account_id") != account or metadata.get("id") != key:
+            raise PermissionError("media ownership check failed")
+        handle = blob_path.open("rb")
+        digest = hashlib.sha256()
+        size = 0
+        try:
+            while True:
+                chunk = handle.read(1024 * 1024)
+                if not chunk:
+                    break
+                size += len(chunk)
+                digest.update(chunk)
+            if size != metadata.get("size") or digest.hexdigest() != metadata.get("sha256"):
+                raise IOError("media integrity check failed")
+            handle.seek(0)
+            return handle, dict(metadata, private=True)
+        except Exception:
+            handle.close()
+            raise
+
     def get(self, account_id: str, media_id: str) -> tuple[bytes, dict[str, Any]]:
         account = self._account(account_id)
         key = self._media_id(media_id)
