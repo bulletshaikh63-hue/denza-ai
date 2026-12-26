@@ -1,4 +1,4 @@
-const CACHE = 'denza-shell-v4-red-command';
+const CACHE = 'denza-shell-v5-live-shell';
 const SHELL = ['./', './styles.css', './app.js', './manifest.webmanifest', './assets/icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -16,8 +16,9 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  // Network-first for HTML and live JSON so dashboard data stays fresh
-  if (e.request.mode === 'navigate' || url.pathname.includes('/data/')) {
+  // Network-first for the app shell and live JSON so updates are not hidden by stale cached code.
+  const isAppShell = /\/(?:app\.js|styles\.css)$/.test(url.pathname);
+  if (e.request.mode === 'navigate' || url.pathname.includes('/data/') || isAppShell) {
     e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
     return;
   }
