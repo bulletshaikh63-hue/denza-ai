@@ -5,18 +5,27 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from denza.media_storage import PrivateMediaStore
 from denza.recording_clips import (
     RecordingMetadata,
+    RecordingReferenceRegistry,
+    StoredRecordingReference,
     create_recording_clip_drafts,
+    persist_completed_recording,
     render_recording_clip_draft,
+    restore_registered_recording,
+    restore_stored_recording,
 )
 
 
 class RecordingClipTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.media = Path(self.tmp.name) / "completed-stream.mp4"
+        self.root = Path(self.tmp.name)
+        self.media = self.root / "completed-stream.mp4"
         self.media.write_bytes(b"authorized recording")
+        self.store = PrivateMediaStore(self.root / "vault", max_bytes=1024)
+        self.registry = RecordingReferenceRegistry(self.root / "vault" / "recordings.sqlite3")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -41,6 +50,93 @@ class RecordingClipTests(unittest.TestCase):
             transcriber=self.transcriber, provider_name="test-adapter",
             media_duration=16, min_duration=15, max_duration=30,
         )
+
+    def test_persist_and_restore_recording_through_private_vault(self):
+        reference = persist_completed_recording(
+            self.metadata(), selected_account_id="page-1", media_store=self.store,
+            reference_registry=self.registry
+        )
+        restored = restore_stored_recording(
+            reference, selected_account_id="page-1", media_store=self.store,
+            destination=self.root / "working" / "restored.mp4",
+        )
+        self.assertEqual(Path(restored.media_path).read_bytes(), self.media.read_bytes())
+        self.assertEqual(restored.recording_id, "rec-1")
+        self.assertEqual(restored.owner_account_id, "page-1")
+        self.assertIs(restored.authorized, True)
+
+
+    def test_restore_by_recording_id_uses_persistent_account_registry(self):
+        persist_completed_recording(
+            self.metadata(), selected_account_id="page-1", media_store=self.store,
+            reference_registry=self.registry,
+        )
+        reopened_registry = RecordingReferenceRegistry(
+            self.root / "vault" / "recordings.sqlite3"
+        )
+        restored = restore_registered_recording(
+            "rec-1", selected_account_id="page-1", media_store=self.store,
+            reference_registry=reopened_registry,
+            destination=self.root / "by-id" / "recording.mp4",
+        )
+        self.assertEqual(Path(restored.media_path).read_bytes(), self.media.read_bytes())
+
+    def test_vault_restore_rejects_cross_account_access(self):
+        reference = persist_completed_recording(
+            self.metadata(), selected_account_id="page-1", media_store=self.store,
+            reference_registry=self.registry,
+        )
+        with self.assertRaises(PermissionError):
+            restore_stored_recording(
+                reference, selected_account_id="page-2", media_store=self.store,
+                destination=self.root / "unauthorized.mp4",
+            )
+        self.assertFalse((self.root / "unauthorized.mp4").exists())
+
+    def test_vault_persist_requires_explicit_owner_authorization(self):
+        with self.assertRaises(PermissionError):
+            persist_completed_recording(
+                self.metadata(authorized=False), selected_account_id="page-1",
+                media_store=self.store, reference_registry=self.registry,
+            )
+        self.assertFalse((self.root / "vault" / "page-1").exists())
+
+
+    def test_registry_reopens_and_scopes_recording_reference_by_account(self):
+        reference = persist_completed_recording(
+            self.metadata(), selected_account_id="page-1", media_store=self.store,
+            reference_registry=self.registry,
+        )
+        reopened = RecordingReferenceRegistry(self.root / "vault" / "recordings.sqlite3")
+        stored = reopened.get("rec-1", selected_account_id="page-1")
+        self.assertEqual(stored, reference)
+        with self.assertRaises(KeyError):
+            reopened.get("rec-1", selected_account_id="page-2")
+
+    def test_registry_rejects_malformed_media_ids_and_digests(self):
+        invalid_references = (
+            StoredRecordingReference("rec-invalid-media", "page-1", "../outside", "a" * 64),
+            StoredRecordingReference("rec-invalid-digest", "page-1", "a" * 32, "g" * 64),
+            StoredRecordingReference("rec-short-digest", "page-1", "a" * 32, "a" * 63),
+        )
+        for reference in invalid_references:
+            with self.subTest(reference=reference), self.assertRaises(ValueError):
+                self.registry.put(reference, selected_account_id="page-1")
+
+    def test_duplicate_recording_reference_rolls_back_new_media_blob(self):
+        persist_completed_recording(
+            self.metadata(), selected_account_id="page-1", media_store=self.store,
+            reference_registry=self.registry,
+        )
+        account_dir = self.root / "vault" / "page-1"
+        before = {p.name for p in account_dir.iterdir() if not p.name.startswith(".")}
+        with self.assertRaises(Exception):
+            persist_completed_recording(
+                self.metadata(), selected_account_id="page-1", media_store=self.store,
+                reference_registry=self.registry,
+            )
+        after = {p.name for p in account_dir.iterdir() if not p.name.startswith(".")}
+        self.assertEqual(after, before)
 
     def test_creates_approval_only_drafts_for_completed_recording(self):
         batch = self.make_batch()
@@ -105,7 +201,6 @@ class RecordingClipTests(unittest.TestCase):
                     selected_account_id="another-page", approved=True,
                 )
             render.assert_not_called()
-
 
     def test_recording_render_rejects_batch_from_another_source_file(self):
         other_media = self.media.parent / "different-recording.mp4"

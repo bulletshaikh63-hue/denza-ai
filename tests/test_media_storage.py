@@ -10,7 +10,8 @@ from denza.media_storage import PrivateMediaStore
 class PrivateMediaStoreTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.store = PrivateMediaStore(Path(self.tmp.name) / "private", max_bytes=32)
+        self.root = Path(self.tmp.name)
+        self.store = PrivateMediaStore(self.root / "private", max_bytes=32)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -37,25 +38,78 @@ class PrivateMediaStoreTests(unittest.TestCase):
 
     def test_storage_survives_new_store_instance(self):
         item = self.store.put("acct_one", b"persistent")
-        reopened = PrivateMediaStore(Path(self.tmp.name) / "private", max_bytes=32)
+        reopened = PrivateMediaStore(self.root / "private", max_bytes=32)
         self.assertEqual(reopened.get("acct_one", item["id"])[0], b"persistent")
 
     def test_put_fsyncs_file_contents_and_directory_entries(self):
         with patch("denza.media_storage.os.fsync", wraps=os.fsync) as sync:
             item = self.store.put("acct_one", b"durable")
         self.assertGreaterEqual(sync.call_count, 4)
-        account_dir = Path(self.tmp.name) / "private" / "acct_one"
-        self.assertEqual(
-            {path.name for path in account_dir.iterdir()},
-            {item["id"], item["id"] + ".json"},
-        )
+        account_dir = self.root / "private" / "acct_one"
+        self.assertEqual({path.name for path in account_dir.iterdir()}, {item["id"], item["id"] + ".json"})
+
+    def test_open_verified_streams_and_rejects_tampered_blob(self):
+        item = self.store.put("acct_one", b"streamed-private-video")
+        handle, metadata = self.store.open_verified("acct_one", item["id"])
+        self.addCleanup(handle.close)
+        self.assertEqual(metadata["size"], len(b"streamed-private-video"))
+        blob = self.root / "private" / "acct_one" / item["id"]
+        # Mutating the vault after open_verified returns must not alter the
+        # already-verified response snapshot.
+        blob.write_bytes(b"tampered")
+        self.assertEqual(handle.read(), b"streamed-private-video")
+        with self.assertRaises(OSError):
+            self.store.open_verified("acct_one", item["id"])
+
+    def test_open_verified_rejects_malformed_metadata(self):
+        item = self.store.put("acct_one", b"metadata-check")
+        metadata_path = self.root / "private" / "acct_one" / (item["id"] + ".json")
+        import json
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        metadata["content_type"] = "video/mp4\\r\\nX-Injected: yes"
+        metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+        with self.assertRaises(OSError):
+            self.store.open_verified("acct_one", item["id"])
 
     def test_detects_tampered_persisted_blob(self):
         item = self.store.put("acct_one", b"original")
-        blob = Path(self.tmp.name) / "private" / "acct_one" / item["id"]
+        blob = self.root / "private" / "acct_one" / item["id"]
         blob.write_bytes(b"tampered")
         with self.assertRaises(OSError):
             self.store.get("acct_one", item["id"])
+
+    def test_put_file_streams_source_and_materializes_verified_copy(self):
+        source = self.root / "source.mp4"
+        source.write_bytes(b"video-content")
+        item = self.store.put_file("acct_one", source, filename=r"..\\clip.mp4", content_type="video/mp4")
+        self.assertEqual(item["size"], len(b"video-content"))
+        self.assertEqual(item["filename"], "clip.mp4")
+        destination = self.root / "work" / "restored.mp4"
+        restored = self.store.materialize_to_path("acct_one", item["id"], destination)
+        self.assertEqual(destination.read_bytes(), b"video-content")
+        self.assertEqual(restored["sha256"], item["sha256"])
+        self.assertEqual(restored["materialized_path"], str(destination))
+
+    def test_put_file_rejects_oversize_and_leaves_no_partial_entries(self):
+        source = self.root / "large.mp4"
+        source.write_bytes(b"x" * 33)
+        with self.assertRaises(ValueError):
+            self.store.put_file("acct_one", source)
+        account_dir = self.root / "private" / "acct_one"
+        self.assertEqual(list(account_dir.iterdir()), [])
+
+    def test_materialize_rejects_wrong_account_and_corrupt_content(self):
+        source = self.root / "source.mp4"
+        source.write_bytes(b"safe")
+        item = self.store.put_file("acct_one", source)
+        with self.assertRaises(KeyError):
+            self.store.materialize_to_path("acct_two", item["id"], self.root / "wrong.mp4")
+        blob = self.root / "private" / "acct_one" / item["id"]
+        blob.write_bytes(b"evil")
+        target = self.root / "corrupt.mp4"
+        with self.assertRaises(OSError):
+            self.store.materialize_to_path("acct_one", item["id"], target)
+        self.assertFalse(target.exists())
 
 
 if __name__ == "__main__":
