@@ -1,6 +1,8 @@
 """OAuth callback-to-session integration tests with a trusted fake provider."""
 import tempfile
 import unittest
+import sqlite3
+import hashlib
 from pathlib import Path
 
 from denza.oauth_session import OAuthCallbackSessionIssuer, OAuthStateRegistry
@@ -84,6 +86,18 @@ class OAuthSessionTests(unittest.TestCase):
         )
         self.assertEqual(issued.account_id, "verified-account")
         self.assertEqual(self.calls[-1][2], nonce)
+
+    def test_state_nonce_and_browser_binding_are_stored_as_digests(self):
+        state, nonce = self.states.create_login("browser-session-A")
+        with sqlite3.connect(self.states.path) as db:
+            row = db.execute(
+                "SELECT state_digest, browser_digest, nonce_digest FROM oauth_states"
+            ).fetchone()
+        self.assertEqual(row[0], hashlib.sha256(state.encode()).hexdigest())
+        self.assertEqual(row[1], hashlib.sha256(b"browser-session-A").hexdigest())
+        self.assertEqual(row[2], hashlib.sha256(nonce.encode()).hexdigest())
+        self.assertNotIn(state, row)
+        self.assertNotIn(nonce, row)
 
     def test_client_account_id_is_never_accepted(self):
         state = self.states.create("browser-session-A")
