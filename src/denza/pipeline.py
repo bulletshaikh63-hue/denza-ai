@@ -5,6 +5,7 @@ from pathlib import Path
 
 from . import publish, telegram
 from .approval import approval_is_valid
+from .autopilot import instagram_autopilot_eligible
 from .media_store import store_job_media
 from .agent import choose_topic, produce_script
 from .render import render_reel
@@ -22,6 +23,7 @@ BRAIN_DEFAULTS = {
     "target_duration_sec": 38,
     "resolution": "720x1280",
     "mode": "approve",
+    "autopilot_enabled": False,
     "paused": False,
     "qc_min_score": 72,
     "daily_post_limit": 4,
@@ -249,8 +251,15 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
 
 
 def publish_job_now(job: dict, brain: dict) -> tuple:
-    if not approval_is_valid(job):
-        return [], "awaiting_approval", "Publishing blocked: explicit DENZA approval record missing."
+    manual_approved = approval_is_valid(job)
+    instagram_auto_ok, instagram_auto_reason = instagram_autopilot_eligible(
+        job, brain, load_queue()
+    )
+    if not manual_approved and not instagram_auto_ok:
+        return [], "awaiting_approval", (
+            "Publishing blocked: explicit approval required or Instagram autopilot gate not met. "
+            + instagram_auto_reason
+        )
     results = []
     attempted = False
     out_dir = root_dir() / "output" / job["id"]
@@ -265,8 +274,10 @@ def publish_job_now(job: dict, brain: dict) -> tuple:
     if daily_limit_reached(load_queue(), brain):
         return results, "approved", "Aaj ki daily post limit poori ho gayi. Kal dobara Approve karo."
 
-    want_yt = bool(brain.get("auto_post_youtube"))
-    want_ig = bool(brain.get("auto_post_instagram"))
+    # YouTube always requires an explicit per-post human approval.
+    want_yt = bool(brain.get("auto_post_youtube")) and manual_approved
+    # Instagram may use the opt-in 10-approval learning gate.
+    want_ig = bool(brain.get("auto_post_instagram")) and (manual_approved or instagram_auto_ok)
 
     if want_yt:
         if publish.has_youtube_creds():
