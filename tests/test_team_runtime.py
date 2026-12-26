@@ -49,6 +49,48 @@ class TeamRuntimeTests(unittest.TestCase):
         self.assertTrue(meta["human_approval_required"])
         self.assertFalse(meta["published"])
 
+    def test_reference_observations_are_converted_to_original_brief(self):
+        seen_payloads = []
+
+        def fake_complete(system, user, temperature=0.7, max_tokens=2200):
+            seen_payloads.append(json.loads(user))
+            if system.startswith("Independently review"):
+                return {"decision": "approve", "evidence": "Passed"}, "mock"
+            if system.startswith("Edit the creator") or system.startswith("Write an original"):
+                return {"status": "ok", "script": SCRIPT}, "mock"
+            if system.startswith("Prepare a platform"):
+                return {"status": "ok", "platforms": ["instagram"], "approval_required": True}, "mock"
+            return {"status": "ok"}, "mock"
+
+        topic = {
+            "title": "My own AI productivity tips",
+            "reference_observation": {
+                "source_url": "https://www.youtube.com/shorts/AbCdEf12345",
+                "opening_pattern": "question-led",
+                "story_beats": ["problem", "explanation", "takeaway"],
+                "visual_style": "minimal captions",
+                "pacing": "quick but readable",
+            },
+        }
+        with patch("denza.team_runtime.complete_json", side_effect=fake_complete):
+            run_team_for_script(topic, {"brand_name": "Denza", "niche": "creators"}, [])
+        original = seen_payloads[0]["original_reference_brief"]
+        self.assertIn("My own AI productivity tips", original["working_title"])
+        self.assertIn("Do not copy", original["originality_note"])
+        self.assertEqual(original["source_url"], topic["reference_observation"]["source_url"])
+
+    def test_invalid_reference_url_blocks_team_run(self):
+        topic = {
+            "title": "My topic",
+            "reference_observation": {
+                "source_url": "https://example.com/video",
+                "opening_pattern": "question-led",
+                "story_beats": [],
+            },
+        }
+        with self.assertRaisesRegex(ValueError, "not an allowed public video platform"):
+            run_team_for_script(topic, {"niche": "creators"}, [])
+
     def test_judge_reject_blocks_script(self):
         def fake_complete(system, user, temperature=0.7, max_tokens=2200):
             if system.startswith("Independently review"):
