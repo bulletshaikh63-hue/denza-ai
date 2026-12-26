@@ -86,7 +86,20 @@ jobs:
       - name: Generate DENZA native branding
         run: |
           python -m pip install --quiet pillow
+          python -m py_compile tools/generate_android_branding.py
           python tools/generate_android_branding.py
+          python - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+          from PIL import Image
+          root = Path('android/app/src/main/res')
+          for path in root.rglob('*.png'):
+              if path.name in {'splash.png','ic_launcher.png','ic_launcher_round.png','ic_launcher_foreground.png'}:
+                  with Image.open(path) as im: im.verify()
+          for path in [root/'mipmap-anydpi-v26/ic_launcher.xml', root/'mipmap-anydpi-v26/ic_launcher_round.xml', root/'values/denza_brand.xml', root/'values/styles.xml']:
+              ET.parse(path)
+          print('DENZA launcher, splash and native theme resources validated.')
+          PY
 
       - name: Sync web app to Android
         run: npx cap sync android
