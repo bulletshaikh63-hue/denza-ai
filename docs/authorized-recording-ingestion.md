@@ -70,3 +70,8 @@ The credential store's KMS callbacks now receive canonical associated data conta
 
 
 Disconnect handling also attempts server-session invalidation and credential-row revocation independently. If one local persistence operation fails, the service still attempts the other and reports an incomplete local disconnect rather than proceeding to remote provider revocation. Operators must treat this error as an incident requiring reconciliation; the code cannot guarantee that both independent SQLite stores are writable during a storage failure.
+
+
+## OIDC nonce binding
+
+`OAuthStateRegistry.create_login(browser_session_id)` creates a high-entropy state/nonce pair and stores only their SHA-256 digests, bound to the initiating browser session and expiry. `OAuthCallbackSessionIssuer.complete` requires the nonce for these transactions, validates it before provider exchange, and passes it to the provider verifier. The Google adapter requires the verified ID-token nonce claim to match the transaction nonce. State-only transactions remain available for non-OIDC providers through `create`; Google OIDC login must use `create_login`. Existing state databases are migrated by adding a nullable nonce digest column. Tests exercise mismatched nonce rejection and successful one-time consumption. Production still requires the host to include the nonce in the authorization request and keep the raw value only in the initiating server-side login transaction.
