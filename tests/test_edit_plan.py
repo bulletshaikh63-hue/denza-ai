@@ -19,14 +19,18 @@ class EditPlanTests(unittest.TestCase):
         self.assertEqual(build_edit_plan([{"text":"bad","start":3,"end":2}], media_duration=4), [])
 
     def test_rejects_invalid_thresholds(self):
-        with self.assertRaises(ValueError):
-            build_edit_plan([], media_duration=0)
+        for kwargs in ({"media_duration":0}, {"media_duration":True},
+                       {"media_duration":"4"}, {"media_duration":4,"padding":False}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                build_edit_plan([], **kwargs)
 
     def test_skips_malformed_and_non_finite_timestamps(self):
         edits = build_edit_plan([
             {"text":"good", "start":0, "end":0.3},
-            {"text":"bad", "start":"oops", "end":1},
+            {"text":"bad", "start":"0", "end":1},
             {"text":"nan", "start":float("nan"), "end":2},
+            {"text":7, "start":0, "end":1},
+            {"text":"bool", "start":False, "end":1},
             None,
         ], media_duration=4)
         self.assertEqual(edits, [])
@@ -34,6 +38,11 @@ class EditPlanTests(unittest.TestCase):
     def test_rejects_non_finite_thresholds(self):
         with self.assertRaises(ValueError):
             build_edit_plan([], media_duration=float("inf"))
+
+    def test_rejects_invalid_filler_word_configuration(self):
+        for words in ("um", ["um", 3]):
+            with self.subTest(words=words), self.assertRaises(ValueError):
+                build_edit_plan([], media_duration=4, filler_words=words)
 
 
 if __name__ == "__main__":
