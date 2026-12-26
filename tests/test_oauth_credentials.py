@@ -13,8 +13,8 @@ class OAuthCredentialStoreTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.path = Path(self.temp.name) / "credentials.sqlite3"
         # Deterministic test-only byte transform; production must inject KMS.
-        self.encrypt = lambda value: bytes(byte ^ 0x5A for byte in value)
-        self.decrypt = lambda value: bytes(byte ^ 0x5A for byte in value)
+        self.encrypt = lambda value, aad: bytes(byte ^ 0x5A for byte in value) + b'|' + aad
+        self.decrypt = lambda value, aad: bytes(byte ^ 0x5A for byte in value.split(b'|', 1)[0])
         self.store = OAuthCredentialStore(
             self.path, encrypt=self.encrypt, decrypt=self.decrypt,
         )
@@ -71,8 +71,8 @@ class OAuthCredentialStoreTests(unittest.TestCase):
     def test_kms_failures_fail_closed(self):
         failing = OAuthCredentialStore(
             Path(self.temp.name) / "failed.sqlite3",
-            encrypt=lambda value: (_ for _ in ()).throw(RuntimeError("kms down")),
-            decrypt=lambda value: value,
+            encrypt=lambda value, aad: (_ for _ in ()).throw(RuntimeError("kms down")),
+            decrypt=lambda value, aad: value,
         )
         with self.assertRaises(OAuthCredentialError):
             failing.put("alice", "google", "subject-1", self.record)
