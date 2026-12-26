@@ -31,6 +31,10 @@ class FakeStore:
             raise KeyError("not found")
         return self.items[(account, media_id)]
 
+    def open_verified(self, account, media_id):
+        data, metadata = self.get(account, media_id)
+        return io.BytesIO(data), metadata
+
     def delete(self, account, media_id):
         return self.items.pop((account, media_id), None) is not None
 
