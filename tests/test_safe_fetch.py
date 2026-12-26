@@ -103,3 +103,53 @@ class SafeFetchTests(unittest.TestCase):
         session = FakeSession([FakeResponse(body=b"12345")])
         with self.assertRaises(UnsafeSourceURL):
             safe_get(session, "https://example.com/", max_bytes=4)
+
+    def test_rejects_nonstandard_ports(self):
+        with self.assertRaises(UnsafeSourceURL):
+            validate_public_url("https://example.com:8443/")
+
+    def test_rejects_overlong_urls(self):
+        with self.assertRaises(UnsafeSourceURL):
+            validate_public_url("https://example.com/" + "a" * 4100)
+
+    @mock.patch("denza.safe_fetch.socket.getaddrinfo", return_value=[
+        (None, None, None, None, ("93.184.216.34", 443))
+    ])
+    def test_redirect_without_location_is_rejected(self, _dns):
+        response = FakeResponse(302)
+        with self.assertRaises(UnsafeSourceURL):
+            safe_get(FakeSession([response]), "https://example.com/")
+        self.assertTrue(response.closed)
+
+    @mock.patch("denza.safe_fetch.socket.getaddrinfo", return_value=[
+        (None, None, None, None, ("93.184.216.34", 443))
+    ])
+    def test_redirect_hop_limit_is_enforced(self, _dns):
+        session = FakeSession([
+            FakeResponse(302, headers={"Location": "/one"}),
+            FakeResponse(302, headers={"Location": "/two"}),
+        ])
+        with self.assertRaises(UnsafeSourceURL):
+            safe_get(session, "https://example.com/", max_redirects=1)
+        self.assertEqual(len(session.calls), 2)
+
+    @mock.patch("denza.safe_fetch.socket.getaddrinfo", return_value=[
+        (None, None, None, None, ("93.184.216.34", 443))
+    ])
+    def test_timeout_is_forwarded_to_http_client(self, _dns):
+        session = FakeSession([FakeResponse()])
+        safe_get(session, "https://example.com/", timeout=7)
+        self.assertEqual(session.calls[0][1]["timeout"], 7)
+
+    @mock.patch("denza.safe_fetch.socket.getaddrinfo", return_value=[
+        (None, None, None, None, ("93.184.216.34", 443))
+    ])
+    def test_follows_validated_public_redirect(self, _dns):
+        session = FakeSession([
+            FakeResponse(302, headers={"Location": "https://example.com/final"}),
+            FakeResponse(body=b"final"),
+        ])
+        response = safe_get(session, "https://example.com/start")
+        self.assertEqual(response.content, b"final")
+        self.assertEqual(len(session.calls), 2)
+        self.assertTrue(session.responses == [])
