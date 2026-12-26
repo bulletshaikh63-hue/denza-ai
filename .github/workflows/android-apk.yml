@@ -7,12 +7,14 @@ on:
       - 'docs/**'
       - 'package.json'
       - 'capacitor.config.json'
+      - 'tools/**'
       - '.github/workflows/android-apk.yml'
   push:
     paths:
       - 'docs/**'
       - 'package.json'
       - 'capacitor.config.json'
+      - 'tools/**'
       - '.github/workflows/android-apk.yml'
 
 permissions:
