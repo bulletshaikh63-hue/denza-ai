@@ -106,6 +106,18 @@ class PrivateMediaAPITests(unittest.TestCase):
                     self.assertTrue(response["status"].startswith("401"))
                     self.assertEqual(json.loads(body), {"error": "unauthorized"})
 
+    def test_rejects_store_without_streaming_contract(self):
+        class LegacyStore:
+            max_bytes = 1024
+            def put(self, *args, **kwargs):
+                return {}
+            def get(self, *args, **kwargs):
+                return b"", {}
+            def delete(self, *args, **kwargs):
+                return True
+        with self.assertRaises(TypeError):
+            PrivateMediaAPI(store=LegacyStore(), authenticate=lambda environ: "alice")
+
     def test_requires_authenticated_account(self):
         status, _, _ = self.call_api("POST", "/api/private-media", body=b"video")
         self.assertTrue(status.startswith("401"))
