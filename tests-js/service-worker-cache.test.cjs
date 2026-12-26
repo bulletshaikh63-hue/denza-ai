@@ -450,3 +450,45 @@ test('service worker does not cache responses varying by authorization or cookie
   assert.equal(await dispatchStaticFetch('public, max-age=60', 'basic', 'Cookie'), 0);
   assert.equal(await dispatchStaticFetch('public, max-age=60', 'basic', 'Accept-Encoding'), 1);
 });
+
+
+test('service worker falls back to the cached root shell for uncached offline routes', async () => {
+  let handler;
+  const rootShell = { root: true };
+  const context = {
+    self: { addEventListener(name, callback) { if (name === 'fetch') handler = callback; } },
+    location: { origin: 'https://denza.example' },
+    URL,
+    caches: { match: async (request) => request === './' ? rootShell : undefined },
+    fetch: async () => { throw new Error('offline'); },
+    Response,
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  let responsePromise;
+  handler({
+    request: { method: 'GET', url: 'https://denza.example/creator/dashboard', mode: 'navigate' },
+    respondWith(promise) { responsePromise = promise; }
+  });
+  assert.equal(await responsePromise, rootShell);
+});
+
+test('service worker returns a network error for uncached offline data requests', async () => {
+  let handler;
+  const context = {
+    self: { addEventListener(name, callback) { if (name === 'fetch') handler = callback; } },
+    location: { origin: 'https://denza.example' },
+    URL,
+    caches: { match: async () => undefined },
+    fetch: async () => { throw new Error('offline'); },
+    Response,
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  let responsePromise;
+  handler({
+    request: { method: 'GET', url: 'https://denza.example/data/fresh.json', mode: 'cors' },
+    respondWith(promise) { responsePromise = promise; }
+  });
+  assert.equal(await responsePromise, Response.error());
+});
