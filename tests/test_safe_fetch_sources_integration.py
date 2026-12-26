@@ -24,6 +24,7 @@ class SourceFetchIntegrationTests(unittest.TestCase):
             mock.patch.dict("os.environ", {"DENZA_SOURCE_ALLOWED_HOSTS": "news.google.com,publisher.example"}),
             mock.patch.object(sources, "http_session", return_value=object()),
             mock.patch.object(sources, "safe_get", return_value=response) as fetch,
+            mock.patch.object(sources, "validate_public_url", side_effect=lambda value, **kwargs: value),
         ):
             result = sources.fetch_candidates(
                 {"search_query": "AI research", "rss_feeds": []},
@@ -47,11 +48,29 @@ class SourceFetchIntegrationTests(unittest.TestCase):
             result = sources.fetch_candidates({"rss_feeds": []}, {}, limit=2)
         self.assertEqual(result, [])
 
+    def test_invalid_article_url_is_not_returned(self):
+        entry = SimpleNamespace(
+            title="Bad link",
+            link="javascript:alert(1)",
+            summary="",
+            media_thumbnail=[],
+            source={},
+            published="",
+        )
+        parser = types.SimpleNamespace(parse=mock.Mock(return_value=SimpleNamespace(entries=[entry])))
+        with (
+            mock.patch.dict(sys.modules, {"feedparser": parser}),
+            mock.patch.object(sources, "http_session", return_value=object()),
+            mock.patch.object(sources, "safe_get", return_value=SimpleNamespace(content=b"rss")),
+        ):
+            self.assertEqual(sources.fetch_candidates({}, {}, limit=1), [])
+
     def test_open_graph_fetch_requires_html_content_type(self):
         response = SimpleNamespace(status_code=200, text='<meta property="og:image" content="https://cdn.example/a.jpg">')
         with (
             mock.patch.object(sources, "http_session", return_value=object()),
             mock.patch.object(sources, "safe_get", return_value=response) as fetch,
+            mock.patch.object(sources, "validate_public_url", side_effect=lambda value, **kwargs: value),
         ):
             image = sources.fetch_og_image("https://publisher.example/article")
         self.assertEqual(image, "https://cdn.example/a.jpg")
