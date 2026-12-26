@@ -484,11 +484,23 @@
 
   /* ---------- Status & Data ---------- */
   async function fetchLocalJSON(rel) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(function () { controller.abort(); }, 10000) : null;
     try {
-      const r = await fetch(rel + '?ts=' + Date.now(), { cache: 'no-store' });
+      const r = await fetch(rel + '?ts=' + Date.now(), {
+        cache: 'no-store',
+        signal: controller ? controller.signal : undefined,
+        headers: { 'Accept': 'application/json' },
+      });
       if (!r.ok) return null;
+      const contentType = r.headers && r.headers.get('Content-Type');
+      if (contentType && !/application\\/(?:[a-z.+-]*\\+)?json\\b/i.test(contentType)) return null;
       return await r.json();
-    } catch (_) { return null; }
+    } catch (_) {
+      return null;
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+    }
   }
 
   async function loadLiveData(silent) {
