@@ -75,7 +75,7 @@ class ReferenceBriefTests(unittest.TestCase):
             build_original_brief(oversized_topic, own_topic="topic", audience="audience")
 
     def test_rejects_control_characters_in_observation_text(self):
-        observation = ReferenceObservation("ref", "topic\\x00injected", "question", ())
+        observation = ReferenceObservation("ref", "topic\x00injected", "question", ())
         with self.assertRaises(ValueError):
             build_original_brief(observation, own_topic="topic", audience="audience")
 
