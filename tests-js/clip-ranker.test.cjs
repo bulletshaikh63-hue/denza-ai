@@ -58,3 +58,9 @@ test('returns at most ten ranked clip candidates', () => {
   const ranked = rankTranscriptWindows(words, 15, 45, []);
   assert.ok(ranked.length <= 10);
 });
+
+
+test('rejects oversized transcript inputs before ranking', () => {
+  const words = Array.from({ length: 5001 }, (_, i) => ({ text: 'word', start: i, end: i + 1 }));
+  assert.throws(() => rankTranscriptWindows(words, 10, 30, []), /5000-word processing limit/);
+});
