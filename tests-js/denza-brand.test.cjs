@@ -112,3 +112,13 @@ test('service worker never caches authenticated API or private no-store response
   assert.match(sw, /no-store\|private/);
   assert.match(sw, /res\.ok && res\.type !== 'opaque'/);
 });
+
+
+test('media preview and download URLs reject executable and protocol-relative schemes', () => {
+  assert.match(app, /function safeMediaUrl\(value\)/);
+  assert.match(app, /raw\.indexOf\('\/\/'\) === 0/);
+  assert.match(app, /parsed\.protocol !== 'https:'/);
+  assert.match(app, /safeMediaUrl\(job\.video_url\)/);
+  assert.match(app, /safeMediaUrl\(j\.thumbnail/);
+  assert.match(app, /href=\\\'' \+ esc\(videoUrl\)/);
+});
