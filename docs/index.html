@@ -361,7 +361,7 @@
               <label class="field">
                 <span>Publishing mode</span>
                 <select id="run-mode" class="input">
-                  <option value="approve">Approve-first (Telegram review)</option>
+                  <option value="approve">Approve-first (DENZA dashboard review)</option>
                   <option value="auto">Full Auto (QC pass → auto-post)</option>
                 </select>
               </label>
@@ -408,15 +408,12 @@
                 <a class="btn btn-ghost btn-sm" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">
                   <svg class="ico"><use href="#i-external"></use></svg><span>Get free Gemini API key</span>
                 </a>
-                <a class="btn btn-ghost btn-sm" href="https://t.me/BotFather" target="_blank" rel="noopener">
-                  <svg class="ico"><use href="#i-external"></use></svg><span>Telegram BotFather</span>
-                </a>
+                
               </div>
               <ul class="clean-list">
                 <li><code>GEMINI_API_KEY</code> — Google AI Studio se free (ya <code>GROQ_API_KEY</code> GroqConsole se free).</li>
-                <li><code>TELEGRAM_BOT_TOKEN</code> — Telegram mein <strong>@BotFather</strong> kholo → <code>/newbot</code> bhejo → token copy karo.</li>
-                <li><code>TELEGRAM_CHAT_ID</code> — Telegram mein <strong>@userinfobot</strong> ko <code>/start</code> bhejo → woh tumhara numeric Id dega.</li>
-                <li><strong>Zaroori:</strong> Apne bot ko Telegram par <code>/start</code> karke start karna mat bhoolna — warna bot message nahi bhej sakta.</li>
+                <li><code>TELEGRAM_BOT_TOKEN</code> aur <code>TELEGRAM_CHAT_ID</code> optional hain — sirf text-based operational alerts aur remote commands ke liye.</li>
+                <li><strong>Media delivery:</strong> Rendered Reels aur previews DENZA dashboard ke private in-app media area mein hi rahenge. Telegram par video ya preview nahi bheja jayega.</li>
                 <li><code>PEXELS_API_KEY</code> (optional free) — real stock video clips ke liye; bina iske clean graphic cards render hote hain.</li>
               </ul>
             </article>
@@ -426,7 +423,7 @@
               <ol class="num-list">
                 <li>GitHub repo ka <strong>Actions</strong> tab kholo → agar banner aaye “Workflows aren’t being run” toh <strong>I understand my workflows, go ahead and enable them</strong> click karo.</li>
                 <li>Left side mein <strong>Denza Autopilot</strong> select karo → right side <strong>Run workflow</strong> dropdown → <strong>Run workflow</strong> green button.</li>
-                <li>5–8 minute mein rendered reel tumhare Telegram par aa jayegi QC score ke saath.</li>
+                <li>Workflow complete hone par job status DENZA dashboard ki queue mein check karo. Video preview ke liye authenticated private media backend zaroori hai; Telegram video delivery use nahi hoti.</li>
               </ol>
               <a class="btn btn-primary btn-sm" id="link-actions" href="https://github.com" target="_blank" rel="noopener">
                 <svg class="ico"><use href="#i-zap"></use></svg><span>Open GitHub Actions tab</span>
@@ -451,7 +448,7 @@
                 <div class="cmd-row"><code>/mode auto</code><button type="button" class="copy-btn" data-copy="/mode auto">Copy</button></div>
                 <div class="cmd-row"><code>/pause</code><button type="button" class="copy-btn" data-copy="/pause">Copy</button></div>
               </div>
-              <p class="hint-text">Text commands har 10 min ke listener workflow mein process hote hain. Instant result chahiye toh “Instant Approve / Reject Panel” link se yeh dashboard kholo.</p>
+              <p class="hint-text">Telegram optional text-only remote control aur operational alerts ke liye hai. Reels, clips aur previews hamesha DENZA ke andar hi deliver honge.</p>
             </article>
 
             <article class="guide-block">
