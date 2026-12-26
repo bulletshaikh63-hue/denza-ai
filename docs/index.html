@@ -11,7 +11,7 @@
 </head>
 <body>
   <svg class="svg-sprite" aria-hidden="true" focusable="false">
-    <symbol id="i-core" viewBox="0 0 24 24"><path d="M12 2.5 20.5 7.3v9.4L12 21.5l-8.5-4.8V7.3L12 2.5Z"/><path d="m12 6.5 5 2.8v5.4l-5 2.8-5-2.8V9.3l5-2.8Z"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-core" viewBox="0 0 24 24"><path d="M4 2.5 21 12 4 21.5Z" fill="#ff3038" stroke="#ff3038" stroke-linejoin="round"/><path d="m8 7 9 5-9 5Z" fill="#fff" stroke="#fff" stroke-linejoin="round"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3zM19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"/></symbol>
     <symbol id="i-brain" viewBox="0 0 24 24"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M12 5v13"/></symbol>
@@ -79,8 +79,8 @@
             </div>
           </div>
 
-          <div class="hero"><p>Welcome back, Altaf! 👋</p><h2>DENZA <em>AI</em></h2><p>Automate • Create • Grow</p></div>
-          <div class="flow"><h3>⚡ AI Production Pipeline</h3><ol><li><svg class="ico"><use href="#i-grid"></use></svg><span>Research</span></li><li><svg class="ico"><use href="#i-book"></use></svg><span>Script</span></li><li><svg class="ico"><use href="#i-zap"></use></svg><span>Video</span></li><li><svg class="ico"><use href="#i-brain"></use></svg><span>QC</span></li></ol></div>
+          <section class="hero denza-command-hero" aria-label="DENZA AI command centre"><div class="hero-copy"><span class="hero-kicker">JARVIS-STYLE CREATOR COMMAND CENTRE</span><div class="hero-brand-lockup"><span class="hero-play-mark"><svg aria-hidden="true"><use href="#i-core"></use></svg></span><h2>DENZA <em>AI</em></h2></div><p class="hero-tagline">Create <i>•</i> Automate <i>•</i> Grow</p><p class="hero-caption">One command centre for your content workflow.</p></div><div class="reactor-hud" aria-hidden="true"><span class="reactor-ring reactor-ring-outer"></span><span class="reactor-ring reactor-ring-mid"></span><span class="reactor-ring reactor-ring-inner"></span><span class="reactor-core"><svg><use href="#i-core"></use></svg></span></div></section>
+          <section class="flow denza-team-panel" aria-label="AI team and quality gates"><div class="team-panel-heading"><h3>DENZA AI TEAM</h3><span class="team-status">7-stage workflow</span></div><div class="team-status-grid"><div><strong>05</strong><span>Specialist agents</span><small>Scout · Strategist · Creator · Editor · Publisher</small></div><div><strong>02</strong><span>Independent judges</span><small>Sentinel · Oracle · Both must pass</small></div></div><p class="team-footnote">Provider calls require configured API credentials. Human approval remains the publishing gate.</p></section>
           <div class="flow"><h3>📊 Last 7 Days</h3><div class="week" id="week-chart"></div></div>
           <div class="flow"><h3>🕘 Recent Activity</h3><ul class="activity" id="activity-list"></ul></div>
           <div class="stats-grid" aria-label="Pipeline statistics">
