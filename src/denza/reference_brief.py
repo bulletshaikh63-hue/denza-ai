@@ -49,7 +49,7 @@ def _bounded_text(value: object, field: str, limit: int = 500) -> str:
     value = value.strip()
     if len(value) > limit:
         raise ValueError(f"{field} exceeds {limit} characters")
-    if any(ord(char) < 32 and char not in "\\t\\n\\r" for char in value):
+    if any(ord(char) < 32 and char not in "\t\n\r" for char in value):
         raise ValueError(f"{field} contains unsupported control characters")
     return value
 
