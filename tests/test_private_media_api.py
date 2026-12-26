@@ -22,6 +22,10 @@ class FakeStore:
         self.items[(account, media_id)] = (data, record)
         return record
 
+    def put_file(self, account, source_path, **meta):
+        with open(source_path, "rb") as handle:
+            return self.put(account, handle.read(), **meta)
+
     def get(self, account, media_id):
         if (account, media_id) not in self.items:
             raise KeyError("not found")
@@ -118,6 +122,34 @@ class PrivateMediaAPITests(unittest.TestCase):
             "GET", "/api/private-media/" + media_id, "bob"
         )
         self.assertTrue(status.startswith("404"))
+
+    def test_upload_reads_request_in_bounded_chunks(self):
+        class TrackingStream(io.BytesIO):
+            def __init__(self, value):
+                super().__init__(value)
+                self.read_sizes = []
+            def read(self, size=-1):
+                self.read_sizes.append(size)
+                return super().read(size)
+
+        body = b"x" * 900
+        stream = TrackingStream(body)
+        response = {}
+        environ = {
+            "REQUEST_METHOD": "POST",
+            "PATH_INFO": "/api/private-media",
+            "CONTENT_LENGTH": str(len(body)),
+            "CONTENT_TYPE": "video/mp4",
+            "wsgi.input": stream,
+            "account": "alice",
+        }
+        payload = b"".join(self.api(
+            environ, lambda status, headers: response.update(status=status)
+        ))
+        self.assertTrue(response["status"].startswith("201"))
+        self.assertEqual(json.loads(payload)["size"], len(body))
+        self.assertTrue(stream.read_sizes)
+        self.assertTrue(all(0 < size <= 1024 * 1024 for size in stream.read_sizes))
 
     def test_rejects_oversized_upload(self):
         status, _, _ = self.call_api(
