@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import publish, telegram
+from .approval import approval_is_valid
 from .agent import choose_topic, produce_script
 from .render import render_reel
 from .sources import evergreen_candidate, fetch_candidates
@@ -185,14 +186,9 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
             out_dir = root / "output" / job_id
             render_info = render_reel(script, topic_info, brain, out_dir)
             video_path = Path(render_info["video_path"])
-            release_url = publish.upload_release_asset(video_path, job_id)
-            if release_url:
-                video_url = release_url
-            else:
-                local_dir = root / "docs" / "assets" / "videos"
-                local_dir.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(video_path, local_dir / f"{job_id}.mp4")
-                video_url = f"assets/videos/{job_id}.mp4"
+            # Keep generated media in the private backend workspace.
+            # Never expose videos as public GitHub Release or Pages assets.
+            video_url = ""
 
             job.update({
                 "status": "awaiting_approval" if mode == "approve" else "approved",
@@ -202,6 +198,8 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
                 "resolution": render_info["resolution"],
                 "size_mb": render_info["size_mb"],
                 "video_url": video_url,
+                "local_video_path": str(video_path),
+                "storage_status": "private_backend_local",
                 "local_cover_path": render_info["cover_path"],
             })
             state.setdefault("seen_urls", []).append(topic_info.get("url", ""))
@@ -247,6 +245,8 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
 
 
 def publish_job_now(job: dict, brain: dict) -> tuple:
+    if not approval_is_valid(job):
+        return [], "awaiting_approval", "Publishing blocked: explicit DENZA approval record missing."
     results = []
     attempted = False
     out_dir = root_dir() / "output" / job["id"]
@@ -255,9 +255,11 @@ def publish_job_now(job: dict, brain: dict) -> tuple:
     tags = script.get("hashtags", [])
     caption = f"{script.get('caption', '')}\n\n" + " ".join(f"#{t}" for t in tags)
 
-    saved = root_dir() / "docs" / "assets" / "videos" / f"{job['id']}.mp4"
-    if not video_path.exists() and saved.exists():
-        video_path = saved
+    stored_path = job.get("local_video_path")
+    if not video_path.exists() and stored_path:
+        candidate = Path(stored_path).resolve()
+        if candidate.is_file():
+            video_path = candidate
 
     if daily_limit_reached(load_queue(), brain):
         return results, "approved", "Aaj ki daily post limit poori ho gayi. Kal dobara Approve karo."
@@ -344,22 +346,15 @@ def handle_control(action: str, job_id: str) -> str:
     if action == "approve":
         if job.get("status") == "posted":
             return "Yeh reel pehle se posted hai."
+        job["status"] = "approved"
+        job["approved_at"] = now_iso()
+        job["approved_by"] = "explicit_user_action"
         video_path = root_dir() / "output" / job_id / "reel.mp4"
-        # If running in a fresh runner for a previously committed job, MP4 is hosted on Release;
-        # YouTube upload needs local file — download it from release URL if missing.
-        if not video_path.exists() and str(job.get("video_url", "")).startswith("https://"):
-            video_path.parent.mkdir(parents=True, exist_ok=True)
-            try:
-                from .util import http_session
-                r = http_session().get(job["video_url"], timeout=120)
-                r.raise_for_status()
-                video_path.write_bytes(r.content)
-            except Exception as e:
-                job["status"] = "approved"
-                job["error"] = f"Local MP4 fetch failed for YouTube: {e}"
-                save_queue(queue)
-                sync_dashboard()
-                return "MP4 download error: " + str(e)[:200]
+        # Use only the private backend-local file; never fetch a public video asset.
+        if not video_path.exists() and job.get("local_video_path"):
+            candidate = Path(job["local_video_path"]).resolve()
+            if candidate.is_file():
+                video_path = candidate
         results, status, summary_msg = publish_job_now(job, brain)
         job["publish_results"] = results
         job["status"] = status
