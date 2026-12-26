@@ -74,7 +74,7 @@ class TeamRuntimeTests(unittest.TestCase):
         }
         with patch("denza.team_runtime.complete_json", side_effect=fake_complete):
             run_team_for_script(topic, {"brand_name": "Denza", "niche": "creators"}, [])
-        original = seen_payloads[0]["original_reference_brief"]
+        original = seen_payloads[0]["brief"]["original_reference_brief"]
         self.assertIn("My own AI productivity tips", original["working_title"])
         self.assertIn("Do not copy", original["originality_note"])
         self.assertEqual(original["source_url"], topic["reference_observation"]["source_url"])
