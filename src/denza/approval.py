@@ -6,7 +6,7 @@ from datetime import datetime
 
 def approval_is_valid(job: dict) -> bool:
     """Require a human approval record and reject already-posted jobs."""
-    if not isinstance(job, dict) or job.get("status") != "approved":
+    if not isinstance(job, dict) or job.get("status") not in ("approved", "scheduled"):
         return False
     if not isinstance(job.get("id"), str) or not job["id"].strip():
         return False
