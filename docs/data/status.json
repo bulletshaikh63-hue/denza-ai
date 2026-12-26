@@ -1,8 +1,8 @@
 {
-  "updated_at": "2026-12-26T13:32:14.691311+00:00",
+  "updated_at": "2026-12-26T13:56:55.180127+00:00",
   "stats": {
-    "total": 6,
-    "awaiting_approval": 5,
+    "total": 7,
+    "awaiting_approval": 6,
     "approved": 0,
     "posted": 0,
     "rejected": 1,
@@ -10,6 +10,105 @@
   },
   "paused": false,
   "queue": [
+    {
+      "id": "12261356-92c0b9",
+      "created_at": "2026-12-26T13:56:27.798476+00:00",
+      "status": "awaiting_approval",
+      "mode": "approve",
+      "llm_provider": "fallback",
+      "attempts": 3,
+      "source_title": "Google’s AI agent restrictions put Indian agencies’ proprietary tools to the test - BMI",
+      "topic_kind": "news",
+      "video_url": "https://github.com/bulletshaikh63-hue/denza-ai/releases/download/denza-reels/12261356-92c0b9.mp4",
+      "thumbnail": "assets/covers/12261356-92c0b9.jpg",
+      "publish_results": [],
+      "script": {
+        "topic": "Google’s AI agent restrictions put Indian agencies’ proprietary tools to the test - BMI",
+        "headline": "Google’s AI agent restrictions put Indian",
+        "hook": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+        "language": "hinglish",
+        "scenes": [
+          {
+            "narration": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+            "visual_query": "technology innovation abstract",
+            "on_screen": "NEW UPDATE"
+          },
+          {
+            "narration": "Samaachar ye hai: Google’s AI agent restrictions put Indian agencies’ proprietary tools to the test - BMI.",
+            "visual_query": "Google’s AI agent restrictions put Indian agencies’ propriet",
+            "on_screen": "KHABAR"
+          },
+          {
+            "narration": "BMI ke report ke mutabik, Google’s AI agent restrictions put Indian agencies’ proprietary tools to the test &nbsp;&nbsp; BMI.",
+            "visual_query": "newsroom data screen",
+            "on_screen": "DETAILS"
+          },
+          {
+            "narration": "Practical baat simple hai — hype par bharosa karne se pehle cheez ko khud test karo aur source verify karo.",
+            "visual_query": "creator workspace laptop",
+            "on_screen": "TAKEAWAY"
+          },
+          {
+            "narration": "Aisi seedhi aur verified tech updates ke liye follow karo aur reel save kar lo.",
+            "visual_query": "smartphone social media",
+            "on_screen": "SAVE & FOLLOW"
+          }
+        ],
+        "caption": "Google’s AI agent restrictions put Indian agencies’ proprietary tools to the test - BMI\n\nBMI ke aadhar par quick breakdown. Decision se pehle original source bhi check kar lena.",
+        "hashtags": [
+          "tech",
+          "ai",
+          "technews",
+          "creators"
+        ],
+        "sources": [
+          "https://news.google.com/rss/articles/CBMi2gFBVV95cUxPSTRlM0R5ekN2MGtqQW1lMHdUcVh4bHU1YWVuY2VmMlF2NmFaQUhSVC02cmFPaVl2dnoyZ2Z1R1FIQlN6bllwdm9CMHMtWmMzNGpuNndWVnRtYnFCalNjdjBhdl95bjZsd0xfcy1EeV9EQ2xzRTYtWXgtTUtlS3NVQm9Za3doYTZ0SDNseTYyaF9rT0VkZGVLNEVBY0tkdWJ6Q3BIdFd1NTVtZXZLYjVxYXowYlpDYWZiT0lieGt5VmFORXVIV2hQdWFXU2g2RUJiLUROUDVSRHdRUdIB2gFBVV95cUxPSTRlM0R5ekN2MGtqQW1lMHdUcVh4bHU1YWVuY2VmMlF2NmFaQUhSVC02cmFPaVl2dnoyZ2Z1R1FIQlN6bllwdm9CMHMtWmMzNGpuNndWVnRtYnFCalNjdjBhdl95bjZsd0xfcy1EeV9EQ2xzRTYtWXgtTUtlS3NVQm9Za3doYTZ0SDNseTYyaF9rT0VkZGVLNEVBY0tkdWJ6Q3BIdFd1NTVtZXZLYjVxYXowYlpDYWZiT0lieGt5VmFORXVIV2hQdWFXU2g2RUJiLUROUDVSRHdRUQ?oc=5"
+        ]
+      },
+      "qc": {
+        "score": 75,
+        "passed": true,
+        "critical": false,
+        "estimated_seconds": 34.7,
+        "word_count": 85,
+        "checks": [
+          {
+            "name": "Hook strength & length",
+            "passed": true,
+            "detail": "14 words — scroll-stopping window mein hai"
+          },
+          {
+            "name": "Scene pacing structure",
+            "passed": true,
+            "detail": "5 scenes — fast visual switching"
+          },
+          {
+            "name": "Duration fit",
+            "passed": true,
+            "detail": "Est. 34.7s (target ~38s)"
+          },
+          {
+            "name": "Policy & false-claim filter",
+            "passed": true,
+            "detail": "Koi banned phrase ya guarantee claim nahi"
+          },
+          {
+            "name": "Originality / anti-repeat",
+            "passed": false,
+            "detail": "Purane hook se 100% milta hai"
+          },
+          {
+            "name": "Source grounding",
+            "passed": true,
+            "detail": "1 source link attached"
+          }
+        ]
+      },
+      "duration_sec": 38.79,
+      "resolution": "720x1280",
+      "size_mb": 1.28,
+      "local_cover_path": "/home/runner/work/denza-ai/denza-ai/output/12261356-92c0b9/cover.jpg"
+    },
     {
       "id": "12260402-b953d3",
       "created_at": "2026-12-26T04:02:46.264073+00:00",
@@ -601,6 +700,11 @@
     }
   ],
   "recent_runs": [
+    {
+      "time": "2026-12-26T13:56:55.175313+00:00",
+      "count": 1,
+      "result": "ok"
+    },
     {
       "time": "2026-12-26T04:03:09.337626+00:00",
       "count": 1,
