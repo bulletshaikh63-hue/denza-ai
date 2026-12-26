@@ -19,7 +19,7 @@ class FakeResponse:
 class FakeHTTP:
     def __init__(self, token=None, identity=None):
         self.token = token or {"access_token": "access-secret", "expires_in": 3600}
-        self.identity = identity or {"sub": "google-subject-123", "email": "user@example.test"}
+        self.identity = {"sub": "google-subject-123", "email": "user@example.test"} if identity is None else identity
         self.calls = []
     def post(self, url, **kwargs):
         self.calls.append(("post", url, kwargs))
