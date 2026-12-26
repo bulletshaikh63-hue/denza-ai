@@ -74,6 +74,19 @@ class OAuthTokenServiceTests(unittest.TestCase):
         self.assertIsNone(self.store.get("alice", "google", "sub-1"))
         self.assertIsNone(self.sessions.authenticate_token(issued.token))
 
+    def test_kms_read_failure_still_revokes_local_session(self):
+        issued = self.sessions.issue("alice")
+        broken_store = OAuthCredentialStore(
+            self.store.path,
+            encrypt=lambda value: value,
+            decrypt=lambda value: (_ for _ in ()).throw(RuntimeError("kms unavailable")),
+        )
+        service = OAuthTokenService(broken_store, self.sessions, {"google": self.adapter})
+        with self.assertRaisesRegex(OAuthTokenServiceError, "local credential and sessions revoked"):
+            service.disconnect("alice", "google", "sub-1")
+        self.assertIsNone(self.sessions.authenticate_token(issued.token))
+        self.assertIsNone(self.store.get("alice", "google", "sub-1"))
+
     def test_missing_credential_requires_reconnect(self):
         with self.assertRaises(OAuthTokenServiceError):
             self.service.get_valid_token("bob", "google", "sub-1")
