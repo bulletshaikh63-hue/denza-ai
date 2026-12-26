@@ -9,7 +9,7 @@ Denza ek **₹0/month subscription-free** AI short-video (Instagram Reels / YouT
 4. **Voice + Subtitles (`tts.py`):** Edge-TTS se free neural voiceover aur word-level timing boundaries se synced `.ass` captions (top headline banner + bottom subtitles + brand watermark).
 5. **Video Render (`visuals.py` + `render.py`):** Pexels API key ho toh real vertical stock footage, warna source images (`og:image`) ya clean motion-graphic brand cards + slow zoom effect. FFmpeg concat + ASS subtitles burn + `loudnorm` audio normalization.
 6. **Delivery & Remote (`telegram.py`, `pipeline.py`, Dashboard):**
-   - Rendered reel seedha aapke **Telegram** par QC score aur Approve / Reject / New Angle buttons ke saath aati hai.
+   - Telegram par sirf text notification aur dashboard link aata hai; video preview, approval aur download **DENZA Dashboard ke andar** rehte hain.
    - **Mobile Web Dashboard** (GitHub Pages par `/docs` folder) — Pipeline board, Brain editor, Cloud Run trigger, workflow runs monitor aur instant Approve/Reject buttons.
 
 ## Dashboard features
@@ -42,7 +42,7 @@ Short version:
 | `GEMINI_API_KEY` | Recommended (ya Groq) | Script, rewrite aur QC critic (free tier) |
 | `GEMINI_MODEL` (Variable) | Optional | Default `gemini-2.5-flash` with fallback to `gemini-2.0-flash` |
 | `GROQ_API_KEY` | Optional | Gemini quota khatam hone par backup LLM |
-| `TELEGRAM_BOT_TOKEN` | Optional (recommended) | Telegram par video aur alerts bhejta hai |
+| `TELEGRAM_BOT_TOKEN` | Optional (recommended) | Telegram par text-only operational alerts bhejta hai (video delivery disabled) |
 | `TELEGRAM_CHAT_ID` | With bot token | Aapka personal chat ID (security filter bhi hai) |
 | `PEXELS_API_KEY` | Optional | Real stock background video clips |
 | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN` | For YT auto-post | YouTube Data API resumable upload |
