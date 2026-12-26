@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+import time
 from pathlib import Path
 
 from denza.oauth_session import OAuthCallbackSessionIssuer, OAuthStateRegistry
@@ -18,7 +19,7 @@ class FakeResponse:
 
 class FakeHTTP:
     def __init__(self, token=None, identity=None):
-        self.token = token or {"access_token": "access-secret", "expires_in": 3600}
+        self.token = token or {"access_token": "access-secret", "id_token": "signed-id-token", "expires_in": 3600}
         self.identity = {"sub": "google-subject-123", "email": "user@example.test"} if identity is None else identity
         self.calls = []
     def post(self, url, **kwargs):
@@ -36,6 +37,13 @@ class OAuthProviderAdapterTests(unittest.TestCase):
             provider, client_id="client", client_secret="secret",
             redirect_uri="https://app.example.test/oauth/callback",
             account_mapper=mapper, http_session=http,
+            identity_verifier=(
+                (lambda token, client: {"iss": "https://accounts.google.com", "aud": client,
+                                        "exp": time.time() + 3600, "sub": "google-subject-123"})
+                if provider == "google"
+                else (lambda token, identity, client: {"is_valid": True, "app_id": client,
+                                                       "user_id": identity.get("id"), "expires_at": time.time() + 3600})
+            ),
         )
 
     def test_google_exchange_fetches_verified_identity_then_maps_account(self):
@@ -64,6 +72,38 @@ class OAuthProviderAdapterTests(unittest.TestCase):
                 adapter = self.make_adapter(FakeHTTP(token=token, identity=identity))
                 with self.assertRaises(OAuthProviderError):
                     adapter.exchange_and_resolve_account("code", "v" * 50)
+
+    def test_google_rejects_invalid_issuer_audience_expiry_and_subject(self):
+        invalid_claims = [
+            {"iss": "https://attacker.example", "aud": "client", "exp": time.time() + 3600, "sub": "google-subject-123"},
+            {"iss": "https://accounts.google.com", "aud": "other-client", "exp": time.time() + 3600, "sub": "google-subject-123"},
+            {"iss": "https://accounts.google.com", "aud": "client", "exp": time.time() - 1, "sub": "google-subject-123"},
+            {"iss": "https://accounts.google.com", "aud": "client", "exp": time.time() + 3600, "sub": "attacker-subject"},
+        ]
+        for claims in invalid_claims:
+            adapter = OAuthProviderAdapter(
+                "google", client_id="client", client_secret="secret",
+                redirect_uri="https://app.example.test/oauth/callback",
+                account_mapper=lambda *args: "denza-account-7", http_session=FakeHTTP(),
+                identity_verifier=lambda token, client, claims=claims: claims,
+            )
+            with self.assertRaises(OAuthProviderError):
+                adapter.exchange_and_resolve_account("code", "v" * 50)
+
+    def test_meta_rejects_token_from_another_app_or_user(self):
+        for token_info in (
+            {"is_valid": True, "app_id": "other", "user_id": "meta-user-99", "expires_at": time.time() + 3600},
+            {"is_valid": True, "app_id": "client", "user_id": "other-user", "expires_at": time.time() + 3600},
+            {"is_valid": False, "app_id": "client", "user_id": "meta-user-99", "expires_at": time.time() + 3600},
+        ):
+            adapter = OAuthProviderAdapter(
+                "meta", client_id="client", client_secret="secret",
+                redirect_uri="https://app.example.test/oauth/callback",
+                account_mapper=lambda *args: "denza-account-7", http_session=FakeHTTP(identity={"id": "meta-user-99"}),
+                identity_verifier=lambda token, identity, client, info=token_info: info,
+            )
+            with self.assertRaises(OAuthProviderError):
+                adapter.exchange_and_resolve_account("code", "v" * 50)
 
     def test_mapper_failure_fails_closed(self):
         adapter = self.make_adapter(FakeHTTP(), lambda *args: (_ for _ in ()).throw(ValueError()))
