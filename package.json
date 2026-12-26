@@ -1,6 +1,6 @@
 {
   "name": "denza-ai-mobile",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Denza AI Android wrapper for the existing dashboard",
   "scripts": {
