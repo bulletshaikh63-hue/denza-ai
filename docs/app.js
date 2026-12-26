@@ -949,6 +949,32 @@
   const clipMediaInput = $('clip-media');
   let clipObjectUrl = '';
   let clipPreviewActive = false;
+  let privateMediaActive = false;
+  const privateMediaJobInput = $('private-media-job');
+  const loadPrivateMediaButton = $('load-private-media-btn');
+  function clearClipObjectUrl() {
+    if (clipObjectUrl) { URL.revokeObjectURL(clipObjectUrl); clipObjectUrl = ''; }
+  }
+  if (loadPrivateMediaButton && privateMediaJobInput && clipVideo) {
+    loadPrivateMediaButton.addEventListener('click', function () {
+      const jobId = privateMediaJobInput.value.trim();
+      if (!/^[A-Za-z0-9_-]{1,100}$/.test(jobId)) {
+        $('clip-preview-feedback').textContent = 'Valid job ID enter karo.';
+        return;
+      }
+      if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        $('clip-preview-feedback').textContent = 'Private media preview ke liye HTTPS backend required hai.';
+        return;
+      }
+      clearClipObjectUrl();
+      clipVideo.pause();
+      clipVideo.removeAttribute('src');
+      clipVideo.src = '/api/media/' + encodeURIComponent(jobId);
+      clipVideo.load();
+      privateMediaActive = true;
+      $('clip-preview-feedback').textContent = 'Private preview request sent. Backend login aur account permission verify karega; access fail hone par sign in ya ownership check karo.';
+    });
+  }
   if (clipMediaInput && clipVideo) {
     clipMediaInput.addEventListener('change', function () {
       const file = clipMediaInput.files && clipMediaInput.files[0];
@@ -957,7 +983,8 @@
         $('clip-preview-feedback').textContent = 'Please select a video file.';
         return;
       }
-      if (clipObjectUrl) URL.revokeObjectURL(clipObjectUrl);
+      clearClipObjectUrl();
+      privateMediaActive = false;
       clipObjectUrl = URL.createObjectURL(file);
       clipVideo.src = clipObjectUrl;
       clipVideo.load();
@@ -992,7 +1019,7 @@
         clipPreviewActive = false;
         $('clip-preview-feedback').textContent = 'Playback was blocked by the browser. Press Play on the video.';
       });
-      $('clip-preview-feedback').textContent = 'Previewing selected range. This is a local preview, not an exported clip.';
+      $('clip-preview-feedback').textContent = privateMediaActive ? 'Previewing authorized private server media.' : 'Previewing selected local range. This is not an exported clip.';
     });
     const stopButton = $('stop-clip-btn');
     if (stopButton) stopButton.addEventListener('click', function () {
@@ -1000,7 +1027,7 @@
       $('clip-preview-feedback').textContent = 'Preview stopped.';
     });
     window.addEventListener('beforeunload', function () {
-      if (clipObjectUrl) URL.revokeObjectURL(clipObjectUrl);
+      clearClipObjectUrl();
     });
   }
 
