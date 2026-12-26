@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - 'docs/**'
+      - 'tests-js/**'
+      - 'package-lock.json'
       - 'package.json'
       - 'capacitor.config.json'
       - '.github/workflows/android-apk.yml'
@@ -39,10 +41,12 @@ jobs:
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Validate app inputs
+      - name: Validate app inputs and dashboard JavaScript
         run: |
           test -f docs/index.html
           test -f docs/app.js
+          node --check docs/app.js
+          if [ -d tests-js ]; then for f in tests-js/*.cjs; do [ -f "$f" ] && node --check "$f"; done; fi
           node -e "const p=require('./package.json'); if(!p.dependencies['@capacitor/core'] || !p.dependencies['@capacitor/android']) process.exit(1)"
           node -e "const c=require('./capacitor.config.json'); if(c.webDir !== 'docs' || !c.appId) process.exit(1)"
 
@@ -75,13 +79,29 @@ jobs:
           "$APKSIGNER" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass env:KEYSTORE_PASSWORD "$APK"
           "$APKSIGNER" verify --print-certs "$APK"
 
-      - name: Verify APK output
-        run: test -s android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Verify APK, package ID, signature and size
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --verbose "$APK"
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | sort -V | tail -n 1)
+          "$AAPT" dump badging "$APK" | grep -q "package: name='com.denza.ai'"
+          SIZE=$(stat -c%s "$APK")
+          test "$SIZE" -gt 100000
+          test "$SIZE" -lt 200000000
+          mkdir -p dist
+          cp "$APK" dist/Denza-AI-debug.apk
+          sha256sum dist/Denza-AI-debug.apk > dist/Denza-AI-debug.apk.sha256
+          printf '{"app_id":"com.denza.ai","variant":"debug","apk_bytes":%s,"commit":"%s"}\\n' "$SIZE" "$GITHUB_SHA" > dist/BUILD-METADATA.json
 
-      - name: Upload APK artifact
+      - name: Upload verified APK and metadata
         uses: actions/upload-artifact@v4
         with:
-          name: Denza-AI-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Denza-AI-Android-debug
+          path: |
+            dist/Denza-AI-debug.apk
+            dist/Denza-AI-debug.apk.sha256
+            dist/BUILD-METADATA.json
           if-no-files-found: error
           retention-days: 14
