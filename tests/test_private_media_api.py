@@ -1,9 +1,12 @@
 """Regression tests for the authenticated private-media WSGI boundary."""
 import io
 import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from denza.private_media_api import PrivateMediaAPI
+from denza.session_registry import SessionRegistry
 
 
 class FakeStore:
@@ -49,6 +52,25 @@ class PrivateMediaAPITests(unittest.TestCase):
             )
         )
         return response["status"], b"".join(chunks), response["headers"]
+
+    def test_private_media_api_uses_server_side_session_identity(self):
+        with tempfile.TemporaryDirectory() as directory:
+            sessions = SessionRegistry(Path(directory) / "sessions.sqlite3")
+            issued = sessions.issue("alice")
+            api = PrivateMediaAPI(store=self.store, authenticate=sessions.authenticate_environ)
+            response = {}
+            environ = {
+                "REQUEST_METHOD": "POST",
+                "PATH_INFO": "/api/private-media",
+                "CONTENT_LENGTH": "5",
+                "CONTENT_TYPE": "video/mp4",
+                "wsgi.input": io.BytesIO(b"video"),
+                "HTTP_AUTHORIZATION": "Bearer " + issued.token,
+                "account_id": "mallory",
+            }
+            body = b"".join(api(environ, lambda status, headers: response.update(status=status)))
+            self.assertTrue(response["status"].startswith("201"))
+            self.assertEqual(json.loads(body)["account_id"], "alice")
 
     def test_requires_authenticated_account(self):
         status, _, _ = self.call_api("POST", "/api/private-media", body=b"video")
