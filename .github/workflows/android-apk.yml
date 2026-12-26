@@ -2,6 +2,12 @@ name: Build Denza Android APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'package.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/android-apk.yml'
   push:
     paths:
       - 'docs/**'
@@ -18,7 +24,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build debug APK
+    name: Build installable DENZA APK
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -39,6 +45,11 @@ jobs:
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools cmdline-tools;latest build-tools;35.0.0'
+
       - name: Validate app inputs
         run: |
           test -f docs/index.html
@@ -56,32 +67,37 @@ jobs:
       - name: Sync web app to Android
         run: npx cap sync android
 
-      - name: Build debug APK
+      - name: Build installable APK
         working-directory: android
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
+        run: ./gradlew --no-daemon --stacktrace --warning-mode all assembleDebug
 
-      - name: Sign APK with permanent key
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      - name: Verify APK package and signature
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::warning::KEYSTORE_BASE64 secret nahi mila, APK temporary debug key se bani hai"
-            exit 0
-          fi
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           APK=android/app/build/outputs/apk/debug/app-debug.apk
-          "$APKSIGNER" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass env:KEYSTORE_PASSWORD "$APK"
-          "$APKSIGNER" verify --print-certs "$APK"
+          test -s "$APK"
+          SDK_APKANALYZER=$(find "${ANDROID_HOME}/cmdline-tools" -name apkanalyzer -type f | sort -V | tail -1)
+          test -n "$SDK_APKANALYZER"
+          PACKAGE_ID=$("$SDK_APKANALYZER" manifest application-id "$APK")
+          test "$PACKAGE_ID" = 'com.denza.ai'
+          APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name apksigner -type f | sort -V | tail -1)
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK"
+          APK_BYTES=$(stat -c%s "$APK")
+          export APK_BYTES
+          test "$APK_BYTES" -gt 100000
+          test "$APK_BYTES" -lt 200000000
+          mkdir -p dist
+          cp "$APK" dist/Denza-AI.apk
+          sha256sum dist/Denza-AI.apk | tee dist/SHA256SUMS.txt
+          node -e "const fs=require('fs'); const p=require('./package.json'); const c=require('./capacitor.config.json'); fs.writeFileSync('dist/BUILD-METADATA.json', JSON.stringify({appName:c.appName, applicationId:c.appId, version:p.version, commit:process.env.GITHUB_SHA, runId:process.env.GITHUB_RUN_ID, artifact:'Denza-AI.apk', sizeBytes:Number(process.env.APK_BYTES)}, null, 2)+'\\n')"
 
-      - name: Verify APK output
-        run: test -s android/app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Upload APK artifact
+      - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: Denza-AI-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Denza-AI-Android-APK
+          path: |
+            dist/Denza-AI.apk
+            dist/SHA256SUMS.txt
+            dist/BUILD-METADATA.json
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
