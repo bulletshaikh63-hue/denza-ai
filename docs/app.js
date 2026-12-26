@@ -722,6 +722,14 @@
   }
 
   async function doJobAction(action, jobId, btn) {
+    if (action !== 'approve' && action !== 'reject') {
+      toast('Unsupported dashboard action blocked.');
+      return;
+    }
+    if (typeof jobId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(jobId)) {
+      toast('Invalid job ID. Action blocked.');
+      return;
+    }
     const job = findJob(jobId);
     if (job && job.is_sample) {
       toast('Yeh sample preview hai. Apne live reels par Approve use karne ke liye GitHub connect karo.', 'Connect GitHub', function () { openSettings(''); });
