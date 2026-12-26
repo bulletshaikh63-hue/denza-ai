@@ -571,7 +571,7 @@
       }).join('');
       const canApprove = j.status === 'awaiting_approval' || j.status === 'approved' || j.is_sample;
       return '<article class="job-card" data-jobcard="' + esc(j.id) + '">' +
-        '<button type="button" class="job-thumb-btn" data-play="' + esc(j.id) + '" aria-label="Watch reel preview: ' + esc(sc.headline || sc.topic || '') + '">' +
+        '<button type="button" class="job-thumb-btn" data-play="' + esc(j.id) + '"' + (j.video_url ? '' : ' disabled') + ' aria-label="' + (j.video_url ? 'Watch reel preview: ' : 'Private preview unavailable: ') + esc(sc.headline || sc.topic || '') + '">' +
           (thumb ? '<img src="' + esc(thumb) + '" alt="Reel cover" loading="lazy" onerror="this.style.display=\'none\'" />' : '') +
           '<span class="play-overlay"><span>' + icon('play') + '</span></span>' +
         '</button>' +
@@ -586,7 +586,7 @@
           '<div class="job-actions">' +
             (canApprove ? '<button type="button" class="btn btn-primary btn-sm" data-act="approve" data-id="' + esc(j.id) + '">' + icon('check') + '<span>Approve</span></button>' : '') +
             (j.status !== 'rejected' ? '<button type="button" class="btn btn-outline-danger btn-sm" data-act="reject" data-id="' + esc(j.id) + '">' + icon('x') + '<span>Reject</span></button>' : '') +
-            '<a class="btn btn-ghost btn-sm" href="' + esc(j.video_url || '#') + '" target="_blank" rel="noopener">Download MP4</a>' +
+            (j.video_url ? '<a class="btn btn-ghost btn-sm" href="' + esc(j.video_url) + '" target="_blank" rel="noopener">Download MP4</a>' : '<span class="btn btn-ghost btn-sm" aria-disabled="true">Private media · preview not connected</span>') +
           '</div>' +
           '<details class="job-details"><summary>QC report, script &amp; caption</summary>' +
             '<p class="job-meta"><strong>Spoken hook:</strong> ' + esc(sc.hook || '') + '</p>' +
@@ -635,6 +635,10 @@
   });
 
   function openVideoModal(job) {
+    if (!job || !job.video_url) {
+      toast('Yeh reel private worker storage mein hai. Authenticated preview service abhi connect nahi hai.', 'Private media');
+      return;
+    }
     $('video-modal-title').textContent = (job.script && job.script.headline) || 'Reel Preview';
     const v = $('preview-video');
     v.src = job.video_url || '';
