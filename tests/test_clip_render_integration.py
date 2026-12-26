@@ -1,8 +1,11 @@
 import shutil
+import sys
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from denza.clip_render import render_authorized_clip
 from denza.util import media_duration
