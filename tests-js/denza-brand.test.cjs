@@ -799,3 +799,8 @@ test('UI settings loader preserves theme preferences without applying repo migra
   assert.equal(value.hideSample, true);
   assert.equal(writes.length, 0);
 });
+
+
+test('toast notifications are exposed through an accessible status region', () => {
+  assert.match(html, /id="toast-region" role="status" aria-live="polite" aria-atomic="true"/);
+});
