@@ -7,7 +7,7 @@ from . import publish, telegram
 from .approval import approval_is_valid
 from .autopilot import instagram_autopilot_eligible
 from .scheduled_queue import due_scheduled_jobs
-from .media_store import media_vault_root, store_job_media
+from .media_store import job_media_path, media_vault_root, store_job_media
 from .agent import choose_topic, produce_script
 from .team_runtime import run_team_for_script
 from .qc import evaluate_script, sanitize_script
@@ -104,7 +104,7 @@ def process_due_scheduled_jobs(limit: int = 10) -> list:
         job = next((item for item in queue if item.get("id") == candidate.get("id")), None)
         if job is None or job.get("publish_attempted_at") or job.get("posted_at"):
             continue
-        media_file = media_vault_root(root_dir() / "private_media") / job["id"] / "reel.mp4"
+        media_file = job_media_path(root_dir() / "private_media", job["id"])
         if not media_file.is_file():
             job["publish_error"] = "Private media unavailable; persistent storage mount is required."
             save_queue(queue)
@@ -338,7 +338,7 @@ def publish_job_now(job: dict, brain: dict) -> tuple:
     results = []
     attempted = False
     root = root_dir()
-    private_video_path = root / "private_media" / job["id"] / "reel.mp4"
+    private_video_path = job_media_path(root / "private_media", job["id"])
     legacy_video_path = root / "output" / job["id"] / "reel.mp4"
     video_path = private_video_path if private_video_path.is_file() else legacy_video_path
     script = job.get("script", {})
