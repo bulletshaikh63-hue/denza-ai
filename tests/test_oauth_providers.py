@@ -31,7 +31,7 @@ class FakeHTTP:
 
 
 class OAuthProviderAdapterTests(unittest.TestCase):
-    def make_adapter(self, http, mapper=None, provider="google"):
+    def make_adapter(self, http, mapper=None, provider="google", nonce="test-nonce"):
         mapper = mapper or (lambda name, subject, email: "denza-account-7")
         return OAuthProviderAdapter(
             provider, client_id="client", client_secret="secret",
@@ -39,7 +39,7 @@ class OAuthProviderAdapterTests(unittest.TestCase):
             account_mapper=mapper, http_session=http,
             identity_verifier=(
                 (lambda token, client: {"iss": "https://accounts.google.com", "aud": client,
-                                        "exp": time.time() + 3600, "sub": "google-subject-123", "nonce": "test-nonce"})
+                                        "exp": time.time() + 3600, "sub": "google-subject-123", "nonce": nonce})
                 if provider == "google"
                 else (lambda token, identity, client: {"is_valid": True, "app_id": client,
                                                        "user_id": identity.get("id"), "expires_at": time.time() + 3600})
@@ -133,11 +133,11 @@ class OAuthProviderAdapterTests(unittest.TestCase):
             states = OAuthStateRegistry(root / "state.sqlite3", clock=lambda: now[0])
             sessions = SessionRegistry(root / "sessions.sqlite3", clock=lambda: now[0])
             http = FakeHTTP()
-            adapter = self.make_adapter(http)
+            state, nonce = states.create_login("browser-A")
+            adapter = self.make_adapter(http, nonce=nonce)
             issuer = OAuthCallbackSessionIssuer(
                 states, sessions, adapter.exchange_and_resolve_account
             )
-            state, nonce = states.create_login("browser-A")
             issued = issuer.complete(
                 code="provider-code", state=state, browser_session_id="browser-A",
                 code_verifier="v" * 50, nonce=nonce,
