@@ -496,7 +496,7 @@
       });
       if (!r.ok) return null;
       const contentType = r.headers && r.headers.get('Content-Type');
-      if (contentType && !/application\\/(?:[a-z.+-]*\\+)?json\\b/i.test(contentType)) return null;
+      if (contentType && !/application\/(?:[a-z.+-]*\+)?json\b/i.test(contentType)) return null;
       return await r.json();
     } catch (_) {
       return null;
