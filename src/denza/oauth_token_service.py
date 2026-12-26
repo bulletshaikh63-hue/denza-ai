@@ -23,7 +23,7 @@ class OAuthTokenService:
 
     def __init__(self, credentials: OAuthCredentialStore, sessions: SessionRegistry,
                  adapters: Mapping[str, object], *, refresh_skew_seconds: int = 300):
-        if not all(callable(getattr(credentials, name, None)) for name in ("get", "put", "revoke")):
+        if not all(callable(getattr(credentials, name, None)) for name in ("get", "revoke")):
             raise TypeError("credential store must provide get, put, and revoke")
         if not callable(getattr(sessions, "revoke_account", None)):
             raise TypeError("session registry must provide revoke_account")
@@ -55,7 +55,10 @@ class OAuthTokenService:
         if expiry <= datetime.now(timezone.utc) + timedelta(seconds=self.refresh_skew):
             try:
                 updated = adapter.refresh(record)
-                self.credentials.put(account_id, provider, provider_subject, updated)
+                persist = getattr(self.credentials, "put", None)
+                if not callable(persist):
+                    raise OAuthTokenServiceError("credential store cannot persist refreshed tokens")
+                persist(account_id, provider, provider_subject, updated)
                 record = updated
             except (OAuthTokenOperationError, OAuthCredentialError, Exception) as exc:
                 raise OAuthTokenServiceError("credential refresh failed; reconnect may be required") from exc
