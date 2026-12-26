@@ -5,7 +5,7 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(require.resolve('../docs/sw.js'), 'utf8');
 
-async function dispatchStaticFetch(cacheControl, responseType = 'basic', vary = '') {
+async function dispatchStaticFetch(cacheControl, responseType = 'basic', vary = '', requestUrl = 'https://denza.example/assets/media.png') {
   let handler;
   let putCount = 0;
   const background = [];
@@ -29,7 +29,7 @@ async function dispatchStaticFetch(cacheControl, responseType = 'basic', vary = 
   vm.runInNewContext(source, context);
   let responsePromise;
   handler({
-    request: { method: 'GET', url: 'https://denza.example/assets/media.png', mode: 'cors' },
+    request: { method: 'GET', url: requestUrl, mode: 'cors' },
     respondWith(promise) { responsePromise = promise; },
     waitUntil(promise) { background.push(promise); }
   });
@@ -517,4 +517,31 @@ test('service worker bypasses requests carrying authorization, cookies, or byte 
     });
     assert.equal(respondWithCalled, false, 'must bypass ' + headerName);
   }
+});
+
+
+test('service worker caches supported font and uppercase image extensions', async () => {
+  assert.equal(await dispatchStaticFetch('public, max-age=60', 'basic', '', 'https://denza.example/fonts/ui.woff2'), 1);
+  assert.equal(await dispatchStaticFetch('public, max-age=60', 'basic', '', 'https://denza.example/assets/cover.PNG'), 1);
+});
+
+test('service worker leaves HTML routes outside static asset caching', async () => {
+  let handler;
+  let respondWithCalled = false;
+  const context = {
+    self: { addEventListener(name, callback) { if (name === 'fetch') handler = callback; } },
+    location: { origin: 'https://denza.example' },
+    URL,
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  handler({
+    request: { method: 'GET', url: 'https://denza.example/account/index.html', mode: 'cors' },
+    respondWith() { respondWithCalled = true; }
+  });
+  assert.equal(respondWithCalled, false);
+});
+
+test('service worker does not cache SVG data responses with private directives', async () => {
+  assert.equal(await dispatchStaticFetch('private, max-age=3600', 'basic', '', 'https://denza.example/assets/logo.svg'), 0);
 });
