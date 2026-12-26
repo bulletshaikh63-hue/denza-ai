@@ -109,7 +109,8 @@ test('service worker never caches authenticated API or private no-store response
   const sw = fs.readFileSync(path.join(__dirname, '../docs/sw.js'), 'utf8');
   assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/);
   assert.match(sw, /Cache-Control/);
-  assert.match(sw, /no-store\|private/);
+  assert.match(sw, /no-store\\|no-cache\\|private/);
+  assert.match(sw, /max-age\\s*=\\s*0/);
   assert.match(sw, /res\.ok && res\.type !== 'opaque'/);
 });
 
