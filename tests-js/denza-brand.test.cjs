@@ -372,3 +372,56 @@ test('GitHub request translates aborts into a clear timeout message', async () =
   });
   await assert.rejects(api.ghRequest('/slow'), /timed out after 30 seconds/);
 });
+
+
+test('local JSON loader tolerates servers that omit Content-Type', async () => {
+  const load = getFetchLocalJSON(async () => ({
+    ok: true,
+    headers: { get: () => null },
+    json: async () => ({ fallback: true })
+  }));
+  assert.deepEqual(await load('data/status.json'), { fallback: true });
+});
+
+test('local JSON loader returns null when response JSON is malformed', async () => {
+  const load = getFetchLocalJSON(async () => ({
+    ok: true,
+    headers: { get: () => 'application/json' },
+    json: async () => { throw new SyntaxError('bad JSON'); }
+  }));
+  assert.equal(await load('data/status.json'), null);
+});
+
+test('local JSON loader sends no-store and JSON accept headers', async () => {
+  let captured;
+  const load = getFetchLocalJSON(async (url, options) => {
+    captured = { url, options };
+    return {
+      ok: true,
+      headers: { get: () => 'application/json' },
+      json: async () => ({ ok: true })
+    };
+  });
+  await load('data/status.json');
+  assert.match(captured.url, /^data\/status\.json\?ts=/);
+  assert.equal(captured.options.cache, 'no-store');
+  assert.equal(captured.options.headers.Accept, 'application/json');
+});
+
+test('local JSON loader aborts requests when its timeout fires', async () => {
+  let wasAborted = false;
+  const load = getFetchLocalJSON(async (_url, options) => {
+    if (options.signal.aborted) {
+      wasAborted = true;
+      const error = new Error('aborted');
+      error.name = 'AbortError';
+      throw error;
+    }
+    throw new Error('timeout did not fire');
+  }, {
+    setTimeout: (callback) => { callback(); return 91; },
+    clearTimeout: () => {}
+  });
+  assert.equal(await load('data/status.json'), null);
+  assert.equal(wasAborted, true);
+});
