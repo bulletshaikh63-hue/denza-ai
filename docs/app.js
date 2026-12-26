@@ -25,6 +25,8 @@
     auto_post_youtube: false,
     youtube_privacy: 'private',
     auto_post_instagram: false,
+    autopilot_enabled: false,
+    team_mode_enabled: false,
   };
 
   const SAMPLE_JOB = {
@@ -220,7 +222,7 @@
     document.documentElement.setAttribute('data-theme', state.ui.theme === 'dark' ? 'dark' : 'light');
     $('theme-icon').innerHTML = '<use href="#i-' + (state.ui.theme === 'dark' ? 'sun' : 'moon') + '"></use>';
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', state.ui.theme === 'dark' ? '#0a0618' : '#0064E6');
+    if (meta) meta.setAttribute('content', state.ui.theme === 'dark' ? '#090b0f' : '#f4f5f7');
   }
   $('theme-btn').addEventListener('click', function () {
     state.ui.theme = state.ui.theme === 'dark' ? 'light' : 'dark';
