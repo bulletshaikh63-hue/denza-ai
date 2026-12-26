@@ -5,18 +5,23 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from denza.media_storage import PrivateMediaStore
 from denza.recording_clips import (
     RecordingMetadata,
     create_recording_clip_drafts,
+    persist_completed_recording,
     render_recording_clip_draft,
+    restore_stored_recording,
 )
 
 
 class RecordingClipTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.media = Path(self.tmp.name) / "completed-stream.mp4"
+        self.root = Path(self.tmp.name)
+        self.media = self.root / "completed-stream.mp4"
         self.media.write_bytes(b"authorized recording")
+        self.store = PrivateMediaStore(self.root / "vault", max_bytes=1024)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -41,6 +46,38 @@ class RecordingClipTests(unittest.TestCase):
             transcriber=self.transcriber, provider_name="test-adapter",
             media_duration=16, min_duration=15, max_duration=30,
         )
+
+    def test_persist_and_restore_recording_through_private_vault(self):
+        reference = persist_completed_recording(
+            self.metadata(), selected_account_id="page-1", media_store=self.store
+        )
+        restored = restore_stored_recording(
+            reference, selected_account_id="page-1", media_store=self.store,
+            destination=self.root / "working" / "restored.mp4",
+        )
+        self.assertEqual(Path(restored.media_path).read_bytes(), self.media.read_bytes())
+        self.assertEqual(restored.recording_id, "rec-1")
+        self.assertEqual(restored.owner_account_id, "page-1")
+        self.assertIs(restored.authorized, True)
+
+    def test_vault_restore_rejects_cross_account_access(self):
+        reference = persist_completed_recording(
+            self.metadata(), selected_account_id="page-1", media_store=self.store
+        )
+        with self.assertRaises(PermissionError):
+            restore_stored_recording(
+                reference, selected_account_id="page-2", media_store=self.store,
+                destination=self.root / "unauthorized.mp4",
+            )
+        self.assertFalse((self.root / "unauthorized.mp4").exists())
+
+    def test_vault_persist_requires_explicit_owner_authorization(self):
+        with self.assertRaises(PermissionError):
+            persist_completed_recording(
+                self.metadata(authorized=False), selected_account_id="page-1",
+                media_store=self.store,
+            )
+        self.assertEqual(list((self.root / "vault").iterdir()), [])
 
     def test_creates_approval_only_drafts_for_completed_recording(self):
         batch = self.make_batch()
@@ -105,7 +142,6 @@ class RecordingClipTests(unittest.TestCase):
                     selected_account_id="another-page", approved=True,
                 )
             render.assert_not_called()
-
 
     def test_recording_render_rejects_batch_from_another_source_file(self):
         other_media = self.media.parent / "different-recording.mp4"
