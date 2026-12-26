@@ -490,5 +490,6 @@ test('service worker returns a network error for uncached offline data requests'
     request: { method: 'GET', url: 'https://denza.example/data/fresh.json', mode: 'cors' },
     respondWith(promise) { responsePromise = promise; }
   });
-  assert.equal(await responsePromise, Response.error());
+  const response = await responsePromise;
+  assert.equal(response.type, 'error');
 });
