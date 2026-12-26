@@ -875,7 +875,7 @@
         method: 'POST',
         body: { ref: state.settings.branch || 'main', inputs: { topic: topic, count: String(count), mode: mode } },
       });
-      setFeedback('run-feedback', 'Success! Workflow dispatch ho gaya. GitHub runner queue + render milakar ~5–8 minute mein reel Telegram par aayegi (auto mode mein post bhi).', 'ok');
+      setFeedback('run-feedback', 'Workflow dispatch successful. Job status DENZA dashboard queue mein check karo; private video preview ke liye authenticated same-origin media backend required hai. Telegram par video nahi bheja jayega.', 'ok');
       toast('Run started on GitHub Actions.');
       setTimeout(loadRuns, 4000);
     } catch (err) {
