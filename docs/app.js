@@ -140,13 +140,21 @@
   function loadLS(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
-      return raw ? Object.assign({}, fallback, JSON.parse(raw)) : Object.assign({}, fallback);
+      const value = raw ? Object.assign({}, fallback, JSON.parse(raw)) : Object.assign({}, fallback);
+      // GitHub credentials are session-only; never restore a persisted token.
+      if (key === LS_SETTINGS) value.token = '';
+      return value;
     } catch (_) {
       return Object.assign({}, fallback);
     }
   }
   function saveLS(key, obj) {
-    try { localStorage.setItem(key, JSON.stringify(obj)); } catch (_) {}
+    try {
+      const value = Object.assign({}, obj);
+      // Keep repository preferences, but never write access tokens to localStorage.
+      if (key === LS_SETTINGS) delete value.token;
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (_) {}
   }
   function esc(str) {
     return String(str == null ? '' : str)
@@ -240,7 +248,8 @@
         if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
       }
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
   }
 
   document.querySelectorAll('[data-tab]').forEach(function (b) {
