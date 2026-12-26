@@ -331,7 +331,14 @@
     let data = {};
     try { data = await resp.json(); } catch (_) {}
     if (!resp.ok) {
-      const msg = data && data.message ? data.message : ('HTTP ' + resp.status);
+      let msg = data && data.message ? data.message : ('HTTP ' + resp.status);
+      if (resp.status === 403 && resp.headers.get('X-RateLimit-Remaining') === '0') {
+        msg = 'GitHub API rate limit reached. Kuch der baad retry karo.';
+      } else if (resp.status === 403) {
+        msg = 'GitHub ne request deny ki. Repository Contents/Actions permissions aur branch access check karo.';
+      } else if (resp.status === 404) {
+        msg = 'GitHub resource nahi mila. Repository, branch, workflow path aur token access check karo.';
+      }
       const err = new Error(msg);
       err.status = resp.status;
       throw err;
