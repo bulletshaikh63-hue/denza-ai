@@ -146,7 +146,8 @@
       if (key === LS_SETTINGS) {
         // Migrate legacy credentials and validate persisted repository routing values.
         if (Object.prototype.hasOwnProperty.call(value, 'token')) delete value.token;
-        if (typeof value.repo !== 'string' || !/^[\w.-]+\/[\w.-]+$/.test(value.repo)) value.repo = '';
+        const repoParts = typeof value.repo === 'string' ? value.repo.split('/') : [];
+        if (repoParts.length !== 2 || !/^[\w.-]+\/[\w.-]+$/.test(value.repo) || repoParts.some(function (part) { return part === '.' || part === '..'; })) value.repo = '';
         if (typeof value.branch !== 'string' || !/^[A-Za-z0-9._/-]{1,100}$/.test(value.branch) ||
             value.branch.charAt(0) === '/' || value.branch.charAt(value.branch.length - 1) === '/' ||
             value.branch.indexOf('..') !== -1 || value.branch.indexOf('//') !== -1) value.branch = 'main';
