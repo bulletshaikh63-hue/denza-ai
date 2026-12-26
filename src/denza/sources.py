@@ -1,4 +1,5 @@
 import html as html_lib
+import os
 import re
 from datetime import datetime, timezone
 from urllib.parse import quote_plus
@@ -6,6 +7,13 @@ from urllib.parse import quote_plus
 
 from .safe_fetch import safe_get
 from .util import http_session, strip_html
+
+
+def _configured_source_hosts() -> tuple[str, ...] | None:
+    """Optional production allowlist; unset keeps public-host validation only."""
+    raw = os.environ.get("DENZA_SOURCE_ALLOWED_HOSTS", "")
+    hosts = tuple(item.strip().lower() for item in raw.split(",") if item.strip())
+    return hosts or None
 
 
 def google_news_rss(query: str) -> str:
@@ -29,7 +37,20 @@ def fetch_candidates(brain: dict, state: dict, limit: int = 20) -> list:
     candidates = []
     for feed_url in feeds[:6]:
         try:
-            r = safe_get(sess, feed_url, timeout=18, max_bytes=2_000_000)
+            r = safe_get(
+                sess,
+                feed_url,
+                timeout=18,
+                max_bytes=2_000_000,
+                allowed_hosts=_configured_source_hosts(),
+                allowed_content_types=(
+                    "application/rss+xml",
+                    "application/atom+xml",
+                    "application/xml",
+                    "text/xml",
+                    "text/plain",
+                ),
+            )
             parsed = feedparser.parse(r.content)
         except Exception:
             continue
@@ -92,7 +113,14 @@ def fetch_og_image(page_url: str) -> str:
     if not page_url:
         return ""
     try:
-        r = safe_get(http_session(), page_url, timeout=12, max_bytes=2_000_000)
+        r = safe_get(
+            http_session(),
+            page_url,
+            timeout=12,
+            max_bytes=2_000_000,
+            allowed_hosts=_configured_source_hosts(),
+            allowed_content_types=("text/html", "application/xhtml+xml"),
+        )
         if r.status_code != 200:
             return ""
         m = re.search(r"""<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']""", r.text, re.I)
