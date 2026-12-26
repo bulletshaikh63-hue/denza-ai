@@ -27,6 +27,7 @@ def render_authorized_clip(
     height: int = 1920,
     ffmpeg_bin: str = "ffmpeg",
     timeout_seconds: int = 600,
+    overwrite: bool = False,
 ) -> dict:
     """Trim and encode a vertical MP4 draft from an authorized local video."""
     if not authorized:
@@ -37,6 +38,8 @@ def render_authorized_clip(
         raise FileNotFoundError("Authorized local source video was not found")
     if source == target:
         raise ValueError("Output path must differ from source media")
+    if target.exists() and not overwrite:
+        raise FileExistsError("Output already exists; choose a new path or explicitly allow overwrite")
     if not (0 <= start_seconds < end_seconds):
         raise ValueError("Clip start/end range is invalid")
     if width < 360 or height < 640 or width % 2 or height % 2:
@@ -58,7 +61,7 @@ def render_authorized_clip(
         f"crop={width}:{height},fps=30,format=yuv420p"
     )
     command = [
-        binary, "-y", "-v", "error",
+        binary, "-y" if overwrite else "-n", "-v", "error",
         "-ss", f"{start_seconds:.3f}", "-i", str(source),
         "-t", f"{duration:.3f}",
         "-map", "0:v:0", "-map", "0:a:0?",
