@@ -1,5 +1,4 @@
 import json
-import os
 import tempfile
 import unittest
 
@@ -34,6 +33,24 @@ class ProductionReadinessTests(unittest.TestCase):
             env["DENZA_PUBLIC_BASE_URL"] = "http://denza.example.com"
             report = readiness_report(env)
         self.assertFalse(report["checks"]["public_https_url"])
+
+    def test_malformed_public_url_blocks_readiness_without_crashing(self):
+        with tempfile.TemporaryDirectory() as storage:
+            env = self.valid_env(storage)
+            env["DENZA_PUBLIC_BASE_URL"] = "https://[malformed"
+            report = readiness_report(env)
+        self.assertFalse(report["checks"]["public_https_url"])
+        self.assertEqual(report["status"], "not_ready")
+
+    def test_public_url_rejects_credentials_and_unexpected_ports(self):
+        with tempfile.TemporaryDirectory() as storage:
+            for url in ("https://user:pass@denza.example.com",
+                        "https://denza.example.com:8443"):
+                with self.subTest(url=url):
+                    env = self.valid_env(storage)
+                    env["DENZA_PUBLIC_BASE_URL"] = url
+                    report = readiness_report(env)
+                    self.assertFalse(report["checks"]["public_https_url"])
 
     def test_missing_storage_directory_blocks_readiness(self):
         report = readiness_report({
