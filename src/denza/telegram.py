@@ -36,8 +36,8 @@ def send_reel(video_path: Path, caption: str, job_id: str, qc_score: int, headli
     dash = default_dashboard_url()
     link = f"{dash}?job={job_id}" if dash else dash
     text = (
-        f"DENZA REEL READY\\nQC Score: {qc_score}/100\\n\\n"
-        f"{headline}\\n\\n{caption[:650]}\\n\\n"
+        f"DENZA REEL READY\nQC Score: {qc_score}/100\n\n"
+        f"{headline}\n\n{caption[:650]}\n\n"
         f"Open DENZA dashboard to preview and approve: {link or 'Dashboard URL not configured'}"
     )
     return send_message(text)
