@@ -103,6 +103,9 @@ class OAuthStateRegistry:
             return False
         now = int(self.clock())
         with self._connection() as db:
+            # Acquire the SQLite write reservation before reading so concurrent
+            # callbacks cannot both observe and consume the same one-time state.
+            db.execute("BEGIN IMMEDIATE")
             row = db.execute(
                 "SELECT browser_digest, expires_at, nonce_digest FROM oauth_states WHERE state_digest = ?",
                 (state_digest,),
