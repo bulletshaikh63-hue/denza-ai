@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from denza.oauth_account_links import OAuthAccountLinkError, OAuthAccountLinkRegistry
@@ -18,7 +19,6 @@ class OAuthAccountLinkRegistryTests(unittest.TestCase):
             with self.subTest(consent=consent):
                 with self.assertRaises(OAuthAccountLinkError):
                     self.links.link("account-A", "google", "google-subject-A", consented=consent)
-        self.assertEqual(self.links.resolve if False else True, True)
 
     def test_links_and_resolves_stable_provider_subject(self):
         self.links.link("account-A", "google", "google-subject-A", consented=True)
@@ -65,6 +65,32 @@ class OAuthAccountLinkRegistryTests(unittest.TestCase):
         self.assertFalse(self.links.unlink("account-A", "google", "google-subject-A"))
         with self.assertRaises(OAuthAccountLinkError):
             self.links.resolve("google", "google-subject-A")
+
+    def test_concurrent_link_attempts_cannot_claim_one_provider_identity_twice(self):
+        def link(account):
+            try:
+                self.links.link(account, "google", "same-provider-subject", consented=True)
+                return "linked"
+            except OAuthAccountLinkError:
+                return "rejected"
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(link, [f"account-{i}" for i in range(8)]))
+        self.assertEqual(results.count("linked"), 1)
+        self.assertEqual(results.count("rejected"), 7)
+        self.assertIn(self.links.resolve("google", "same-provider-subject"),
+                      [f"account-{i}" for i in range(8)])
+
+    def test_concurrent_links_cannot_claim_two_provider_identities_for_one_account(self):
+        def link(subject):
+            try:
+                self.links.link("account-A", "meta", subject, consented=True)
+                return "linked"
+            except OAuthAccountLinkError:
+                return "rejected"
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(link, [f"meta-subject-{i}" for i in range(8)]))
+        self.assertEqual(results.count("linked"), 1)
+        self.assertEqual(results.count("rejected"), 7)
 
     def test_rejects_invalid_account_provider_and_subject(self):
         invalid = (
