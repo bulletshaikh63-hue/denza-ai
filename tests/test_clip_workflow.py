@@ -44,6 +44,19 @@ class ClipWorkflowTests(unittest.TestCase):
         self.assertTrue(batch.candidates)
         self.assertEqual(batch.candidates[0].scoring_mode, "heuristic")
 
+    def test_render_requires_approval(self):
+        batch = create_clip_drafts(
+            self.media, authorized=True, transcriber=self.transcript,
+            provider_name="mock-transcriber", media_duration=16,
+            min_duration=15, max_duration=30,
+        )
+        from denza.clip_workflow import render_approved_candidate
+        with self.assertRaises(PermissionError):
+            render_approved_candidate(
+                self.media, batch, 0, self.media.parent / "clip.mp4",
+                approved=False,
+            )
+
     def test_rejects_unauthorized_source(self):
         with self.assertRaises(PermissionError):
             create_clip_drafts(
