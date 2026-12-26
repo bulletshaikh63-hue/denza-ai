@@ -140,6 +140,18 @@ class SessionRegistry:
             )
             return cursor.rowcount == 1
 
+    def revoke_account(self, account_id: str) -> int:
+        """Revoke every active API session belonging to one DENZA account."""
+        account = self._account(account_id)
+        now = int(self.clock())
+        with self._connection() as connection:
+            cursor = connection.execute(
+                "UPDATE api_sessions SET revoked_at = ? "
+                "WHERE account_id = ? AND revoked_at IS NULL",
+                (now, account),
+            )
+            return cursor.rowcount
+
     def purge_expired(self) -> int:
         now = int(self.clock())
         with self._connection() as connection:
