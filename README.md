@@ -111,3 +111,23 @@ not proof that seven live AI providers are connected. A deployment must inject
 real, independently configured provider callables and credentials. No API keys
 are stored in source control. Existing `agent.py` content generation is not
 yet wired through this new team orchestrator.
+
+
+## Approval-learning autopilot and scheduler status
+
+Instagram autopilot policy is opt-in and remains fail-closed: it requires ten
+distinct successful, explicitly human-approved QC-passed jobs, autopilot enabled,
+Instagram auto-post enabled, mode=auto, an unpaused account and a QC-passed
+eligible job. YouTube remains per-post human-approval-only.
+
+The scheduled queue selector is `denza.scheduled_queue.due_scheduled_jobs`.
+A trusted persistent deployment may invoke
+`denza.pipeline.process_due_scheduled_jobs()` periodically. The function
+records a publish-attempt marker before external side effects to reduce duplicate
+publishing after worker restarts. It is a worker entry point, **not** a deployed
+scheduler/cron service.
+
+**Not production-ready yet:** the current Actions runner's private media storage
+is ephemeral; the Instagram publishing adapter still needs a durable,
+authenticated HTTPS media URL; real Instagram/YouTube OAuth and live publishing
+tests are not verified. Do not enable unattended publishing in this deployment.
