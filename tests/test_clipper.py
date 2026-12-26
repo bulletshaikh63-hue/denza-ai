@@ -32,6 +32,7 @@ class ClipRankingTests(unittest.TestCase):
         self.assertGreaterEqual(result[0].score, 0)
         self.assertLessEqual(result[0].score, 100)
         self.assertTrue(result[0].transcript)
+        self.assertIn("opening contains a hook cue", result[0].reasons)
 
     def test_injected_semantic_judge_marks_hybrid(self):
         def judge(text, start, end):
