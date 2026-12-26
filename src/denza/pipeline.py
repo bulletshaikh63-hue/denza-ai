@@ -101,6 +101,12 @@ def process_due_scheduled_jobs(limit: int = 10) -> list:
         job = next((item for item in queue if item.get("id") == candidate.get("id")), None)
         if job is None or job.get("publish_attempted_at") or job.get("posted_at"):
             continue
+        media_file = root_dir() / "private_media" / job["id"] / "reel.mp4"
+        if not media_file.is_file():
+            job["publish_error"] = "Private media unavailable; persistent storage mount is required."
+            save_queue(queue)
+            processed.append(job)
+            continue
         # Persist an attempt marker before external side effects to avoid
         # duplicate publishing if the worker is restarted mid-request.
         job["publish_attempted_at"] = now_iso()
@@ -305,22 +311,28 @@ def publish_job_now(job: dict, brain: dict) -> tuple:
         )
     results = []
     attempted = False
-    out_dir = root_dir() / "output" / job["id"]
-    video_path = out_dir / "reel.mp4"
+    root = root_dir()
+    private_video_path = root / "private_media" / job["id"] / "reel.mp4"
+    legacy_video_path = root / "output" / job["id"] / "reel.mp4"
+    video_path = private_video_path if private_video_path.is_file() else legacy_video_path
     script = job.get("script", {})
     tags = script.get("hashtags", [])
     caption = f"{script.get('caption', '')}\n\n" + " ".join(f"#{t}" for t in tags)
 
-    # Media is worker-local. A later runner cannot access it unless deployment
-    # mounts persistent private storage; never fall back to a public URL.
+    # Require the private media file before attempting either platform.
+    wants_youtube = bool(brain.get("auto_post_youtube")) and manual_approved
+    wants_instagram = bool(brain.get("auto_post_instagram")) and (manual_approved or instagram_auto_ok)
+    if (wants_youtube or wants_instagram) and not video_path.is_file():
+        return [], "approved", "Publishing blocked: private video file is unavailable on this worker."
+    # Cross-run access requires a persistent private_media volume.
 
     if daily_limit_reached(load_queue(), brain):
         return results, "approved", "Aaj ki daily post limit poori ho gayi. Kal dobara Approve karo."
 
     # YouTube always requires an explicit per-post human approval.
-    want_yt = bool(brain.get("auto_post_youtube")) and manual_approved
+    want_yt = wants_youtube
     # Instagram may use the opt-in 10-approval learning gate.
-    want_ig = bool(brain.get("auto_post_instagram")) and (manual_approved or instagram_auto_ok)
+    want_ig = wants_instagram
 
     if want_yt:
         if publish.has_youtube_creds():
