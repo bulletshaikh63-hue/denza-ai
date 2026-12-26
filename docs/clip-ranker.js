@@ -7,6 +7,7 @@
 
   function rankTranscriptWindows(words, minSeconds, maxSeconds, targetTerms) {
     if (!Array.isArray(words)) throw new TypeError('Transcript must be an array.');
+    if (words.length > 5000) throw new RangeError('Transcript exceeds the 5000-word processing limit.');
     if (!Number.isFinite(minSeconds) || !Number.isFinite(maxSeconds) || minSeconds <= 0 || maxSeconds < minSeconds) {
       throw new RangeError('Invalid clip duration bounds.');
     }
