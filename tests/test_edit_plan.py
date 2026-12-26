@@ -22,6 +22,19 @@ class EditPlanTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build_edit_plan([], media_duration=0)
 
+    def test_skips_malformed_and_non_finite_timestamps(self):
+        edits = build_edit_plan([
+            {"text":"good", "start":0, "end":0.3},
+            {"text":"bad", "start":"oops", "end":1},
+            {"text":"nan", "start":float("nan"), "end":2},
+            None,
+        ], media_duration=4)
+        self.assertEqual(edits, [])
+
+    def test_rejects_non_finite_thresholds(self):
+        with self.assertRaises(ValueError):
+            build_edit_plan([], media_duration=float("inf"))
+
 
 if __name__ == "__main__":
     unittest.main()
