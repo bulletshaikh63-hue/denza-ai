@@ -5,14 +5,14 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(require.resolve('../docs/sw.js'), 'utf8');
 
-async function dispatchStaticFetch(cacheControl, responseType = 'basic') {
+async function dispatchStaticFetch(cacheControl, responseType = 'basic', vary = '') {
   let handler;
   let putCount = 0;
   const background = [];
   const response = {
     ok: true,
     type: responseType,
-    headers: { get: (name) => name.toLowerCase() === 'cache-control' ? cacheControl : null },
+    headers: { get: (name) => name.toLowerCase() === 'cache-control' ? cacheControl : (name.toLowerCase() === 'vary' ? vary : null) },
     clone() { return this; }
   };
   const context = {
@@ -438,4 +438,15 @@ test('service worker avoids must-revalidate and proxy-revalidate responses', asy
   assert.equal(await dispatchStaticFetch('public, must-revalidate'), 0);
   assert.equal(await dispatchStaticFetch('public, proxy-revalidate'), 0);
   assert.equal(await dispatchStaticFetch('PUBLIC, MUST-REVALIDATE'), 0);
+});
+
+
+test('service worker does not cache responses with Vary star', async () => {
+  assert.equal(await dispatchStaticFetch('public, max-age=60', 'basic', '*'), 0);
+});
+
+test('service worker does not cache responses varying by authorization or cookie', async () => {
+  assert.equal(await dispatchStaticFetch('public, max-age=60', 'basic', 'Authorization'), 0);
+  assert.equal(await dispatchStaticFetch('public, max-age=60', 'basic', 'Cookie'), 0);
+  assert.equal(await dispatchStaticFetch('public, max-age=60', 'basic', 'Accept-Encoding'), 1);
 });
