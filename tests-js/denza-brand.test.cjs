@@ -425,3 +425,53 @@ test('local JSON loader aborts requests when its timeout fires', async () => {
   assert.equal(await load('data/status.json'), null);
   assert.equal(wasAborted, true);
 });
+
+
+test('GitHub request adds JSON content type only when a body is supplied', async () => {
+  let headers;
+  const api = getGitHubRequest(async (_url, options) => {
+    headers = options.headers;
+    return { ok: true, json: async () => ({ ok: true }) };
+  });
+  await api.ghRequest('/read-only');
+  assert.equal(headers['Content-Type'], undefined);
+  await api.ghRequest('/write', { method: 'PUT', body: { message: 'test' } });
+  assert.equal(headers['Content-Type'], 'application/json');
+});
+
+test('GitHub request sends JSON request bodies with the requested method', async () => {
+  let captured;
+  const api = getGitHubRequest(async (url, options) => {
+    captured = { url, options };
+    return { ok: true, json: async () => ({ content: { path: 'docs/test.json' } }) };
+  });
+  await api.ghRequest('/repos/example/repo/contents/docs/test.json', {
+    method: 'PUT',
+    body: { message: 'update', content: 'e30=' }
+  });
+  assert.equal(captured.options.method, 'PUT');
+  assert.deepEqual(JSON.parse(captured.options.body), { message: 'update', content: 'e30=' });
+  assert.match(captured.url, /contents\/docs\/test\.json$/);
+});
+
+test('GitHub request safely handles empty or invalid JSON response bodies', async () => {
+  const api = getGitHubRequest(async () => ({
+    ok: true,
+    json: async () => { throw new SyntaxError('empty body'); }
+  }));
+  assert.deepEqual(await api.ghRequest('/empty'), {});
+});
+
+test('GitHub request preserves status codes on server errors', async () => {
+  const api = getGitHubRequest(async () => ({
+    ok: false,
+    status: 503,
+    headers: { get: () => null },
+    json: async () => ({ message: 'Service unavailable' })
+  }));
+  await assert.rejects(api.ghRequest('/unavailable'), (error) => {
+    assert.equal(error.status, 503);
+    assert.equal(error.message, 'Service unavailable');
+    return true;
+  });
+});
