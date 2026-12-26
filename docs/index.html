@@ -237,12 +237,12 @@
                 <label class="mode-card">
                   <input type="radio" name="b-mode" value="approve" checked />
                   <span class="mode-card-title">Approve-first (Safe)</span>
-                  <span class="mode-card-desc">Reel Telegram par aayegi, tumhare OK ke bina post nahi hogi.</span>
+                  <span class="mode-card-desc">Reel DENZA dashboard approval queue mein aayegi; tumhare OK ke bina post nahi hogi.</span>
                 </label>
                 <label class="mode-card">
                   <input type="radio" name="b-mode" value="auto" />
                   <span class="mode-card-title">Full Auto</span>
-                  <span class="mode-card-desc">QC pass hua video enabled platforms par auto-post hoga.</span>
+                  <span class="mode-card-desc">Instagram: 10 successful approvals ke baad opt-in autopilot. YouTube: har post par manual approval.</span>
                 </label>
               </div>
               <div class="form-grid-2">
@@ -296,6 +296,20 @@
                   <small>Requires IG_ACCESS_TOKEN &amp; IG_USER_ID secrets + Creator/Business account linked to a Facebook Page.</small>
                 </span>
                 <input type="checkbox" id="b-auto_post_instagram" class="switch" />
+              </label>
+              <label class="switch-row">
+                <span>
+                  <strong>Enable Instagram Autopilot</strong>
+                  <small>Explicit opt-in. Pehle 10 distinct successful human approvals aur QC pass zaroori; YouTube hamesha per-post approval.</small>
+                </span>
+                <input type="checkbox" id="b-autopilot_enabled" class="switch" />
+              </label>
+              <label class="switch-row">
+                <span>
+                  <strong>Use 5 Agents + 2 Judges</strong>
+                  <small>Scout, Strategist, Creator, Editor, Publisher + Sentinel and Oracle. Gemini/Groq API credentials required; both judges must approve.</small>
+                </span>
+                <input type="checkbox" id="b-team_mode_enabled" class="switch" />
               </label>
               <label class="switch-row">
                 <span>
