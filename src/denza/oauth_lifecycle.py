@@ -7,23 +7,27 @@ from typing import Callable, Mapping, Any
 
 def token_is_expired(expires_at: str | None, *, now: datetime | None = None,
                      leeway_seconds: int = 120) -> bool:
-    if not expires_at:
+    if not isinstance(expires_at, str) or not expires_at.strip():
         return True
     try:
         expiry = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
         if expiry.tzinfo is None:
             expiry = expiry.replace(tzinfo=timezone.utc)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, AttributeError):
         return True
     current = now or datetime.now(timezone.utc)
     if current.tzinfo is None:
         current = current.replace(tzinfo=timezone.utc)
-    return (expiry - current).total_seconds() <= max(0, leeway_seconds)
+    try:
+        leeway = max(0, int(leeway_seconds))
+    except (TypeError, ValueError, OverflowError):
+        leeway = 120
+    return (expiry - current).total_seconds() <= leeway
 
 
 def refresh_if_needed(token_record: Mapping[str, Any], refresh: Callable[[], Mapping[str, Any]],
                       *, now: datetime | None = None) -> dict:
-    """Return a redacted status/result; caller owns secure persistence of new tokens."""
+    """Return refresh status; caller owns secure persistence of returned tokens."""
     if not token_record.get("access_token"):
         return {"status": "reauthorization_required", "reason": "access_token_missing"}
     if not token_is_expired(token_record.get("expires_at"), now=now):
