@@ -649,3 +649,64 @@ test('non-secret UI preferences remain persistable', () => {
   save('denza_ui_v1', { theme: 'light', hideSample: true });
   assert.deepEqual(JSON.parse(stored), { theme: 'light', hideSample: true });
 });
+
+
+test('repository writer retries a validation conflict only once', async () => {
+  let puts = 0;
+  let gets = 0;
+  const write = getRepositoryWriter(async (_url, options) => {
+    if (options.method === 'GET') return githubResponse(200, { sha: 'sha-' + (++gets) });
+    puts += 1;
+    return puts === 1
+      ? githubResponse(422, { message: 'sha does not match' })
+      : githubResponse(200, { content: { path: 'docs/conflict.json' } });
+  });
+  await write('docs/conflict.json', '{}', 'retry validation conflict');
+  assert.equal(gets, 2);
+  assert.equal(puts, 2);
+});
+
+test('repository writer does not retry server failures', async () => {
+  let puts = 0;
+  const write = getRepositoryWriter(async (_url, options) => {
+    if (options.method === 'GET') return githubResponse(200, { sha: 'current' });
+    puts += 1;
+    return githubResponse(500, { message: 'Internal Server Error' });
+  });
+  await assert.rejects(write('docs/server-error.json', '{}', 'server failure'), /Internal Server Error/);
+  assert.equal(puts, 1);
+});
+
+test('repository writer does not write after lookup network failure', async () => {
+  let puts = 0;
+  const write = getRepositoryWriter(async (_url, options) => {
+    if (options.method === 'PUT') puts += 1;
+    throw new TypeError('network offline');
+  });
+  await assert.rejects(write('docs/offline.json', '{}', 'offline'));
+  assert.equal(puts, 0);
+});
+
+test('repository writer encodes each path segment and branch query safely', async () => {
+  const calls = [];
+  const write = getRepositoryWriter(async (url, options) => {
+    calls.push({ url, options });
+    return options.method === 'GET'
+      ? githubResponse(404, { message: 'Not Found' })
+      : githubResponse(201, { content: { path: 'docs/folder name.json' } });
+  });
+  await write('docs/folder name.json', '{}', 'encoded path');
+  assert.match(calls[0].url, /docs\/folder%20name\.json\?ref=feature%2Ftest/);
+});
+
+test('repository writer preserves Unicode JSON content during base64 encoding', async () => {
+  let payload;
+  const write = getRepositoryWriter(async (_url, options) => {
+    if (options.method === 'GET') return githubResponse(404, { message: 'Not Found' });
+    payload = JSON.parse(options.body);
+    return githubResponse(201, { content: { path: 'docs/unicode.json' } });
+  });
+  const original = '{"title":"नमस्ते 🌏"}';
+  await write('docs/unicode.json', original, 'unicode content');
+  assert.equal(Buffer.from(payload.content, 'base64').toString('utf8'), original);
+});
