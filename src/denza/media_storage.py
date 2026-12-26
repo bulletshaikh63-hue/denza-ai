@@ -132,7 +132,7 @@ class PrivateMediaStore:
         source = Path(source_path).expanduser()
         if not source.is_file():
             raise FileNotFoundError("media source file was not found")
-        safe_name = Path(str(filename if filename is not None else source.name).replace("\\\\", "/")).name[:180] or "media"
+        safe_name = Path(str(filename if filename is not None else source.name).replace("\\", "/")).name[:180] or "media"
         safe_type = str(content_type).split(";", 1)[0].strip().lower()[:120] or "application/octet-stream"
         media_id = uuid.uuid4().hex
         directory = self._account_dir(account)
