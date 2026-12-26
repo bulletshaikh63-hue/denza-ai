@@ -214,7 +214,7 @@ class PrivateMediaStore:
                     outgoing.write(chunk)
                 outgoing.flush()
                 os.fsync(outgoing.fileno())
-            if size != metadata.get("size") or digest.hexdigest() != metadata.get("sha256"):
+            if size != expected_size or digest.hexdigest() != expected_digest:
                 raise IOError("media integrity check failed")
             os.chmod(temporary, 0o600)
             os.replace(temporary, target)
@@ -244,6 +244,22 @@ class PrivateMediaStore:
             raise KeyError("media not found for this account") from exc
         if metadata.get("account_id") != account or metadata.get("id") != key:
             raise PermissionError("media ownership check failed")
+        expected_size = metadata.get("size")
+        expected_digest = metadata.get("sha256")
+        content_type = metadata.get("content_type")
+        if (isinstance(expected_size, bool) or not isinstance(expected_size, int)
+                or expected_size <= 0
+                or not isinstance(expected_digest, str)
+                or re.fullmatch(r"[0-9a-f]{64}", expected_digest) is None
+                or not isinstance(content_type, str)
+                or re.fullmatch(r"[a-z0-9!#        if metadata.get("account_id") != account or metadata.get("id") != key:
+            raise PermissionError("media ownership check failed")
+        # Deliver a verified snapshot, not the mutable vault inode. Hashing the
+^_.+-]+/[a-z0-9!#        if metadata.get("account_id") != account or metadata.get("id") != key:
+            raise PermissionError("media ownership check failed")
+        # Deliver a verified snapshot, not the mutable vault inode. Hashing the
+^_.+-]+", content_type) is None):
+            raise IOError("media metadata is invalid")
         # Deliver a verified snapshot, not the mutable vault inode. Hashing the
         # source and then rewinding the same file leaves a TOCTOU window if the
         # blob changes between verification and response iteration.
