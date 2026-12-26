@@ -493,3 +493,28 @@ test('service worker returns a network error for uncached offline data requests'
   const response = await responsePromise;
   assert.equal(response.type, 'error');
 });
+
+
+test('service worker bypasses requests carrying authorization, cookies, or byte ranges', () => {
+  for (const headerName of ['authorization', 'cookie', 'range']) {
+    let handler;
+    let respondWithCalled = false;
+    const context = {
+      self: { addEventListener(name, callback) { if (name === 'fetch') handler = callback; } },
+      location: { origin: 'https://denza.example' },
+      URL,
+      Promise
+    };
+    vm.runInNewContext(source, context);
+    handler({
+      request: {
+        method: 'GET',
+        url: 'https://denza.example/assets/video.mp4',
+        mode: 'cors',
+        headers: { has: (name) => name.toLowerCase() === headerName }
+      },
+      respondWith() { respondWithCalled = true; }
+    });
+    assert.equal(respondWithCalled, false, 'must bypass ' + headerName);
+  }
+});
