@@ -36,3 +36,17 @@ test('GitHub access tokens are session-only and reduced-motion is respected', ()
   assert.match(app, /prefers-reduced-motion: reduce/);
   assert.match(app, /behavior: reduceMotion \? 'auto' : 'smooth'/);
 });
+
+
+test('legacy persisted credentials are migrated out and disconnect clears the session', () => {
+  assert.match(app, /Migrate legacy settings that may contain a token/);
+  assert.match(app, /delete value\.token/);
+  assert.match(app, /Session only/);
+  assert.match(app, /\$\('s-token'\)\.value = ''/);
+});
+
+test('dashboard security copy does not claim tokens are stored persistently', () => {
+  assert.match(html, /current browser session ki memory mein rehta hai/);
+  assert.doesNotMatch(html, /localStorage mein rehta hai/);
+  assert.doesNotMatch(html, /Dashboard API token saved/);
+});
