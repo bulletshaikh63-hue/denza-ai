@@ -72,9 +72,21 @@ class OAuthTokenService:
         except Exception as exc:
             # A KMS outage must not prevent local sign-out/disconnect.
             read_error = exc
-        # Local access is disabled first, even if KMS/provider services fail.
-        self.credentials.revoke(account_id, provider, provider_subject)
-        self.sessions.revoke_account(account_id)
+        # Attempt both local invalidation operations independently. A failure
+        # in one local store must not prevent revoking server-side sessions.
+        local_errors = []
+        try:
+            self.sessions.revoke_account(account_id)
+        except Exception as exc:
+            local_errors.append(exc)
+        try:
+            self.credentials.revoke(account_id, provider, provider_subject)
+        except Exception as exc:
+            local_errors.append(exc)
+        if local_errors:
+            raise OAuthTokenServiceError(
+                "provider disconnect incomplete; local invalidation store failed"
+            ) from local_errors[0]
         if read_error is not None:
             raise OAuthTokenServiceError(
                 "local credential and sessions revoked; provider token unavailable for remote revocation"
