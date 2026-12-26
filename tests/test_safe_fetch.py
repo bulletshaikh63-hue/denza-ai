@@ -105,8 +105,10 @@ class SafeFetchTests(unittest.TestCase):
             safe_get(session, "https://example.com/", max_bytes=4)
 
     def test_rejects_nonstandard_ports(self):
-        with self.assertRaises(UnsafeSourceURL):
-            validate_public_url("https://example.com:8443/")
+        for url in ("https://example.com:8443/", "https://example.com:80/",
+                    "http://example.com:443/"):
+            with self.subTest(url=url), self.assertRaises(UnsafeSourceURL):
+                validate_public_url(url)
 
     def test_rejects_overlong_urls(self):
         with self.assertRaises(UnsafeSourceURL):
@@ -152,4 +154,13 @@ class SafeFetchTests(unittest.TestCase):
         response = safe_get(session, "https://example.com/start")
         self.assertEqual(response.content, b"final")
         self.assertEqual(len(session.calls), 2)
-        self.assertTrue(session.responses == [])
+        self.assertEqual(session.responses, [])
+
+    @mock.patch("denza.safe_fetch.socket.getaddrinfo", return_value=[
+        (None, None, None, None, ("93.184.216.34", 443))
+    ])
+    def test_http_error_closes_response(self, _dns):
+        response = FakeResponse(503)
+        with self.assertRaises(RuntimeError):
+            safe_get(FakeSession([response]), "https://example.com/")
+        self.assertTrue(response.closed)
