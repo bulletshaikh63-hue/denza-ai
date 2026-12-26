@@ -18,6 +18,7 @@ class ReferenceBriefTests(unittest.TestCase):
         self.assertEqual(len(brief.beat_outline), 4)
         self.assertIn("Do not copy", brief.originality_note)
         self.assertIn("new hook", brief.hook_direction)
+        self.assertNotIn("problem", " ".join(brief.beat_outline))
 
     def test_rejects_missing_topic_or_audience(self):
         observation = ReferenceObservation("ref", "topic", "question", ())
@@ -41,6 +42,17 @@ class ReferenceBriefTests(unittest.TestCase):
         too_many = ReferenceObservation("ref", "topic", "question", tuple("beat" for _ in range(13)))
         with self.assertRaises(ValueError):
             build_original_brief(too_many, own_topic="topic", audience="audience")
+        oversized_metadata = ReferenceObservation("x" * 161, "topic", "question", ())
+        with self.assertRaises(ValueError):
+            build_original_brief(oversized_metadata, own_topic="topic", audience="audience")
+        oversized_topic = ReferenceObservation("ref", "x" * 301, "question", ())
+        with self.assertRaises(ValueError):
+            build_original_brief(oversized_topic, own_topic="topic", audience="audience")
+
+    def test_rejects_control_characters_in_observation_text(self):
+        observation = ReferenceObservation("ref", "topic\x00injected", "question", ())
+        with self.assertRaises(ValueError):
+            build_original_brief(observation, own_topic="topic", audience="audience")
 
 
 if __name__ == "__main__":
