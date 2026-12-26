@@ -1,4 +1,4 @@
-const CACHE = 'denza-shell-v5-live-shell';
+const CACHE = 'denza-shell-v6-static-only';
 const SHELL = ['./', './styles.css', './app.js', './manifest.webmanifest', './assets/icon-192.png'];
 
 self.addEventListener('install', (e) => {
