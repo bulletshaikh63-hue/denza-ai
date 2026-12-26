@@ -7,7 +7,7 @@ from . import publish, telegram
 from .approval import approval_is_valid
 from .autopilot import instagram_autopilot_eligible
 from .scheduled_queue import due_scheduled_jobs
-from .media_store import store_job_media
+from .media_store import media_vault_root, store_job_media
 from .agent import choose_topic, produce_script
 from .team_runtime import run_team_for_script
 from .qc import evaluate_script, sanitize_script
@@ -104,7 +104,7 @@ def process_due_scheduled_jobs(limit: int = 10) -> list:
         job = next((item for item in queue if item.get("id") == candidate.get("id")), None)
         if job is None or job.get("publish_attempted_at") or job.get("posted_at"):
             continue
-        media_file = root_dir() / "private_media" / job["id"] / "reel.mp4"
+        media_file = media_vault_root(root_dir() / "private_media") / job["id"] / "reel.mp4"
         if not media_file.is_file():
             job["publish_error"] = "Private media unavailable; persistent storage mount is required."
             save_queue(queue)
@@ -266,7 +266,7 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
             video_path = Path(render_info["video_path"])
             # Store an opaque media key in the private worker vault. Hosted
             # Actions storage is ephemeral; production needs a persistent volume.
-            media_info = store_job_media(video_path, root / "private_media", job_id)
+            media_info = store_job_media(video_path, media_vault_root(root / "private_media"), job_id)
             # Never expose videos as public GitHub Release or Pages assets.
             video_url = ""
 
@@ -280,7 +280,7 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
                 "video_url": video_url,
                 "media_key": media_info["media_key"],
                 "media_size_bytes": media_info["size_bytes"],
-                "storage_status": "private_local_ephemeral",
+                "storage_status": "private_configured_path" if media_vault_root(root / "private_media") != (root / "private_media").resolve() else "private_local_ephemeral",
                 "local_cover_path": render_info["cover_path"],
             })
             state.setdefault("seen_urls", []).append(topic_info.get("url", ""))
