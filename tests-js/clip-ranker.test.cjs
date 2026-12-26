@@ -36,3 +36,25 @@ test('does not duplicate identical windows', () => {
   const ranked = rankTranscriptWindows(words, 15, 20, []);
   assert.equal(new Set(ranked.map(x => x.start + ':' + x.end)).size, ranked.length);
 });
+
+
+test('filters negative, reversed, and non-finite word timestamps', () => {
+  const ranked = rankTranscriptWindows([
+    { text: 'negative', start: -2, end: 1 },
+    { text: 'reversed', start: 5, end: 4 },
+    { text: 'not finite', start: NaN, end: 8 },
+    { text: 'valid', start: 0, end: 16 }
+  ], 10, 20, []);
+  assert.equal(ranked.length, 1);
+  assert.equal(ranked[0].transcript, 'valid');
+});
+
+test('returns at most ten ranked clip candidates', () => {
+  const words = [];
+  for (let i = 0; i < 24; i++) {
+    words.push({ text: 'Sentence', start: i * 16, end: i * 16 + 7 });
+    words.push({ text: 'ends.', start: i * 16 + 7, end: i * 16 + 16 });
+  }
+  const ranked = rankTranscriptWindows(words, 15, 45, []);
+  assert.ok(ranked.length <= 10);
+});
