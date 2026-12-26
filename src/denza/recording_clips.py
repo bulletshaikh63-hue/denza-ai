@@ -162,7 +162,7 @@ class RecordingReferenceRegistry:
             raise PermissionError("Only authorized completed recordings can be indexed")
         media_id = _required_text(reference.media_id, "media ID", max_length=64)
         digest = _required_text(reference.sha256, "recording digest", max_length=64)
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 """INSERT INTO recording_references
                    (account_id, recording_id, media_id, sha256, status, authorized)
@@ -173,7 +173,7 @@ class RecordingReferenceRegistry:
     def get(self, recording_id: str, *, selected_account_id: str) -> StoredRecordingReference:
         account = _required_text(selected_account_id, "selected connected account", max_length=256)
         key = _required_text(recording_id, "recording ID", max_length=128)
-        with self._connect() as connection:
+        with self._connection() as connection:
             row = connection.execute(
                 """SELECT recording_id, account_id, media_id, sha256, status, authorized
                    FROM recording_references WHERE account_id = ? AND recording_id = ?""",
@@ -189,7 +189,7 @@ class RecordingReferenceRegistry:
     def delete(self, recording_id: str, *, selected_account_id: str) -> bool:
         account = _required_text(selected_account_id, "selected connected account", max_length=256)
         key = _required_text(recording_id, "recording ID", max_length=128)
-        with self._connect() as connection:
+        with self._connection() as connection:
             cursor = connection.execute(
                 "DELETE FROM recording_references WHERE account_id = ? AND recording_id = ?",
                 (account, key),
