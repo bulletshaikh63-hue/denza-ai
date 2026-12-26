@@ -57,7 +57,11 @@ Short version:
 - **60-day schedule rule:** 60 din tak repository mein koi activity nahi hoti toh GitHub scheduled workflows pause kar deta hai. Manual run trigger karna ya repo re-enable karna padta hai.
 - **Approval required:** Every external publish needs a recorded explicit user approval. Autopilot settings alone cannot bypass the approval gate.
 
-## Authorized clip rendering\n\n`denza.clip_render.render_authorized_clip()` trims an explicitly authorized local source file with FFmpeg, reframes it to vertical MP4 and returns a draft marked `draft_approval_required`. It validates the in/out range, source duration, FFmpeg availability and output duration. It does not upload or publish. Install FFmpeg on the worker and call this from a trusted backend after owner authorization.\n\n## Private media vault
+## Authorized clip rendering\n\n`denza.clip_render.render_authorized_clip()` trims an explicitly authorized local source file with FFmpeg, reframes it to vertical MP4 and returns a draft marked `draft_approval_required`. It validates the in/out range, source duration, FFmpeg availability and output duration. It does not upload or publish. Install FFmpeg on the worker and call this from a trusted backend after owner authorization.\n\n## Transcript-guided editing
+
+The backend now has an approval-gated transcript editor: `build_edit_plan` suggests filler-word and long-pause ranges, and `render_transcript_edited_clip` merges overlapping suggestions before passing the cuts to FFmpeg. When cuts are requested, FFprobe checks whether the source has audio; video and audio are trimmed together, optional loudness normalization remains opt-in, and the rendered duration is checked against the expected edited duration. This is a local authorized-file workflow only. It does not yet provide an in-dashboard editor UI, connected transcription provider, semantic filler detection, or automatic publishing. A user must explicitly approve the edit plan before rendering.
+
+## Private media vault
 
 Rendered reels are copied to `private_media/<job_id>/reel.mp4` with restrictive filesystem permissions and an opaque `media_key`. The access helper requires an account authorization callback and rejects path traversal. No public video URL is generated. The dashboard now clearly marks private jobs as unavailable for preview rather than showing a broken or public download link.
 
