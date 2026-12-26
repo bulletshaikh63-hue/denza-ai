@@ -9,6 +9,7 @@ from denza.media_storage import PrivateMediaStore
 from denza.recording_clips import (
     RecordingMetadata,
     RecordingReferenceRegistry,
+    StoredRecordingReference,
     create_recording_clip_drafts,
     persist_completed_recording,
     render_recording_clip_draft,
@@ -111,6 +112,16 @@ class RecordingClipTests(unittest.TestCase):
         self.assertEqual(stored, reference)
         with self.assertRaises(KeyError):
             reopened.get("rec-1", selected_account_id="page-2")
+
+    def test_registry_rejects_malformed_media_ids_and_digests(self):
+        invalid_references = (
+            StoredRecordingReference("rec-invalid-media", "page-1", "../outside", "a" * 64),
+            StoredRecordingReference("rec-invalid-digest", "page-1", "a" * 32, "g" * 64),
+            StoredRecordingReference("rec-short-digest", "page-1", "a" * 32, "a" * 63),
+        )
+        for reference in invalid_references:
+            with self.subTest(reference=reference), self.assertRaises(ValueError):
+                self.registry.put(reference, selected_account_id="page-1")
 
     def test_duplicate_recording_reference_rolls_back_new_media_blob(self):
         persist_completed_recording(
