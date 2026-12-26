@@ -5,6 +5,7 @@ from pathlib import Path
 
 from . import publish, telegram
 from .approval import approval_is_valid
+from .media_store import store_job_media
 from .agent import choose_topic, produce_script
 from .render import render_reel
 from .sources import evergreen_candidate, fetch_candidates
@@ -186,7 +187,9 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
             out_dir = root / "output" / job_id
             render_info = render_reel(script, topic_info, brain, out_dir)
             video_path = Path(render_info["video_path"])
-            # Keep generated media in the private backend workspace.
+            # Store an opaque media key in the private worker vault. Hosted
+            # Actions storage is ephemeral; production needs a persistent volume.
+            media_info = store_job_media(video_path, root / "private_media", job_id)
             # Never expose videos as public GitHub Release or Pages assets.
             video_url = ""
 
@@ -198,8 +201,9 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
                 "resolution": render_info["resolution"],
                 "size_mb": render_info["size_mb"],
                 "video_url": video_url,
-                "local_video_path": str(video_path),
-                "storage_status": "private_backend_local",
+                "media_key": media_info["media_key"],
+                "media_size_bytes": media_info["size_bytes"],
+                "storage_status": "private_local_ephemeral",
                 "local_cover_path": render_info["cover_path"],
             })
             state.setdefault("seen_urls", []).append(topic_info.get("url", ""))
@@ -255,11 +259,8 @@ def publish_job_now(job: dict, brain: dict) -> tuple:
     tags = script.get("hashtags", [])
     caption = f"{script.get('caption', '')}\n\n" + " ".join(f"#{t}" for t in tags)
 
-    stored_path = job.get("local_video_path")
-    if not video_path.exists() and stored_path:
-        candidate = Path(stored_path).resolve()
-        if candidate.is_file():
-            video_path = candidate
+    # Media is worker-local. A later runner cannot access it unless deployment
+    # mounts persistent private storage; never fall back to a public URL.
 
     if daily_limit_reached(load_queue(), brain):
         return results, "approved", "Aaj ki daily post limit poori ho gayi. Kal dobara Approve karo."
