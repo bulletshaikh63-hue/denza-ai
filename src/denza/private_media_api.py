@@ -136,8 +136,8 @@ class PrivateMediaAPI:
             )
         if method in {"GET", "HEAD"}:
             try:
-                data, metadata = self.store.get(account_id, media_id)
-            except (KeyError, ValueError, PermissionError):
+                handle, metadata = self.store.open_verified(account_id, media_id)
+            except (KeyError, ValueError, PermissionError, OSError):
                 return self._respond(start_response, "404 Not Found",
                                      self._json({"error": "not found"}))
             headers = [
@@ -145,11 +145,25 @@ class PrivateMediaAPI:
                 ("X-Content-Type-Options", "nosniff"),
                 ("Vary", "Cookie, Authorization"),
                 ("Content-Type", metadata["content_type"]),
-                ("Content-Length", str(len(data))),
+                ("Content-Length", str(metadata["size"])),
                 ("Content-Disposition", 'attachment; filename="media"'),
             ]
             start_response("200 OK", headers)
-            return [] if method == "HEAD" else [data]
+            if method == "HEAD":
+                handle.close()
+                return []
+
+            def stream():
+                try:
+                    while True:
+                        chunk = handle.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        yield chunk
+                finally:
+                    handle.close()
+
+            return stream()
         return self._respond(start_response, "405 Method Not Allowed", b"", "text/plain")
 
 
