@@ -126,6 +126,108 @@ class PrivateMediaStore:
                         pass
         return dict(record, private=True)
 
+    def put_file(self, account_id: str, source_path: str | Path, *, filename: str | None = None, content_type: str = "application/octet-stream") -> dict[str, Any]:
+        """Persist a local file incrementally without reading the entire media into RAM."""
+        account = self._account(account_id)
+        source = Path(source_path).expanduser()
+        if not source.is_file():
+            raise FileNotFoundError("media source file was not found")
+        safe_name = Path(str(filename if filename is not None else source.name).replace("\\\\", "/")).name[:180] or "media"
+        safe_type = str(content_type).split(";", 1)[0].strip().lower()[:120] or "application/octet-stream"
+        media_id = uuid.uuid4().hex
+        directory = self._account_dir(account)
+        blob = directory / media_id
+        metadata = directory / f"{media_id}.json"
+        blob_temp = metadata_temp = None
+        digest = hashlib.sha256()
+        size = 0
+        try:
+            fd, blob_temp = tempfile.mkstemp(prefix=".upload-", dir=directory)
+            with source.open("rb") as incoming, os.fdopen(fd, "wb") as outgoing:
+                while True:
+                    chunk = incoming.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    size += len(chunk)
+                    if size > self.max_bytes:
+                        raise ValueError("media exceeds the configured size limit")
+                    digest.update(chunk)
+                    outgoing.write(chunk)
+                if size == 0:
+                    raise ValueError("media must be non-empty")
+                outgoing.flush()
+                os.fsync(outgoing.fileno())
+            os.chmod(blob_temp, 0o600)
+            os.replace(blob_temp, blob)
+            blob_temp = None
+            _fsync_directory(directory)
+            record = {"id": media_id, "account_id": account, "filename": safe_name,
+                      "content_type": safe_type, "size": size, "sha256": digest.hexdigest()}
+            meta_fd, metadata_temp = tempfile.mkstemp(prefix=".metadata-", suffix=".tmp", dir=directory)
+            with os.fdopen(meta_fd, "w", encoding="utf-8") as handle:
+                json.dump(record, handle, separators=(",", ":"))
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.chmod(metadata_temp, 0o600)
+            os.replace(metadata_temp, metadata)
+            metadata_temp = None
+            _fsync_directory(directory)
+        except Exception:
+            blob.unlink(missing_ok=True)
+            metadata.unlink(missing_ok=True)
+            raise
+        finally:
+            for temporary in (blob_temp, metadata_temp):
+                if temporary:
+                    try:
+                        os.unlink(temporary)
+                    except FileNotFoundError:
+                        pass
+        return dict(record, private=True)
+
+    def materialize_to_path(self, account_id: str, media_id: str, destination: str | Path) -> dict[str, Any]:
+        """Copy a private blob to a local working path while streaming and verifying it."""
+        account = self._account(account_id)
+        key = self._media_id(media_id)
+        directory = self.root / account
+        meta_path, blob_path = directory / f"{key}.json", directory / key
+        try:
+            metadata = json.loads(meta_path.read_text(encoding="utf-8"))
+        except FileNotFoundError as exc:
+            raise KeyError("media not found for this account") from exc
+        if metadata.get("account_id") != account or metadata.get("id") != key:
+            raise PermissionError("media ownership check failed")
+        target = Path(destination).expanduser()
+        target.parent.mkdir(parents=True, exist_ok=True)
+        temporary = None
+        digest = hashlib.sha256()
+        size = 0
+        try:
+            fd, temporary = tempfile.mkstemp(prefix=".materialize-", dir=target.parent)
+            with blob_path.open("rb") as incoming, os.fdopen(fd, "wb") as outgoing:
+                while True:
+                    chunk = incoming.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    size += len(chunk)
+                    digest.update(chunk)
+                    outgoing.write(chunk)
+                outgoing.flush()
+                os.fsync(outgoing.fileno())
+            if size != metadata.get("size") or digest.hexdigest() != metadata.get("sha256"):
+                raise IOError("media integrity check failed")
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, target)
+            temporary = None
+            _fsync_directory(target.parent)
+        finally:
+            if temporary:
+                try:
+                    os.unlink(temporary)
+                except FileNotFoundError:
+                    pass
+        return dict(metadata, private=True, materialized_path=str(target))
+
     def get(self, account_id: str, media_id: str) -> tuple[bytes, dict[str, Any]]:
         account = self._account(account_id)
         key = self._media_id(media_id)
