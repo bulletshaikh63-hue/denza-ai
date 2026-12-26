@@ -125,6 +125,19 @@
               <p class="page-sub">Authorized footage ke provider-generated word timestamps paste karke clip draft windows rank karo.</p></div>
               <span class="pill pill-review">Draft only</span>
             </div>
+            <div class="clip-source">
+              <label class="field" for="clip-media"><span>Authorized local video</span>
+                <input id="clip-media" class="input" type="file" accept="video/*">
+                <small class="field-hint">Video stays in this browser tab; it is not uploaded. Use footage you own or are authorized to edit.</small>
+              </label>
+              <video id="clip-source-video" class="clip-source-video" controls playsinline preload="metadata" aria-label="Local source video preview"></video>
+              <div class="clip-controls">
+                <label class="field"><span>Clip start (seconds)</span><input id="clip-start" class="input" type="number" min="0" step="0.1" value="0"></label>
+                <label class="field"><span>Clip end (seconds)</span><input id="clip-end" class="input" type="number" min="0" step="0.1" value="15"></label>
+              </div>
+              <div class="form-actions"><button type="button" class="btn btn-ghost" id="preview-clip-btn">Preview selected range</button><button type="button" class="btn btn-ghost" id="stop-clip-btn">Stop preview</button></div>
+              <p id="clip-preview-feedback" class="form-feedback" role="status" aria-live="polite"></p>
+            </div>
             <label class="field" for="clip-transcript"><span>Word-timed transcript JSON</span>
               <textarea id="clip-transcript" class="input textarea mono-sm" rows="7" placeholder='[{"text":"Why","start":0,"end":0.5},{"text":"does","start":0.5,"end":0.8}]'></textarea>
               <small class="field-hint">Expected: JSON array of objects with text, start and end (seconds). Transcription provider is not connected in this dashboard yet.</small>
