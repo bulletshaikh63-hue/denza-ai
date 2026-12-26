@@ -103,3 +103,12 @@ test('dashboard dispatch accepts only approve/reject and safe job IDs', () => {
   assert.match(app, /Unsupported dashboard action blocked/);
   assert.match(app, /Invalid job ID\. Action blocked/);
 });
+
+
+test('service worker never caches authenticated API or private no-store responses', () => {
+  const sw = fs.readFileSync(path.join(__dirname, '../docs/sw.js'), 'utf8');
+  assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/);
+  assert.match(sw, /Cache-Control/);
+  assert.match(sw, /no-store\|private/);
+  assert.match(sw, /res\.ok && res\.type !== 'opaque'/);
+});
