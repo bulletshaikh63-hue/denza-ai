@@ -90,6 +90,22 @@ class OAuthProviderAdapterTests(unittest.TestCase):
             with self.assertRaises(OAuthProviderError):
                 adapter.exchange_and_resolve_account("code", "v" * 50)
 
+    def test_google_rejects_missing_or_mismatched_oidc_nonce(self):
+        for expected_nonce, returned_nonce in ((None, "test-nonce"), ("expected", "wrong")):
+            adapter = OAuthProviderAdapter(
+                "google", client_id="client", client_secret="secret",
+                redirect_uri="https://app.example.test/oauth/callback",
+                account_mapper=lambda *args: "denza-account-7",
+                http_session=FakeHTTP(),
+                identity_verifier=lambda token, client, returned=returned_nonce: {
+                    "iss": "https://accounts.google.com", "aud": client,
+                    "exp": time.time() + 3600, "sub": "google-subject-123",
+                    "nonce": returned,
+                },
+            )
+            with self.assertRaises(OAuthProviderError):
+                adapter.exchange_and_resolve_account("code", "v" * 50, expected_nonce)
+
     def test_meta_rejects_token_from_another_app_or_user(self):
         for token_info in (
             {"is_valid": True, "app_id": "other", "user_id": "meta-user-99", "expires_at": time.time() + 3600},
