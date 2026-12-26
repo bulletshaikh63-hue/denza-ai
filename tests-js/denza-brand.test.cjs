@@ -755,3 +755,47 @@ test('media URL helper rejects non-web network protocols', () => {
   assert.equal(safeMediaUrl('ftp://cdn.example/video.mp4'), '');
   assert.equal(safeMediaUrl('blob:https://denza.example/id'), '');
 });
+
+
+test('settings migration rejects overlong and control-character branch names', () => {
+  const unsafeBranches = ['x'.repeat(101), 'feature/branch\nname', 'feature\\\\branch'];
+  for (const branch of unsafeBranches) {
+    const { load } = getLoadSettings(JSON.stringify({ repo: 'owner/repo', branch }));
+    const value = load('denza_settings_v1', { repo: '', branch: 'main', token: '' });
+    assert.equal(value.branch, 'main');
+  }
+});
+
+test('settings migration keeps a valid branch at the maximum supported length', () => {
+  const branch = 'a'.repeat(100);
+  const { load } = getLoadSettings(JSON.stringify({ repo: 'owner/repo', branch }));
+  const value = load('denza_settings_v1', { repo: '', branch: 'main', token: '' });
+  assert.equal(value.branch, branch);
+});
+
+test('settings loader falls back when local storage access is unavailable', () => {
+  const start = app.indexOf('  function loadLS(key, fallback) {');
+  const end = app.indexOf('  function saveLS', start);
+  const load = require('node:vm').runInNewContext(app.slice(start, end) + '\\nloadLS;', {
+    LS_SETTINGS: 'denza_settings_v1',
+    localStorage: { getItem() { throw new Error('storage disabled'); } },
+    JSON,
+    Object
+  });
+  const fallback = { repo: '', branch: 'main', token: '' };
+  assert.deepEqual(load('denza_settings_v1', fallback), fallback);
+});
+
+test('settings saver safely ignores unavailable local storage', () => {
+  const save = getSaveSettings({ setItem() { throw new Error('quota exceeded'); } });
+  assert.doesNotThrow(() => save('denza_settings_v1', { repo: 'owner/repo', branch: 'main', token: 'secret' }));
+});
+
+test('UI settings loader preserves theme preferences without applying repo migration', () => {
+  const raw = JSON.stringify({ theme: 'light', hideSample: true });
+  const { load, writes } = getLoadSettings(raw);
+  const value = load('denza_ui_v1', { theme: 'dark', hideSample: false });
+  assert.equal(value.theme, 'light');
+  assert.equal(value.hideSample, true);
+  assert.equal(writes.length, 0);
+});
