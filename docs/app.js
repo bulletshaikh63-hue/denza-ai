@@ -141,8 +141,11 @@
     try {
       const raw = localStorage.getItem(key);
       const value = raw ? Object.assign({}, fallback, JSON.parse(raw)) : Object.assign({}, fallback);
-      // GitHub credentials are session-only; never restore a persisted token.
-      if (key === LS_SETTINGS) value.token = '';
+      // Migrate legacy settings that may contain a token from older dashboard versions.
+      if (key === LS_SETTINGS && Object.prototype.hasOwnProperty.call(value, 'token')) {
+        delete value.token;
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {}
+      }
       return value;
     } catch (_) {
       return Object.assign({}, fallback);
@@ -362,7 +365,7 @@
     const hasRepo = Boolean(state.settings.repo || detectRepoFromUrl());
     const live = state.verified && hasTok && hasRepo;
     $('conn-pill').classList.toggle('connected', live);
-    $('conn-label').textContent = live ? 'Connected' : (hasTok ? 'Token saved' : 'Demo mode');
+    $('conn-label').textContent = live ? 'Connected' : (hasTok ? 'Session only' : 'Demo mode');
 
     $('chk-repo').classList.toggle('done', hasRepo);
     $('chk-token').classList.toggle('done', hasTok);
@@ -420,6 +423,7 @@
 
   $('settings-clear-btn').addEventListener('click', function () {
     state.settings.token = '';
+    $('s-token').value = '';
     state.verified = false;
     saveLS(LS_SETTINGS, state.settings);
     updateConnectionUI();
