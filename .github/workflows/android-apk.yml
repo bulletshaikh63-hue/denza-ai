@@ -78,7 +78,7 @@ jobs:
           mkdir -p dist
           cp "$APK" dist/Denza-AI-debug.apk
           sha256sum dist/Denza-AI-debug.apk > dist/Denza-AI-debug.apk.sha256
-          printf '{"app_id":"com.denza.ai","variant":"debug","apk_bytes":%s,"commit":"%s"}\\n' "$SIZE" "$GITHUB_SHA" > dist/BUILD-METADATA.json
+          echo "{\"app_id\":\"com.denza.ai\",\"variant\":\"debug\",\"apk_bytes\":$SIZE,\"commit\":\"$GITHUB_SHA\"}" > dist/BUILD-METADATA.json
 
       - name: Upload verified APK and metadata
         uses: actions/upload-artifact@v4
