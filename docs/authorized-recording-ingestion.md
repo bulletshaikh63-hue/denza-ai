@@ -9,12 +9,16 @@
 
 The returned `ClipDraftBatch` remains in `approval_required` state. To render a selected candidate, call `render_recording_clip_draft` with the same recording metadata, selected account, batch, candidate index, output path, and `approved=True`. The render boundary revalidates local-file existence, owner/account equality, completion status, and literal approval. It requires both the source filename and a SHA-256 digest of the recording contents to match the batch. The digest is calculated in 1 MiB chunks (without loading the whole video into memory) when drafts are created and rechecked before rendering, so replacing a file while keeping the same filename is rejected. Rendered output remains a local draft and is not published.
 
-This module does not record live streams, fetch remote URLs, access private feeds, or publish. Live capture, provider webhooks, durable recording storage, and production account-auth integration are separate deployment/integration work and are not claimed as implemented.
+## Private media vault integration
 
-The SHA-256 digest is an integrity check for the local file contents, not a signature, proof of ownership, or durable remote recording identity. Account ownership and explicit authorization checks remain separate requirements.
+`PrivateMediaStore.put_file` streams a completed local media file into the account-scoped vault in 1 MiB chunks, enforcing the configured maximum size while calculating SHA-256. It does not load the full video into memory. `materialize_to_path` restores a private blob to a local working path incrementally, verifies the stored size and digest before atomic placement, and removes incomplete temporary output on failure.
 
-## Private media persistence boundary
+The recording workflow exposes two explicit integration helpers:
+- `persist_completed_recording` revalidates completion, account ownership, local-file existence, and literal authorization before storing the source. It returns a `StoredRecordingReference` containing the account ID, recording ID, vault media ID, and digest.
+- `restore_stored_recording` requires the same selected account and an authorized completed reference, then materializes and verifies the source before returning `RecordingMetadata` suitable for the existing clip-draft pipeline.
 
-`denza.media_storage.PrivateMediaStore` is a separate filesystem-backed, account-scoped vault. Successful writes fsync the blob and metadata files, atomically replace temporary files within the account directory, and fsync directory entries where the host filesystem supports it. Reads verify the stored SHA-256 digest; deletes sync the directory after removing both entries. A new store instance can reopen data on the same persistent volume.
+The `StoredRecordingReference` is a small pointer that the application must persist in its authenticated, account-scoped database. The helper does not create that database record or authenticate a user session; callers must derive `selected_account_id` from a verified server-side session, never from an untrusted client-supplied account field. The local vault must be mounted on durable storage. Ephemeral CI storage is not production persistence.
 
-This improves crash consistency on supported local filesystems; it does not turn ephemeral GitHub Actions storage into durable storage. Production still needs a persistent mounted volume or a separately implemented object-store adapter, backup/restore verification, real authenticated user sessions, and account-isolation tests in the deployed environment. The recording clip workflow is not yet automatically wired to upload or retrieve recordings through this vault.
+This module does not record live streams, fetch remote URLs, access private feeds, or publish. Live capture, provider webhooks, production session authentication, durable database wiring, backup/restore verification, and a production object-store adapter remain separate work and are not claimed as implemented.
+
+The SHA-256 digest is an integrity check for file contents, not a signature or proof of ownership. Explicit authorization and account ownership remain separate requirements.
