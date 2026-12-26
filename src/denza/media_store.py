@@ -30,8 +30,11 @@ def store_job_media(source_path: str | Path, vault_root: str | Path,
                     job_id: str) -> dict:
     """Copy a rendered file into a private vault using atomic replacement."""
     key = _job_id(job_id)
-    source = Path(source_path).expanduser().resolve()
-    if not source.is_file() or source.is_symlink():
+    source_input = Path(source_path).expanduser()
+    if source_input.is_symlink():
+        raise FileNotFoundError("Symbolic-link source media is not accepted")
+    source = source_input.resolve()
+    if not source.is_file():
         raise FileNotFoundError("Rendered media file is unavailable")
     root = Path(vault_root).expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -40,7 +43,12 @@ def store_job_media(source_path: str | Path, vault_root: str | Path,
     except OSError:
         pass
     target_dir = root / key
+    if target_dir.is_symlink():
+        raise MediaAccessError("Symbolic-link job directories are not permitted")
     target_dir.mkdir(mode=0o700, exist_ok=True)
+    target_dir = target_dir.resolve()
+    if root not in target_dir.parents:
+        raise MediaAccessError("Job storage escaped the private vault")
     target = target_dir / "reel.mp4"
     if target.exists() or target.is_symlink():
         raise FileExistsError("Media already exists for this job")
