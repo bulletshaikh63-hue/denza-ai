@@ -89,3 +89,21 @@ test('service worker leaves non-GET requests untouched', () => {
   });
   assert.equal(respondWithCalled, false);
 });
+
+
+test('service worker leaves cross-origin requests untouched', () => {
+  let handler;
+  let respondWithCalled = false;
+  const context = {
+    self: { addEventListener(name, callback) { if (name === 'fetch') handler = callback; } },
+    location: { origin: 'https://denza.example' },
+    URL,
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  handler({
+    request: { method: 'GET', url: 'https://cdn.example/assets/library.js', mode: 'cors' },
+    respondWith() { respondWithCalled = true; }
+  });
+  assert.equal(respondWithCalled, false);
+});
