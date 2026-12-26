@@ -119,6 +119,27 @@
 
           <div id="jobs-list" class="jobs-list" aria-live="polite"></div>
 
+          <section class="clip-lab panel" aria-labelledby="clip-lab-heading">
+            <div class="clip-lab-head">
+              <div><p class="clip-kicker">SNIP / CLIP WORKSPACE</p><h2 id="clip-lab-heading">Clip Lab</h2>
+              <p class="page-sub">Authorized footage ke provider-generated word timestamps paste karke clip draft windows rank karo.</p></div>
+              <span class="pill pill-review">Draft only</span>
+            </div>
+            <label class="field" for="clip-transcript"><span>Word-timed transcript JSON</span>
+              <textarea id="clip-transcript" class="input textarea mono-sm" rows="7" placeholder='[{"text":"Why","start":0,"end":0.5},{"text":"does","start":0.5,"end":0.8}]'></textarea>
+              <small class="field-hint">Expected: JSON array of objects with text, start and end (seconds). Transcription provider is not connected in this dashboard yet.</small>
+            </label>
+            <div class="clip-controls">
+              <label class="field"><span>Minimum seconds</span><input id="clip-min" class="input" type="number" min="5" max="120" value="15"></label>
+              <label class="field"><span>Maximum seconds</span><input id="clip-max" class="input" type="number" min="10" max="180" value="60"></label>
+              <label class="field"><span>Topic terms (comma separated)</span><input id="clip-terms" class="input" type="text" placeholder="AI, creator, tutorial"></label>
+            </div>
+            <div class="form-actions"><button type="button" class="btn btn-primary" id="rank-clips-btn">Rank clip drafts</button><button type="button" class="btn btn-ghost" id="clear-clips-btn">Clear</button></div>
+            <p id="clip-feedback" class="form-feedback" role="status" aria-live="polite"></p>
+            <div id="clip-results" class="clip-results" aria-live="polite"><div class="empty-state"><h3>No clip drafts yet</h3><p>Paste a timestamped transcript to create heuristic candidate windows.</p></div></div>
+          </section>
+
+
           <div id="sample-banner" class="sample-note">
             <div class="sample-note-text">
               <strong>Sample Reel Preview</strong>
