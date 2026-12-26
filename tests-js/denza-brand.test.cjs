@@ -99,7 +99,7 @@ test('service worker refreshes app shell assets before using offline cache', () 
 
 test('dashboard dispatch accepts only approve/reject and safe job IDs', () => {
   assert.match(app, /action !== 'approve' && action !== 'reject'/);
-  assert.match(app, /!\/\^\[A-Za-z0-9_\\-\]\{1,100\}\$\//);
+  assert.ok(app.includes("!/^[A-Za-z0-9_-]{1,100}$/.test(jobId)"));
   assert.match(app, /Unsupported dashboard action blocked/);
   assert.match(app, /Invalid job ID\. Action blocked/);
 });
