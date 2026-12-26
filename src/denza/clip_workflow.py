@@ -21,6 +21,7 @@ class ClipDraftBatch:
     language: str
     candidates: tuple[ClipCandidate, ...]
     status: str = "approval_required"
+    source_sha256: str = ""
 
 
 def create_clip_drafts(

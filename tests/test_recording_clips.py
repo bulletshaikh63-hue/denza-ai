@@ -125,6 +125,23 @@ class RecordingClipTests(unittest.TestCase):
                 )
             render.assert_not_called()
 
+    def test_recording_render_rejects_changed_content_with_same_filename(self):
+        batch = self.make_batch()
+        original = self.media.read_bytes()
+        self.media.write_bytes(original + b" changed")
+        with patch("denza.recording_clips.render_approved_candidate") as render:
+            with self.assertRaisesRegex(ValueError, "content does not match"):
+                render_recording_clip_draft(
+                    self.metadata(), batch, 0, self.media.parent / "draft.mp4",
+                    selected_account_id="page-1", approved=True,
+                )
+            render.assert_not_called()
+
+    def test_recording_batch_stores_sha256_digest(self):
+        import hashlib
+        batch = self.make_batch()
+        self.assertEqual(batch.source_sha256, hashlib.sha256(self.media.read_bytes()).hexdigest())
+
     def test_recording_render_delegates_only_after_approval(self):
         batch = self.make_batch()
         expected = {"status": "draft_approval_required", "published": False}
