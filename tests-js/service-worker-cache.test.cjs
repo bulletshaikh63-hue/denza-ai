@@ -1,0 +1,53 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(require.resolve('../docs/sw.js'), 'utf8');
+
+async function dispatchStaticFetch(cacheControl, responseType = 'basic') {
+  let handler;
+  let putCount = 0;
+  const response = {
+    ok: true,
+    type: responseType,
+    headers: { get: (name) => name.toLowerCase() === 'cache-control' ? cacheControl : null },
+    clone() { return this; }
+  };
+  const context = {
+    self: { addEventListener(name, callback) { if (name === 'fetch') handler = callback; } },
+    location: { origin: 'https://denza.example' },
+    URL,
+    caches: {
+      match: async () => undefined,
+      open: async () => ({ put: async () => { putCount += 1; } })
+    },
+    fetch: async () => response,
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  let responsePromise;
+  handler({
+    request: { method: 'GET', url: 'https://denza.example/assets/media.json', mode: 'cors' },
+    respondWith(promise) { responsePromise = promise; }
+  });
+  await responsePromise;
+  await Promise.resolve();
+  return putCount;
+}
+
+test('service worker does not cache private responses', async () => {
+  assert.equal(await dispatchStaticFetch('private, max-age=60'), 0);
+});
+
+test('service worker does not cache no-store responses', async () => {
+  assert.equal(await dispatchStaticFetch('no-store'), 0);
+});
+
+test('service worker caches successful public same-origin responses', async () => {
+  assert.equal(await dispatchStaticFetch('public, max-age=60'), 1);
+});
+
+test('service worker does not cache opaque responses', async () => {
+  assert.equal(await dispatchStaticFetch('public, max-age=60', 'opaque'), 0);
+});
