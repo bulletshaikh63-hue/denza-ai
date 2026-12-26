@@ -31,3 +31,10 @@ SHA-256 is an integrity check, not a signature or proof of ownership. Explicit a
 `src/denza/session_registry.py` provides a single-host SQLite bearer-session registry. It issues high-entropy tokens, stores only SHA-256 token digests, binds each token to a validated account ID, enforces a bounded expiry, supports immediate revocation, and purges expired/revoked rows. The WSGI adapter accepts only an Authorization Bearer header; account identity is resolved from the token and never from a caller-supplied account field.
 
 This is a reusable authentication primitive, not a complete login system. The host must issue sessions only after verifying its real user identity (for example, a completed OAuth/login flow), protect token delivery with HTTPS, and apply rate limits and secure secret handling. SQLite WAL is single-host storage; multi-replica deployments still require a shared transactional database and deployment integration.
+
+
+## OAuth callback session issuance
+
+`src/denza/oauth_session.py` adds a one-time OAuth state registry bound to the initiating browser-session identifier. State values are high entropy, stored only as SHA-256 digests, expire after a bounded interval, and are consumed once. A callback with a different browser session, expired state, or replayed state is rejected before provider exchange.
+
+`OAuthCallbackSessionIssuer` calls an injected trusted provider adapter to exchange the authorization code and verify/map the provider's stable identity to a DENZA account. Only the returned mapped account ID is used to issue a server-side API session; caller-supplied account IDs are not accepted. The host must keep the PKCE verifier in its protected server-side login transaction and supply it to the callback. Provider token exchange, issuer/audience/signature validation, redirect URI checks, client-secret management, secure browser cookie delivery, CSRF protections beyond state binding, rate limiting, and production provider credentials remain host responsibilities. The provider adapter must not return an account ID until provider identity is cryptographically and semantically verified.
