@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from denza.media_store import MediaAccessError, media_vault_root, open_job_media, store_job_media
+from denza.media_store import MediaAccessError, job_media_path, media_vault_root, open_job_media, store_job_media
 
 
 class PrivateMediaStoreTests(unittest.TestCase):
@@ -21,6 +21,39 @@ class PrivateMediaStoreTests(unittest.TestCase):
                     os.environ.pop("DENZA_MEDIA_ROOT", None)
                 else:
                     os.environ["DENZA_MEDIA_ROOT"] = previous
+
+
+    def test_job_media_path_uses_configured_mount(self):
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            configured = root / "mounted"
+            previous = os.environ.get("DENZA_MEDIA_ROOT")
+            try:
+                os.environ["DENZA_MEDIA_ROOT"] = str(configured)
+                path = job_media_path(root / "default", "job_42")
+                self.assertEqual(path, configured.resolve() / "job_42" / "reel.mp4")
+            finally:
+                if previous is None:
+                    os.environ.pop("DENZA_MEDIA_ROOT", None)
+                else:
+                    os.environ["DENZA_MEDIA_ROOT"] = previous
+
+    def test_job_media_path_rejects_invalid_ids_and_symlinked_job_dirs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with self.assertRaises(ValueError):
+                job_media_path(root / "vault", "../outside")
+            vault = root / "vault"
+            vault.mkdir()
+            outside = root / "outside"
+            outside.mkdir()
+            try:
+                (vault / "job_1").symlink_to(outside, target_is_directory=True)
+            except (OSError, NotImplementedError):
+                self.skipTest("Symlinks are unavailable on this runner")
+            with self.assertRaises(MediaAccessError):
+                job_media_path(vault, "job_1")
 
     def test_defaults_to_private_worker_directory(self):
         import os
