@@ -51,3 +51,23 @@ test('service worker caches successful public same-origin responses', async () =
 test('service worker does not cache opaque responses', async () => {
   assert.equal(await dispatchStaticFetch('public, max-age=60', 'opaque'), 0);
 });
+
+
+test('service worker bypasses authenticated API routes entirely', async () => {
+  let handler;
+  let respondWithCalled = false;
+  const context = {
+    self: { addEventListener(name, callback) { if (name === 'fetch') handler = callback; } },
+    location: { origin: 'https://denza.example' },
+    URL,
+    caches: { match: async () => undefined },
+    fetch: async () => { throw new Error('API route must not be fetched by cache handler'); },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  handler({
+    request: { method: 'GET', url: 'https://denza.example/api/media/private-job', mode: 'cors' },
+    respondWith() { respondWithCalled = true; }
+  });
+  assert.equal(respondWithCalled, false);
+});
