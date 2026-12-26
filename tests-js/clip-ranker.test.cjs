@@ -73,3 +73,18 @@ test('rejects transcript rows containing more than 5000 total words', () => {
     /5000-word processing limit/
   );
 });
+
+
+test('rejects non-array transcript input with a clear type error', () => {
+  assert.throws(() => rankTranscriptWindows('not words', 10, 30, []), /Transcript must be an array/);
+});
+
+test('matches target terms case-insensitively after trimming', () => {
+  const ranked = rankTranscriptWindows([
+    { text: 'AI', start: 0, end: 5 },
+    { text: 'changes', start: 5, end: 10 },
+    { text: 'everything.', start: 10, end: 16 }
+  ], 15, 20, ['  ai  ']);
+  assert.equal(ranked.length, 1);
+  assert.ok(ranked[0].reasons.includes('Topic match'));
+});
