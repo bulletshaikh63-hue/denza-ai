@@ -2,8 +2,8 @@
 
 The default backend is a local directory intended to be mounted on durable storage
 (e.g. a persistent Docker volume). Files are private by default and never exposed
-through a public URL. A remote object-store adapter can be added without changing
-callers of this small interface.
+through a public URL. Writes use same-directory atomic replacement and fsync so a
+successful put survives process restarts and requests filesystem durability.
 """
 from __future__ import annotations
 
@@ -19,6 +19,22 @@ from typing import Any
 _ACCOUNT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{1,47}$")
 _MEDIA_ID = re.compile(r"^[0-9a-f]{32}$")
 _MAX_BYTES = int(os.getenv("DENZA_MEDIA_MAX_BYTES", str(250 * 1024 * 1024)))
+
+
+def _fsync_directory(directory: Path) -> None:
+    """Persist directory-entry changes where the platform supports directory fsync."""
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    descriptor = None
+    try:
+        descriptor = os.open(str(directory), flags)
+        os.fsync(descriptor)
+    except OSError:
+        # Some platforms/filesystems do not permit opening or syncing directories.
+        # File contents are still fsynced before atomic replacement.
+        return
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
 
 
 class PrivateMediaStore:
@@ -75,23 +91,39 @@ class PrivateMediaStore:
         record = {"id": media_id, "account_id": account, "filename": safe_name,
                   "content_type": safe_type, "size": len(payload),
                   "sha256": hashlib.sha256(payload).hexdigest()}
-        fd, temp_name = tempfile.mkstemp(prefix=".upload-", dir=directory)
+        blob_temp = None
+        metadata_temp = None
         try:
+            fd, blob_temp = tempfile.mkstemp(prefix=".upload-", dir=directory)
             with os.fdopen(fd, "wb") as handle:
                 handle.write(payload)
                 handle.flush()
                 os.fsync(handle.fileno())
-            os.chmod(temp_name, 0o600)
-            os.replace(temp_name, blob)
-            meta_tmp = metadata.with_suffix(".json.tmp")
-            meta_tmp.write_text(json.dumps(record, separators=(",", ":")), encoding="utf-8")
-            os.chmod(meta_tmp, 0o600)
-            os.replace(meta_tmp, metadata)
+            os.chmod(blob_temp, 0o600)
+            os.replace(blob_temp, blob)
+            blob_temp = None
+            _fsync_directory(directory)
+
+            meta_fd, metadata_temp = tempfile.mkstemp(prefix=".metadata-", suffix=".tmp", dir=directory)
+            with os.fdopen(meta_fd, "w", encoding="utf-8") as handle:
+                json.dump(record, handle, separators=(",", ":"))
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.chmod(metadata_temp, 0o600)
+            os.replace(metadata_temp, metadata)
+            metadata_temp = None
+            _fsync_directory(directory)
+        except Exception:
+            blob.unlink(missing_ok=True)
+            metadata.unlink(missing_ok=True)
+            raise
         finally:
-            try:
-                os.unlink(temp_name)
-            except FileNotFoundError:
-                pass
+            for temporary in (blob_temp, metadata_temp):
+                if temporary:
+                    try:
+                        os.unlink(temporary)
+                    except FileNotFoundError:
+                        pass
         return dict(record, private=True)
 
     def get(self, account_id: str, media_id: str) -> tuple[bytes, dict[str, Any]]:
@@ -126,4 +158,5 @@ class PrivateMediaStore:
             raise PermissionError("media ownership check failed")
         blob_path.unlink(missing_ok=True)
         meta_path.unlink(missing_ok=True)
+        _fsync_directory(directory)
         return True
