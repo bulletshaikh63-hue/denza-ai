@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 import hashlib
+import re
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
@@ -162,6 +163,10 @@ class RecordingReferenceRegistry:
             raise PermissionError("Only authorized completed recordings can be indexed")
         media_id = _required_text(reference.media_id, "media ID", max_length=64)
         digest = _required_text(reference.sha256, "recording digest", max_length=64)
+        if re.fullmatch("[0-9a-f]{32}", media_id) is None:
+            raise ValueError("Invalid media ID")
+        if re.fullmatch("[0-9a-f]{64}", digest) is None:
+            raise ValueError("Invalid recording digest")
         with self._connection() as connection:
             connection.execute(
                 """INSERT INTO recording_references
