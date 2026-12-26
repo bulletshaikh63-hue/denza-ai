@@ -202,3 +202,8 @@ test('media URL helper rejects empty and non-string inputs', () => {
   assert.equal(safeMediaUrl(null), '');
   assert.equal(safeMediaUrl({ url: 'https://cdn.example/video.mp4' }), '');
 });
+
+
+test('connection state is exposed as a polite accessible status region', () => {
+  assert.match(html, /id="conn-pill" role="status" aria-live="polite" aria-atomic="true"/);
+});
