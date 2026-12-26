@@ -17,11 +17,11 @@ from .transcription import Transcriber, transcribe_authorized_media
 @dataclass(frozen=True)
 class ClipDraftBatch:
     source_name: str
-    source_sha256: str = ""
     provider: str
     language: str
     candidates: tuple[ClipCandidate, ...]
     status: str = "approval_required"
+    source_sha256: str = ""
 
 
 def create_clip_drafts(
