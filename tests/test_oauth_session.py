@@ -16,8 +16,8 @@ class OAuthSessionTests(unittest.TestCase):
         self.states = OAuthStateRegistry(root / "oauth.sqlite3", clock=lambda: self.now[0])
         self.sessions = SessionRegistry(root / "sessions.sqlite3", clock=lambda: self.now[0])
         self.calls = []
-        def trusted_exchange(code, verifier):
-            self.calls.append((code, verifier))
+        def trusted_exchange(code, verifier, nonce=None):
+            self.calls.append((code, verifier, nonce))
             if code != "provider-code" or verifier != "v" * 50:
                 raise ValueError("provider verification failed")
             return "verified-account"
@@ -70,6 +70,20 @@ class OAuthSessionTests(unittest.TestCase):
             )
         self.assertEqual(self.sessions.authenticate_token("x" * 64), None)
         self.assertEqual(len(self.calls), 1)
+
+    def test_oidc_nonce_is_bound_and_one_time(self):
+        state, nonce = self.states.create_login("browser-session-A")
+        with self.assertRaises(ValueError):
+            self.issuer.complete(
+                code="provider-code", state=state, browser_session_id="browser-session-A",
+                code_verifier="v" * 50, nonce="wrong-nonce",
+            )
+        issued = self.issuer.complete(
+            code="provider-code", state=state, browser_session_id="browser-session-A",
+            code_verifier="v" * 50, nonce=nonce,
+        )
+        self.assertEqual(issued.account_id, "verified-account")
+        self.assertEqual(self.calls[-1][2], nonce)
 
     def test_client_account_id_is_never_accepted(self):
         state = self.states.create("browser-session-A")
