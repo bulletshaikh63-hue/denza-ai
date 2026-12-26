@@ -73,6 +73,9 @@ def render_authorized_clip(
 
     target.parent.mkdir(parents=True, exist_ok=True)
     duration = end_seconds - start_seconds
+    expected_duration = duration - sum(b - a for a, b in cuts)
+    if expected_duration <= 0:
+        raise ValueError("Edit ranges remove the entire selected clip")
     vf = (
         f"scale={width}:{height}:force_original_aspect_ratio=increase,"
         f"crop={width}:{height},fps=30,format=yuv420p"
@@ -120,7 +123,7 @@ def render_authorized_clip(
         if not target.is_file() or target.stat().st_size <= 0:
             raise ClipRenderError("FFmpeg completed without producing an MP4")
         rendered_duration = media_duration(target)
-        if rendered_duration <= 0 or rendered_duration > duration + 1.0:
+        if rendered_duration <= 0 or abs(rendered_duration - expected_duration) > 1.0:
             raise ClipRenderError("Rendered MP4 duration failed verification")
     except Exception:
         target.unlink(missing_ok=True)
