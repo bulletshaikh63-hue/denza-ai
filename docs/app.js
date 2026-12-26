@@ -930,6 +930,82 @@
     } catch (_) {}
   }
 
+
+  /* ---------- Clip Lab: transcript-window draft ranking ---------- */
+  function rankTranscriptWindows(words, minSeconds, maxSeconds, targetTerms) {
+    const clean = words.map(function (w) {
+      return { text: String(w.text || '').trim(), start: Number(w.start), end: Number(w.end) };
+    }).filter(function (w) {
+      return w.text && Number.isFinite(w.start) && Number.isFinite(w.end) && w.start >= 0 && w.end > w.start;
+    }).sort(function (a, b) { return a.start - b.start; });
+    const groups = []; let group = [];
+    clean.forEach(function (w) {
+      group.push(w);
+      if (/[.!?][\"')\]]*$/.test(w.text)) { groups.push(group); group = []; }
+    });
+    if (group.length) groups.push(group);
+    const candidates = [];
+    for (let left = 0; left < groups.length; left++) {
+      let selected = [];
+      for (let right = left; right < groups.length; right++) {
+        selected = selected.concat(groups[right]);
+        const start = selected[0].start, end = selected[selected.length - 1].end;
+        const duration = end - start;
+        if (duration > maxSeconds) break;
+        if (duration < minSeconds) continue;
+        const transcript = selected.map(function (w) { return w.text; }).join(' ');
+        const lower = transcript.toLowerCase();
+        let score = 45; const reasons = [];
+        if (/\b(why|how|mistake|secret|stop|because|kaise|kyun)\b/.test(lower)) { score += 12; reasons.push('Hook cue'); }
+        if (transcript.slice(0, 120).includes('?')) { score += 6; reasons.push('Question opener'); }
+        if (targetTerms.some(function (t) { return t && lower.includes(t); })) { score += 10; reasons.push('Topic match'); }
+        if (/\b(so|therefore|isliye|matlab|because|result)\b/.test(lower)) { score += 7; reasons.push('Explanation transition'); }
+        if (/[.!?][\"')\]]*$/.test(transcript)) { score += 7; reasons.push('Sentence boundary'); }
+        if (duration >= 20 && duration <= 55) { score += 8; reasons.push('Preferred duration'); }
+        const density = transcript.split(/\s+/).length / Math.max(duration, 1);
+        if (density >= 1.5 && density <= 4) { score += 5; reasons.push('Speech density'); }
+        candidates.push({ start: start, end: end, duration: duration, transcript: transcript, score: Math.min(100, score), reasons: reasons });
+      }
+    }
+    candidates.sort(function (a, b) { return b.score - a.score || b.duration - a.duration; });
+    const seen = new Set();
+    return candidates.filter(function (c) {
+      const key = Math.round(c.start * 10) + ':' + Math.round(c.end * 10);
+      if (seen.has(key)) return false;
+      seen.add(key); return true;
+    }).slice(0, 10);
+  }
+
+  const rankClipsBtn = $('rank-clips-btn');
+  if (rankClipsBtn) rankClipsBtn.addEventListener('click', function () {
+    const feedback = $('clip-feedback'), results = $('clip-results');
+    try {
+      const raw = JSON.parse($('clip-transcript').value);
+      if (!Array.isArray(raw) || !raw.length) throw new Error('Transcript JSON must be a non-empty array.');
+      const min = Number($('clip-min').value), max = Number($('clip-max').value);
+      if (!Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || max < min) throw new Error('Duration range invalid hai.');
+      const terms = $('clip-terms').value.toLowerCase().split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      const ranked = rankTranscriptWindows(raw, min, max, terms);
+      if (!ranked.length) throw new Error('Is duration range mein koi valid clip window nahi mili.');
+      results.innerHTML = ranked.map(function (c, index) {
+        return '<article class="clip-result-card"><div class="clip-result-top"><strong>Draft ' + (index + 1) + '</strong><span class="pill pill-review">Heuristic · ' + c.score + '/100</span></div>' +
+          '<p class="clip-time">' + c.start.toFixed(2) + 's — ' + c.end.toFixed(2) + 's · ' + c.duration.toFixed(1) + 's</p>' +
+          '<p class="clip-transcript">' + esc(c.transcript) + '</p><p class="clip-reasons">' + esc(c.reasons.join(' · ')) + '</p></article>';
+      }).join('');
+      feedback.textContent = ranked.length + ' heuristic clip windows ready. Approval required; no media rendered or published.';
+      feedback.className = 'form-feedback ok';
+    } catch (err) {
+      feedback.textContent = err.message || 'Transcript parse nahi hua.';
+      feedback.className = 'form-feedback err';
+      results.innerHTML = '';
+    }
+  });
+  const clearClipsBtn = $('clear-clips-btn');
+  if (clearClipsBtn) clearClipsBtn.addEventListener('click', function () {
+    $('clip-transcript').value = ''; $('clip-results').innerHTML = '<div class="empty-state"><h3>No clip drafts yet</h3><p>Paste a timestamped transcript to create heuristic candidate windows.</p></div>';
+    $('clip-feedback').textContent = ''; $('clip-feedback').className = 'form-feedback';
+  });
+
   async function boot() {
     applyTheme();
     if (!state.settings.repo) state.settings.repo = detectRepoFromUrl();
