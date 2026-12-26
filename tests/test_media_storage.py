@@ -61,6 +61,16 @@ class PrivateMediaStoreTests(unittest.TestCase):
         with self.assertRaises(OSError):
             self.store.open_verified("acct_one", item["id"])
 
+    def test_open_verified_rejects_malformed_metadata(self):
+        item = self.store.put("acct_one", b"metadata-check")
+        metadata_path = self.root / "private" / "acct_one" / (item["id"] + ".json")
+        import json
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        metadata["content_type"] = "video/mp4\\r\\nX-Injected: yes"
+        metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+        with self.assertRaises(OSError):
+            self.store.open_verified("acct_one", item["id"])
+
     def test_detects_tampered_persisted_blob(self):
         item = self.store.put("acct_one", b"original")
         blob = self.root / "private" / "acct_one" / item["id"]
