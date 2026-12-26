@@ -111,3 +111,5 @@ meta = OAuthProviderAdapter(
 
 
 OAuth state consumption now acquires a SQLite `BEGIN IMMEDIATE` write reservation before checking and deleting a state/nonce transaction. This serializes concurrent callback attempts on the single-host SQLite registry so only one callback can consume a given state. Concurrency tests cover both state-only and OIDC state/nonce flows. This guarantee applies to the configured single SQLite database/host; it is not a substitute for a shared transactional store in multi-replica deployments.
+
+OAuth state storage also applies restrictive `0600` permissions to its SQLite database and WAL/SHM sidecars after connections close. The parent directory is kept at `0700`; filesystem/platform behavior can still vary, so production deployment must verify effective ownership and permissions on its mounted volume.
