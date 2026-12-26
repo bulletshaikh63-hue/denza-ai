@@ -90,3 +90,24 @@ Local run par MP4 `output/<job_id>/reel.mp4` mein save hoti hai. GitHub Actions 
 ### Optional clip audio leveling
 
 The authorized local clip renderer supports opt-in FFmpeg loudness normalization (`normalize_audio=True`, EBU-style `loudnorm` target I=-16 LUFS / TP=-1.5 dBTP / LRA=11). It is disabled by default and remains an approval-only local MP4 draft; it does not publish or upload media. The request flag is reported in render metadata and covered by unit tests.
+
+
+## DENZA 5-agent + 2-judge orchestration
+
+The provider-neutral orchestration module is `src/denza/agent_team.py`.
+It requires five separately injected role callables (Scout, Strategist, Creator,
+Editor, Publisher) and two separately injected judge callables (Sentinel and
+Oracle). Each judge receives the completed agent outputs independently.
+
+Both judges must return `decision: "approve"` before the result becomes
+`ready_for_human_approval`. A `revise` decision returns bounded feedback to
+the next complete agent pass (two revision rounds by default); a `reject`
+decision blocks the workflow. Agent failures and malformed judge decisions
+fail closed. This orchestration module never publishes: an explicit human
+approval and the existing publishing gates remain separate requirements.
+
+**Deployment status:** this is orchestration infrastructure and mocked tests,
+not proof that seven live AI providers are connected. A deployment must inject
+real, independently configured provider callables and credentials. No API keys
+are stored in source control. Existing `agent.py` content generation is not
+yet wired through this new team orchestrator.
