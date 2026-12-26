@@ -126,9 +126,14 @@
             <div class="clip-source">
               <label class="field" for="clip-media"><span>Authorized local video</span>
                 <input id="clip-media" class="input" type="file" accept="video/*">
-                <small class="field-hint">Video stays in this browser tab; it is not uploaded. Use footage you own or are authorized to edit.</small>
+                <small class="field-hint">Local files stay in this browser tab and are not uploaded.</small>
               </label>
-              <video id="clip-source-video" class="clip-source-video" controls playsinline preload="metadata" aria-label="Local source video preview"></video>
+              <div class="clip-controls">
+                <label class="field"><span>Private job ID (same-origin backend)</span><input id="private-media-job" class="input" type="text" inputmode="text" maxlength="100" placeholder="job_123"></label>
+                <div class="field"><span> </span><button type="button" class="btn btn-ghost" id="load-private-media-btn">Load private preview</button></div>
+              </div>
+              <small class="field-hint">Server preview requires DENZA backend mounted on this exact origin, an active secure login session, and account ownership permission. No public URL or token is stored in the dashboard.</small>
+              <video id="clip-source-video" class="clip-source-video" controls playsinline preload="metadata" aria-label="Authorized source video preview"></video>
               <div class="clip-controls">
                 <label class="field"><span>Clip start (seconds)</span><input id="clip-start" class="input" type="number" min="0" step="0.1" value="0"></label>
                 <label class="field"><span>Clip end (seconds)</span><input id="clip-end" class="input" type="number" min="0" step="0.1" value="15"></label>
