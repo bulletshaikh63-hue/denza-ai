@@ -47,7 +47,9 @@ def fetch_candidates(brain: dict, state: dict, limit: int = 20) -> list:
     feeds.insert(0, google_news_rss(query.strip()[:160] or "technology"))
     seen_urls_raw = state.get("seen_urls", [])
     seen_titles_raw = state.get("seen_titles", [])
-    seen_urls = set(seen_urls_raw) if isinstance(seen_urls_raw, (list, tuple, set)) else set()
+    seen_urls = {
+        url for url in seen_urls_raw if isinstance(url, str)
+    } if isinstance(seen_urls_raw, (list, tuple, set)) else set()
     seen_titles = [
         title.lower() for title in seen_titles_raw
         if isinstance(title, str)
