@@ -110,3 +110,17 @@ test('accepts clip durations exactly on configured minimum and maximum bounds', 
   ];
   assert.equal(rankTranscriptWindows(words, 15, 15, []).length, 1);
 });
+
+
+test('returns clip candidates in descending score order', () => {
+  const words = [
+    { text: 'Plain statement.', start: 0, end: 16 },
+    { text: 'Why does this matter?', start: 20, end: 36 },
+    { text: 'Because examples help.', start: 40, end: 56 }
+  ];
+  const ranked = rankTranscriptWindows(words, 15, 20, []);
+  assert.ok(ranked.length > 1);
+  for (let i = 1; i < ranked.length; i++) {
+    assert.ok(ranked[i - 1].score >= ranked[i].score);
+  }
+});
