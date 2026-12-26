@@ -39,7 +39,7 @@ class OAuthProviderAdapterTests(unittest.TestCase):
             account_mapper=mapper, http_session=http,
             identity_verifier=(
                 (lambda token, client: {"iss": "https://accounts.google.com", "aud": client,
-                                        "exp": time.time() + 3600, "sub": "google-subject-123"})
+                                        "exp": time.time() + 3600, "sub": "google-subject-123", "nonce": "test-nonce"})
                 if provider == "google"
                 else (lambda token, identity, client: {"is_valid": True, "app_id": client,
                                                        "user_id": identity.get("id"), "expires_at": time.time() + 3600})
@@ -50,7 +50,7 @@ class OAuthProviderAdapterTests(unittest.TestCase):
         http = FakeHTTP()
         mapped = []
         adapter = self.make_adapter(http, lambda *args: mapped.append(args) or "denza-account-7")
-        result = adapter.exchange_and_resolve_account("auth-code", "v" * 50)
+        result = adapter.exchange_and_resolve_account("auth-code", "v" * 50, "test-nonce")
         self.assertEqual(result, "denza-account-7")
         self.assertEqual(mapped, [("google", "google-subject-123", "user@example.test")])
         self.assertEqual(len(http.calls), 2)
@@ -59,7 +59,7 @@ class OAuthProviderAdapterTests(unittest.TestCase):
     def test_meta_uses_graph_identity_endpoint(self):
         http = FakeHTTP(identity={"id": "meta-user-99", "email": "meta@example.test"})
         adapter = self.make_adapter(http, provider="meta")
-        self.assertEqual(adapter.exchange_and_resolve_account("code", "v" * 50), "denza-account-7")
+        self.assertEqual(adapter.exchange_and_resolve_account("code", "v" * 50, "test-nonce"), "denza-account-7")
         self.assertIn("graph.facebook.com", http.calls[1][1])
 
     def test_rejects_missing_subject_and_bad_expiry(self):
@@ -75,17 +75,17 @@ class OAuthProviderAdapterTests(unittest.TestCase):
 
     def test_google_rejects_invalid_issuer_audience_expiry_and_subject(self):
         invalid_claims = [
-            {"iss": "https://attacker.example", "aud": "client", "exp": time.time() + 3600, "sub": "google-subject-123"},
+            {"iss": "https://attacker.example", "aud": "client", "exp": time.time() + 3600, "sub": "google-subject-123", "nonce": "test-nonce"},
             {"iss": "https://accounts.google.com", "aud": "other-client", "exp": time.time() + 3600, "sub": "google-subject-123"},
             {"iss": "https://accounts.google.com", "aud": "client", "exp": time.time() - 1, "sub": "google-subject-123"},
-            {"iss": "https://accounts.google.com", "aud": "client", "exp": time.time() + 3600, "sub": "attacker-subject"},
+            {"iss": "https://accounts.google.com", "aud": "client", "exp": time.time() + 3600, "sub": "attacker-subject", "nonce": "test-nonce"},
         ]
         for claims in invalid_claims:
             adapter = OAuthProviderAdapter(
                 "google", client_id="client", client_secret="secret",
                 redirect_uri="https://app.example.test/oauth/callback",
                 account_mapper=lambda *args: "denza-account-7", http_session=FakeHTTP(),
-                identity_verifier=lambda token, client, claims=claims: claims,
+                identity_verifier=lambda token, client, claims=claims: dict(claims, nonce="test-nonce"),
             )
             with self.assertRaises(OAuthProviderError):
                 adapter.exchange_and_resolve_account("code", "v" * 50)
@@ -121,10 +121,10 @@ class OAuthProviderAdapterTests(unittest.TestCase):
             issuer = OAuthCallbackSessionIssuer(
                 states, sessions, adapter.exchange_and_resolve_account
             )
-            state = states.create("browser-A")
+            state, nonce = states.create_login("browser-A")
             issued = issuer.complete(
                 code="provider-code", state=state, browser_session_id="browser-A",
-                code_verifier="v" * 50,
+                code_verifier="v" * 50, nonce=nonce,
             )
             self.assertEqual(issued.account_id, "denza-account-7")
             self.assertEqual(sessions.authenticate_token(issued.token), "denza-account-7")
@@ -135,7 +135,7 @@ class OAuthProviderAdapterTests(unittest.TestCase):
         for code, verifier in (("", "v" * 50), ("x", "short")):
             with self.subTest(code=code):
                 with self.assertRaises(OAuthProviderError):
-                    adapter.exchange_and_resolve_account(code, verifier)
+                    adapter.exchange_and_resolve_account(code, verifier, "test-nonce")
         self.assertEqual(http.calls, [])
 
 
