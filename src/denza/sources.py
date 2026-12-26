@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from urllib.parse import quote_plus
 
 
-from .safe_fetch import safe_get
+from .safe_fetch import safe_get, validate_public_url
 from .util import http_session, strip_html
 
 
@@ -14,6 +14,15 @@ def _configured_source_hosts() -> tuple[str, ...] | None:
     raw = os.environ.get("DENZA_SOURCE_ALLOWED_HOSTS", "")
     hosts = tuple(item.strip().lower() for item in raw.split(",") if item.strip())
     return hosts or None
+
+
+def _validated_public_url(value: object) -> str:
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    try:
+        return validate_public_url(value, allowed_hosts=_configured_source_hosts())
+    except (TypeError, ValueError):
+        return ""
 
 
 def google_news_rss(query: str) -> str:
@@ -77,7 +86,7 @@ def fetch_candidates(brain: dict, state: dict, limit: int = 20) -> list:
             continue
         for entry in parsed.entries[:20]:
             title = html_lib.unescape(strip_html(getattr(entry, "title", ""))).strip()
-            link = getattr(entry, "link", "") or ""
+            link = _validated_public_url(getattr(entry, "link", ""))
             summary = strip_html(getattr(entry, "summary", ""))[:700]
             if not title or not link or link in seen_urls:
                 continue
@@ -87,8 +96,9 @@ def fetch_candidates(brain: dict, state: dict, limit: int = 20) -> list:
             image = ""
             for media in (getattr(entry, "media_thumbnail", None) or []):
                 if isinstance(media, dict) and isinstance(media.get("url"), str):
-                    image = media["url"][:2048]
-                    break
+                    image = _validated_public_url(media["url"])
+                    if image:
+                        break
             source_name = ""
             if isinstance(getattr(entry, "source", None), dict):
                 source_name = entry.source.get("title", "")
@@ -98,7 +108,7 @@ def fetch_candidates(brain: dict, state: dict, limit: int = 20) -> list:
                 "url": link[:2048],
                 "source_name": source_name or "News RSS",
                 "published": getattr(entry, "published", ""),
-                "image": image,
+                "image": image[:2048],
                 "kind": "news",
             })
             if len(candidates) >= limit:
@@ -159,7 +169,7 @@ def fetch_og_image(page_url: str) -> str:
         if not m:
             m = re.search(r"""<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']""", r.text, re.I)
         if m:
-            return html_lib.unescape(m.group(1))[:2048]
+            return _validated_public_url(html_lib.unescape(m.group(1)))[:2048]
     except Exception:
         pass
     return ""
