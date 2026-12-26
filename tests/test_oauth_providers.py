@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 
 from denza.oauth_session import OAuthCallbackSessionIssuer, OAuthStateRegistry
+from denza.oauth_account_links import OAuthAccountLinkError, OAuthAccountLinkRegistry
 from denza.session_registry import SessionRegistry
 from denza.oauth_providers import OAuthProviderAdapter, OAuthProviderError
 
@@ -140,6 +141,29 @@ class OAuthProviderAdapterTests(unittest.TestCase):
         adapter = self.make_adapter(FakeHTTP(), lambda *args: (_ for _ in ()).throw(ValueError()))
         with self.assertRaises(OAuthProviderError):
             adapter.exchange_and_resolve_account("code", "v" * 50)
+
+    def test_provider_adapter_requires_explicit_persistent_account_link(self):
+        with tempfile.TemporaryDirectory() as directory:
+            links = OAuthAccountLinkRegistry(Path(directory) / "links.sqlite3")
+            adapter = OAuthProviderAdapter(
+                "google", client_id="client", client_secret="secret",
+                redirect_uri="https://app.example.test/oauth/callback",
+                account_mapper=links.mapper, http_session=FakeHTTP(),
+                identity_verifier=lambda token, client: {
+                    "iss": "https://accounts.google.com", "aud": client,
+                    "exp": time.time() + 3600, "sub": "google-subject-123",
+                    "nonce": "test-nonce",
+                },
+            )
+            with self.assertRaises(OAuthProviderError):
+                adapter.exchange_and_resolve_account("code", "v" * 50, "test-nonce")
+            links.link("denza-account-7", "google", "google-subject-123", consented=True)
+            self.assertEqual(
+                adapter.exchange_and_resolve_account("code", "v" * 50, "test-nonce"),
+                "denza-account-7",
+            )
+            with self.assertRaises(OAuthAccountLinkError):
+                links.link("denza-account-8", "google", "google-subject-123", consented=True)
 
     def test_provider_adapter_composes_with_oauth_callback_and_session_registry(self):
         with tempfile.TemporaryDirectory() as directory:
