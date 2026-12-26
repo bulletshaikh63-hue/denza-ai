@@ -24,6 +24,9 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
     return;
   }
+  // Cache only immutable-style static assets; unknown same-origin routes may be user-specific.
+  const isStaticAsset = /\\.(?:css|js|mjs|png|jpe?g|webp|gif|svg|ico|woff2?|ttf)$/i.test(url.pathname);
+  if (!isStaticAsset) return;
   e.respondWith(
     caches.match(e.request).then((cached) => cached || fetch(e.request).then((res) => {
       const cacheControl = res.headers.get('Cache-Control') || '';
