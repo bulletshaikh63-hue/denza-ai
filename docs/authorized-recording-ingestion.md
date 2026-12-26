@@ -108,3 +108,6 @@ meta = OAuthProviderAdapter(
 ```
 
 `PyJWT[crypto]` is now a runtime dependency for the Google verifier. These verifiers have deterministic unit tests; live Google JWKS retrieval, Meta app configuration, provider scopes, and real account-linking credentials still require host configuration and live integration verification.
+
+
+OAuth state consumption now acquires a SQLite `BEGIN IMMEDIATE` write reservation before checking and deleting a state/nonce transaction. This serializes concurrent callback attempts on the single-host SQLite registry so only one callback can consume a given state. Concurrency tests cover both state-only and OIDC state/nonce flows. This guarantee applies to the configured single SQLite database/host; it is not a substitute for a shared transactional store in multi-replica deployments.
