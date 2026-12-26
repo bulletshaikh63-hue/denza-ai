@@ -55,3 +55,8 @@ These adapters have mocked HTTP contract tests only. No live Google or Meta OAut
 ## Provider token refresh and revocation
 
 `src/denza/oauth_token_lifecycle.py` provides provider-specific token operations. Google uses its OAuth refresh-token grant and revocation endpoint. Meta uses long-lived token exchange (not a standard refresh-token grant) and the Graph API permissions-revocation endpoint. Rotated refresh tokens replace prior values; omitted refresh tokens are preserved. Returned records must be written immediately through the KMS-backed credential store. The adapter does not persist or log tokens. Tests use mocked HTTP only; live provider permissions, Meta app-mode restrictions, actual revocation behavior, and real credential rotation remain unverified. On provider revocation success, the caller must also revoke/delete the local credential record and invalidate related DENZA sessions.
+
+
+## OAuth token service orchestration
+
+`src/denza/oauth_token_service.py` connects provider adapters, the encrypted credential store, and the server-side session registry. It refreshes credentials inside a configurable expiry window and persists the returned record before handing it to callers. Provider disconnect first disables the local credential and revokes all active DENZA API sessions for that account, then attempts provider-side revocation. If the remote provider call fails, local access remains disabled and the service reports that remote revocation needs follow-up. This account-wide session invalidation intentionally signs the account out of all active sessions. Tests use injected mock adapters and test-only byte transforms; production KMS, provider credentials, and live provider behavior remain host integration requirements.
