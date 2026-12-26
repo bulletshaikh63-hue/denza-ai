@@ -99,13 +99,44 @@ def render_authorized_clip(
             raise ClipRenderError("FFprobe returned invalid stream metadata") from exc
         has_audio = any(stream.get("codec_type") == "audio" for stream in streams)
         relative = [(a - start_seconds, b - start_seconds) for a, b in cuts]
-        expr = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in relative)
-        filters = [f"[0:v:0]setpts=PTS-STARTPTS,select=not({expr}),{vf},setpts=N/(30*TB)[vout]"]
+        # Build retained intervals and concatenate them. trim/atrim + concat is
+        # more reliable than select/aselect for timestamped audio/video streams.
+        retained = []
+        cursor = 0.0
+        for cut_start, cut_end in relative:
+            if cut_start > cursor:
+                retained.append((cursor, cut_start))
+            cursor = cut_end
+        if cursor < duration:
+            retained.append((cursor, duration))
+        if not retained:
+            raise ValueError("Edit ranges remove the entire selected clip")
+        filters = []
+        video_labels = []
+        audio_labels = []
+        for index, (keep_start, keep_end) in enumerate(retained):
+            vlabel = f"v{index}"
+            filters.append(
+                f"[0:v:0]trim=start={keep_start:.6f}:end={keep_end:.6f},"
+                f"setpts=PTS-STARTPTS[{vlabel}]"
+            )
+            video_labels.append(f"[{vlabel}]")
+            if has_audio:
+                alabel = f"a{index}"
+                filters.append(
+                    f"[0:a:0]atrim=start={keep_start:.6f}:end={keep_end:.6f},"
+                    f"asetpts=PTS-STARTPTS[{alabel}]"
+                )
+                audio_labels.append(f"[{alabel}]")
+        filters.append(
+            "".join(video_labels) + f"concat=n={len(retained)}:v=1:a=0,"
+            f"{vf},setpts=N/(30*TB)[vout]"
+        )
         if has_audio:
-            audio = f"[0:a:0]asetpts=PTS-STARTPTS,aselect=not({expr}),asetpts=N/SR/TB"
+            audio_filter = "".join(audio_labels) + f"concat=n={len(retained)}:v=0:a=1"
             if normalize_audio:
-                audio += ",loudnorm=I=-16:TP=-1.5:LRA=11"
-            filters.append(audio + "[aout]")
+                audio_filter += ",loudnorm=I=-16:TP=-1.5:LRA=11"
+            filters.append(audio_filter + "[aout]")
         command.extend(["-filter_complex", ";".join(filters), "-map", "[vout]"])
         if has_audio:
             command.extend(["-map", "[aout]"])
