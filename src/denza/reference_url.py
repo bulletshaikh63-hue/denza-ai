@@ -36,6 +36,10 @@ def validate_reference_video_url(value: str) -> str:
     if not isinstance(value, str) or not value.strip() or len(value) > 2048:
         raise ValueError("A valid reference video URL is required")
     raw = value.strip()
+    # urlsplit silently strips some ASCII tabs/newlines. Reject control bytes
+    # before parsing so validation never canonicalizes a different input.
+    if any(ord(char) < 32 or ord(char) == 127 for char in raw):
+        raise ValueError("Control characters are not allowed in reference URLs")
     try:
         parsed = urlsplit(raw)
         host = (parsed.hostname or "").rstrip(".").lower()
@@ -76,9 +80,6 @@ def validate_reference_video_url(value: str) -> str:
         video_ids = params.get("v", [])
         if len(video_ids) != 1 or not _VIDEO_ID.fullmatch(video_ids[0]):
             raise ValueError("YouTube watch URL must contain exactly one valid video ID")
-        # Drop tracking and unrelated parameters; retain only the video identity.
         query = f"v={video_ids[0]}"
 
-    # Strip tracking/query parameters from other supported URL forms so the
-    # stored reference is stable and does not retain arbitrary caller data.
     return urlunsplit(("https", host, parsed.path, query, ""))
