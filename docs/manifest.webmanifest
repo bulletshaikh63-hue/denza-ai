@@ -1,7 +1,7 @@
 {
-  "name": "Denza AI Studio",
+  "name": "DENZA AI Command Centre",
   "short_name": "Denza",
-  "description": "Zero-subscription AI reel autopilot control room",
+  "description": "Premium AI content automation command centre",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#090b0f",
