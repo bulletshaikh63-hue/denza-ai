@@ -19,11 +19,13 @@ def validate_public_url(url: str) -> str:
         raise UnsafeSourceURL("Invalid source URL")
     try:
         parts = urlsplit(url.strip())
-        if parts.scheme.lower() not in {"http", "https"}:
+        scheme = parts.scheme.lower()
+        if scheme not in {"http", "https"}:
             raise UnsafeSourceURL("Only HTTP(S) source URLs are supported")
         if not parts.hostname or parts.username is not None or parts.password is not None:
             raise UnsafeSourceURL("Source URL must have a public host and no credentials")
-        if parts.port not in (None, 80, 443):
+        allowed_port = 80 if scheme == "http" else 443
+        if parts.port not in (None, allowed_port):
             raise UnsafeSourceURL("Non-standard source ports are not allowed")
         host = parts.hostname.rstrip(".").lower()
         if host == "localhost" or host.endswith(".localhost") or host.endswith(".local"):
@@ -32,19 +34,18 @@ def validate_public_url(url: str) -> str:
             addresses = [ipaddress.ip_address(host)]
         except ValueError:
             try:
-                records = socket.getaddrinfo(host, parts.port or (443 if parts.scheme == "https" else 80),
-                                             type=socket.SOCK_STREAM)
+                records = socket.getaddrinfo(
+                    host, allowed_port, type=socket.SOCK_STREAM
+                )
                 addresses = [ipaddress.ip_address(item[4][0]) for item in records]
             except (OSError, ValueError):
                 raise UnsafeSourceURL("Source host could not be resolved") from None
         if not addresses or any(not address.is_global for address in addresses):
             raise UnsafeSourceURL("Source host must resolve only to public IP addresses")
-        netloc = host
-        if ":" in host:
-            netloc = f"[{host}]"
+        netloc = f"[{host}]" if ":" in host else host
         if parts.port:
             netloc += f":{parts.port}"
-        return urlunsplit((parts.scheme.lower(), netloc, parts.path or "/", parts.query, ""))
+        return urlunsplit((scheme, netloc, parts.path or "/", parts.query, ""))
     except ValueError as exc:
         if isinstance(exc, UnsafeSourceURL):
             raise
@@ -64,10 +65,10 @@ def safe_get(session, url: str, *, timeout: int = 15, max_bytes: int = 2_000_000
                 raise UnsafeSourceURL("Source redirect limit reached or Location missing")
             current = validate_public_url(urljoin(current, location))
             continue
-        response.raise_for_status()
-        chunks = []
-        total = 0
         try:
+            response.raise_for_status()
+            chunks = []
+            total = 0
             for chunk in response.iter_content(chunk_size=65536):
                 if not chunk:
                     continue
