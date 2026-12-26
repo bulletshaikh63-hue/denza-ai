@@ -8,6 +8,7 @@ const source = fs.readFileSync(require.resolve('../docs/sw.js'), 'utf8');
 async function dispatchStaticFetch(cacheControl, responseType = 'basic') {
   let handler;
   let putCount = 0;
+  const background = [];
   const response = {
     ok: true,
     type: responseType,
@@ -29,10 +30,11 @@ async function dispatchStaticFetch(cacheControl, responseType = 'basic') {
   let responsePromise;
   handler({
     request: { method: 'GET', url: 'https://denza.example/assets/media.png', mode: 'cors' },
-    respondWith(promise) { responsePromise = promise; }
+    respondWith(promise) { responsePromise = promise; },
+    waitUntil(promise) { background.push(promise); }
   });
   await responsePromise;
-  await Promise.resolve();
+  await Promise.all(background);
   return putCount;
 }
 
@@ -374,9 +376,10 @@ test('service worker fetches and stores a cache miss for a static asset', async 
   vm.runInNewContext(source, context);
   let responsePromise;
   const request = { method: 'GET', url: 'https://denza.example/assets/icon.png', mode: 'cors' };
-  handler({ request, respondWith(promise) { responsePromise = promise; } });
+  const background = [];
+  handler({ request, respondWith(promise) { responsePromise = promise; }, waitUntil(promise) { background.push(promise); } });
   assert.equal(await responsePromise, networkResponse);
-  await Promise.resolve();
+  await Promise.all(background);
   assert.equal(storedRequest, request);
   assert.deepEqual(storedResponse, { cloned: true });
 });
