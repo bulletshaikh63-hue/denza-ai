@@ -72,6 +72,32 @@ class PrivateMediaAPITests(unittest.TestCase):
             self.assertTrue(response["status"].startswith("201"))
             self.assertEqual(json.loads(body)["account_id"], "alice")
 
+    def test_private_media_api_rejects_revoked_and_expired_sessions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            now = [1_800_000_000]
+            sessions = SessionRegistry(
+                Path(directory) / "sessions.sqlite3", clock=lambda: now[0]
+            )
+            revoked = sessions.issue("alice")
+            expired = sessions.issue("alice", ttl_seconds=2)
+            self.assertTrue(sessions.revoke(revoked.token))
+            now[0] += 2
+            api = PrivateMediaAPI(store=self.store, authenticate=sessions.authenticate_environ)
+            for token in (revoked.token, expired.token):
+                with self.subTest(token_status="revoked_or_expired"):
+                    response = {}
+                    environ = {
+                        "REQUEST_METHOD": "GET",
+                        "PATH_INFO": "/api/private-media/" + "a" * 32,
+                        "HTTP_AUTHORIZATION": "Bearer " + token,
+                    }
+                    body = b"".join(api(
+                        environ,
+                        lambda status, headers: response.update(status=status),
+                    ))
+                    self.assertTrue(response["status"].startswith("401"))
+                    self.assertEqual(body, b"")
+
     def test_requires_authenticated_account(self):
         status, _, _ = self.call_api("POST", "/api/private-media", body=b"video")
         self.assertTrue(status.startswith("401"))
