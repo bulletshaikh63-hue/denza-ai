@@ -680,3 +680,7 @@ code { font-family: var(--font-mono); font-size: 0.88em; background: var(--surfa
 .clip-time,.clip-reasons{font:12px var(--font-mono);color:var(--muted);margin:8px 0}
 .clip-transcript{font-size:14px;line-height:1.5;margin:8px 0;overflow-wrap:anywhere}
 @media(min-width:560px){.clip-controls{grid-template-columns:repeat(3,minmax(0,1fr))}.clip-controls .field:last-child{grid-column:auto}}
+
+/* Local clip preview */
+.clip-source{border:1px solid var(--border);border-radius:12px;padding:12px;margin:12px 0 18px}
+.clip-source-video{display:block;width:100%;max-height:420px;min-height:150px;background:#090b10;border-radius:10px;margin:12px 0;object-fit:contain}
