@@ -67,6 +67,8 @@ Rendered reels are copied to `private_media/<job_id>/reel.mp4` with restrictive 
 
 **Deployment limitation:** GitHub Actions runner disks are ephemeral. This local vault is not durable across separate workflow runs and is not yet connected to an authenticated HTTP preview/download endpoint. Production requires a persistent private volume or a configured private object-storage adapter plus authenticated API routes and account-level authorization. Until those are deployed, approval/publishing on a later runner cannot retrieve the private file. Do not enable autopublishing expecting cross-run media persistence.
 
+**Persistent mount configuration:** `DENZA_MEDIA_ROOT` now selects the private media directory used by both generation and scheduled-job workers. For durable cross-run media, register a trusted self-hosted GitHub Actions runner with a persistent disk, set repository variable `DENZA_RUNNER` to that runner's label, and set `DENZA_MEDIA_ROOT` to an absolute directory on its mounted private volume. The workflow passes both settings to the autopilot. Leaving `DENZA_RUNNER` unset keeps GitHub-hosted `ubuntu-latest`; its disk remains ephemeral even if `DENZA_MEDIA_ROOT` is set to a local path. Restrict self-hosted runners to this trusted repository and never expose the media directory publicly. An authenticated preview/download API and account-scoped endpoint are still required before dashboard playback or external publishing can be enabled.
+
 ## Local run (agar kabhi PC mil jaye)
 ```bash
 pip install -r requirements.txt
