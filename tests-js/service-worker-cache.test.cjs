@@ -71,3 +71,21 @@ test('service worker bypasses authenticated API routes entirely', async () => {
   });
   assert.equal(respondWithCalled, false);
 });
+
+
+test('service worker leaves non-GET requests untouched', () => {
+  let handler;
+  let respondWithCalled = false;
+  const context = {
+    self: { addEventListener(name, callback) { if (name === 'fetch') handler = callback; } },
+    location: { origin: 'https://denza.example' },
+    URL,
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  handler({
+    request: { method: 'POST', url: 'https://denza.example/assets/upload', mode: 'cors' },
+    respondWith() { respondWithCalled = true; }
+  });
+  assert.equal(respondWithCalled, false);
+});
