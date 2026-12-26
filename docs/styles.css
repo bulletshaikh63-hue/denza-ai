@@ -650,23 +650,6 @@ code { font-family: var(--font-mono); font-size: 0.88em; background: var(--surfa
   .job-card { grid-template-columns: 132px minmax(0, 1fr); gap: 18px; }
 }
 
-/* Denza AI purple theme */
-[data-theme="dark"]{--bg:#0a0618;--surface:#130d2a;--surface-subtle:#1c1440;--ink:#f4f1ff;--muted:#b3a9d6;--border:#2c2157;--accent:#8b35f5;--accent-hover:#a259ff;--accent-soft:#2a1766}
-.hero{padding:20px;margin-bottom:14px;border:1px solid #3b2478;border-radius:var(--radius-lg);background:radial-gradient(circle at 90% 20%,#6d28d9 0,transparent 55%),#100a26;color:#fff}
-.hero h2{margin:4px 0;font:800 44px/1.1 var(--font-display)}
-.hero em{color:#b35cff}
-.hero p{margin:0}
-.flow{padding:16px;margin-bottom:14px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg)}
-.flow h3{margin:0 0 12px;font-size:17px}
-.flow ol{display:grid;grid-template-columns:repeat(4,1fr);margin:0;padding:0;list-style:none;text-align:center;font-size:13px;font-weight:700}
-.flow .ico{display:block;width:48px;height:48px;padding:12px;margin:0 auto 6px;border:2px solid var(--accent);border-radius:50%}
-.flow li:last-child .ico{border-color:#2ee6a0;color:#2ee6a0}
-.stat-tile:nth-child(1){border-color:#8b35f5}.stat-tile:nth-child(2){border-color:#3b82f6}.stat-tile:nth-child(3){border-color:#2ee6a0}.stat-tile:nth-child(4){border-color:#f5b83d}
-@media(max-width:480px){.topbar-inner{padding:10px 12px;gap:8px}.topbar .brand{gap:8px}.brand-name+*{display:none}.topbar-inner *{min-width:0}}
-.week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;text-align:center;font-size:12px}
-.week i{display:block;margin:4px 0;border-radius:6px;background:var(--accent)}
-.activity{margin:0;padding-left:18px;font-size:14px;text-transform:none}
-
 /* Clip Lab workspace */
 .clip-lab{padding:18px;margin-top:20px;border-color:var(--border)}
 .clip-lab-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px}
