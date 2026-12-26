@@ -10,6 +10,7 @@ on:
       - "src/denza/safe_fetch.py"
       - "src/denza/sources.py"
       - "tests/test_safe_fetch*.py"
+      - "requirements.txt"
       - ".github/workflows/safe-fetch-tests.yml"
 
 permissions:
@@ -18,7 +19,7 @@ permissions:
 jobs:
   safe-fetch:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -26,6 +27,12 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
       - name: Compile source fetch modules
         run: python -m py_compile src/denza/safe_fetch.py src/denza/sources.py
       - name: Run all focused source-fetch tests
