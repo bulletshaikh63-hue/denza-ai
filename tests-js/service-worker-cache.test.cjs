@@ -277,7 +277,7 @@ test('service worker activation deletes obsolete cache versions', async () => {
   let waitPromise;
   handler({ waitUntil(promise) { waitPromise = promise; } });
   await waitPromise;
-  assert.deepEqual(deleted.sort(), ['denza-shell-v5-live-shell', 'other-cache']);
+  assert.deepEqual(deleted, ['denza-shell-v5-live-shell']);
 });
 
 test('service worker installation precaches the declared app shell', async () => {
@@ -315,8 +315,8 @@ test('service worker claims clients after obsolete cache cleanup', async () => {
       clients: { claim: async () => { assert.equal(cleaned, true); claimed = true; } }
     },
     caches: {
-      keys: async () => ['old-cache', 'denza-shell-v6-static-only'],
-      delete: async () => { cleaned = true; return true; }
+      keys: async () => ['old-cache', 'denza-shell-v5-live-shell', 'denza-shell-v6-static-only'],
+      delete: async (key) => { if (key === 'denza-shell-v5-live-shell') cleaned = true; return true; }
     },
     Promise
   };
