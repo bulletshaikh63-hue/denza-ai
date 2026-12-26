@@ -1,10 +1,10 @@
 """Provider-neutral semantic clip review adapter; model calls must be injected by deployment."""
 from __future__ import annotations
 
-from typing import Callable
+from typing import Callable, Mapping, Any
 
 
-def make_semantic_judge(provider_call: Callable[[str], dict], *, rubric: str = ""):
+def make_semantic_judge(provider_call: Callable[[dict], Mapping[str, Any]], *, rubric: str = ""):
     """Build a judge callback from an explicitly configured provider callable.
 
     No provider is bundled or contacted here. The callback must return
