@@ -1,0 +1,101 @@
+"""Regression tests for the authenticated private-media WSGI boundary."""
+import io
+import json
+import unittest
+
+from denza.private_media_api import PrivateMediaAPI
+
+
+class FakeStore:
+    max_bytes = 1024
+
+    def __init__(self):
+        self.items = {}
+
+    def put(self, account, data, **meta):
+        media_id = "a" * 32
+        record = {"id": media_id, "account_id": account,
+                  "content_type": meta["content_type"], "size": len(data)}
+        self.items[(account, media_id)] = (data, record)
+        return record
+
+    def get(self, account, media_id):
+        if (account, media_id) not in self.items:
+            raise KeyError("not found")
+        return self.items[(account, media_id)]
+
+    def delete(self, account, media_id):
+        return self.items.pop((account, media_id), None) is not None
+
+
+class PrivateMediaAPITests(unittest.TestCase):
+    def setUp(self):
+        self.store = FakeStore()
+        self.api = PrivateMediaAPI(
+            store=self.store, authenticate=lambda environ: environ.get("account")
+        )
+
+    def call_api(self, method, path, account=None, body=b"", content_type="video/mp4"):
+        response = {}
+        environ = {
+            "REQUEST_METHOD": method, "PATH_INFO": path,
+            "CONTENT_LENGTH": str(len(body)), "CONTENT_TYPE": content_type,
+            "wsgi.input": io.BytesIO(body), "account": account,
+        }
+        chunks = self.api(
+            environ, lambda status, headers: response.update(
+                status=status, headers=dict(headers)
+            )
+        )
+        return response["status"], b"".join(chunks), response["headers"]
+
+    def test_requires_authenticated_account(self):
+        status, _, _ = self.call_api("POST", "/api/private-media", body=b"video")
+        self.assertTrue(status.startswith("401"))
+
+    def test_upload_download_and_tenant_isolation(self):
+        status, payload, _ = self.call_api(
+            "POST", "/api/private-media", "alice", b"video"
+        )
+        self.assertTrue(status.startswith("201"))
+        media_id = json.loads(payload)["id"]
+        status, body, headers = self.call_api(
+            "GET", "/api/private-media/" + media_id, "alice"
+        )
+        self.assertTrue(status.startswith("200"))
+        self.assertEqual(body, b"video")
+        self.assertEqual(headers["Cache-Control"], "private, no-store")
+        status, _, _ = self.call_api(
+            "GET", "/api/private-media/" + media_id, "bob"
+        )
+        self.assertTrue(status.startswith("404"))
+
+    def test_rejects_oversized_upload(self):
+        status, _, _ = self.call_api(
+            "POST", "/api/private-media", "alice", b"x" * 1025
+        )
+        self.assertTrue(status.startswith("413"))
+
+    def test_head_and_delete(self):
+        _, payload, _ = self.call_api(
+            "POST", "/api/private-media", "alice", b"clip"
+        )
+        media_id = json.loads(payload)["id"]
+        status, body, headers = self.call_api(
+            "HEAD", "/api/private-media/" + media_id, "alice"
+        )
+        self.assertTrue(status.startswith("200"))
+        self.assertEqual(body, b"")
+        self.assertEqual(headers["Content-Length"], "4")
+        status, _, _ = self.call_api(
+            "DELETE", "/api/private-media/" + media_id, "alice"
+        )
+        self.assertTrue(status.startswith("200"))
+        status, _, _ = self.call_api(
+            "GET", "/api/private-media/" + media_id, "alice"
+        )
+        self.assertTrue(status.startswith("404"))
+
+
+if __name__ == "__main__":
+    unittest.main()
