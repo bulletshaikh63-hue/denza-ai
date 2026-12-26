@@ -75,3 +75,8 @@ Local run par MP4 `output/<job_id>/reel.mp4` mein save hoti hai aur dashboard ke
 - `docs/` — GitHub Pages dashboard (`index.html`, `styles.css`, `app.js`), icons, sample reel
 - `scripts/github_uploader.py` — Zero-dependency GitHub repo creator/uploader for Android Termux
 - `tests/` — Unit tests (`python3 -m unittest discover -s tests`)
+
+
+### Optional clip audio leveling
+
+The authorized local clip renderer supports opt-in FFmpeg loudness normalization (`normalize_audio=True`, EBU-style `loudnorm` target I=-16 LUFS / TP=-1.5 dBTP / LRA=11). It is disabled by default and remains an approval-only local MP4 draft; it does not publish or upload media. The request flag is reported in render metadata and covered by unit tests.
