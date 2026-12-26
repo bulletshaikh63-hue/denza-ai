@@ -934,6 +934,66 @@
   /* ---------- Clip Lab: transcript-window draft ranking ---------- */
   const rankTranscriptWindows = window.DenzaClipRanker.rankTranscriptWindows;
 
+  /* Local-only source preview and editable in/out points. No upload or export. */
+  const clipVideo = $('clip-source-video');
+  const clipMediaInput = $('clip-media');
+  let clipObjectUrl = '';
+  let clipPreviewActive = false;
+  if (clipMediaInput && clipVideo) {
+    clipMediaInput.addEventListener('change', function () {
+      const file = clipMediaInput.files && clipMediaInput.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('video/')) {
+        $('clip-preview-feedback').textContent = 'Please select a video file.';
+        return;
+      }
+      if (clipObjectUrl) URL.revokeObjectURL(clipObjectUrl);
+      clipObjectUrl = URL.createObjectURL(file);
+      clipVideo.src = clipObjectUrl;
+      clipVideo.load();
+      $('clip-preview-feedback').textContent = 'Local preview ready. The file has not been uploaded.';
+    });
+    clipVideo.addEventListener('loadedmetadata', function () {
+      $('clip-start').max = String(Math.max(0, clipVideo.duration));
+      $('clip-end').max = String(Math.max(0, clipVideo.duration));
+      $('clip-end').value = String(Math.min(15, clipVideo.duration));
+    });
+    clipVideo.addEventListener('timeupdate', function () {
+      const end = Number($('clip-end').value);
+      if (clipPreviewActive && Number.isFinite(end) && clipVideo.currentTime >= end) {
+        clipVideo.pause();
+        clipPreviewActive = false;
+      }
+    });
+    const previewButton = $('preview-clip-btn');
+    if (previewButton) previewButton.addEventListener('click', function () {
+      const start = Number($('clip-start').value), end = Number($('clip-end').value);
+      if (!clipVideo.src || !Number.isFinite(clipVideo.duration)) {
+        $('clip-preview-feedback').textContent = 'Select a local video first.';
+        return;
+      }
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || end > clipVideo.duration) {
+        $('clip-preview-feedback').textContent = 'Set valid in/out points within the video duration.';
+        return;
+      }
+      clipVideo.currentTime = start;
+      clipPreviewActive = true;
+      clipVideo.play().catch(function () {
+        clipPreviewActive = false;
+        $('clip-preview-feedback').textContent = 'Playback was blocked by the browser. Press Play on the video.';
+      });
+      $('clip-preview-feedback').textContent = 'Previewing selected range. This is a local preview, not an exported clip.';
+    });
+    const stopButton = $('stop-clip-btn');
+    if (stopButton) stopButton.addEventListener('click', function () {
+      clipVideo.pause(); clipPreviewActive = false;
+      $('clip-preview-feedback').textContent = 'Preview stopped.';
+    });
+    window.addEventListener('beforeunload', function () {
+      if (clipObjectUrl) URL.revokeObjectURL(clipObjectUrl);
+    });
+  }
+
   const rankClipsBtn = $('rank-clips-btn');
   if (rankClipsBtn) rankClipsBtn.addEventListener('click', function () {
     const feedback = $('clip-feedback'), results = $('clip-results');
