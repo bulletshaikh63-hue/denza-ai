@@ -207,3 +207,78 @@ test('media URL helper rejects empty and non-string inputs', () => {
 test('connection state is exposed as a polite accessible status region', () => {
   assert.match(html, /id="conn-pill" role="status" aria-live="polite" aria-atomic="true"/);
 });
+
+
+function getFetchLocalJSON(fetchImpl, timerHooks) {
+  const start = app.indexOf('  async function fetchLocalJSON(rel) {');
+  const end = app.indexOf('  async function loadLiveData', start);
+  assert.ok(start >= 0 && end > start, 'fetchLocalJSON helper should be present');
+  const helper = app.slice(start, end);
+  const vm = require('node:vm');
+  return vm.runInNewContext(helper + '\\nfetchLocalJSON;', {
+    fetch: fetchImpl,
+    AbortController,
+    setTimeout: timerHooks && timerHooks.setTimeout || setTimeout,
+    clearTimeout: timerHooks && timerHooks.clearTimeout || clearTimeout,
+    Date
+  });
+}
+
+test('local JSON loader accepts application/json responses', async () => {
+  const load = getFetchLocalJSON(async () => ({
+    ok: true,
+    headers: { get: () => 'application/json; charset=utf-8' },
+    json: async () => ({ ready: true })
+  }));
+  assert.deepEqual(await load('data/status.json'), { ready: true });
+});
+
+test('local JSON loader accepts vendor +json media types', async () => {
+  const load = getFetchLocalJSON(async () => ({
+    ok: true,
+    headers: { get: () => 'application/vnd.denza+json' },
+    json: async () => ({ ready: true })
+  }));
+  assert.deepEqual(await load('data/status.json'), { ready: true });
+});
+
+test('local JSON loader rejects HTML and other non-JSON responses', async () => {
+  let parsed = false;
+  const load = getFetchLocalJSON(async () => ({
+    ok: true,
+    headers: { get: () => 'text/html' },
+    json: async () => { parsed = true; return {}; }
+  }));
+  assert.equal(await load('data/status.json'), null);
+  assert.equal(parsed, false);
+});
+
+test('local JSON loader ignores unsuccessful HTTP responses', async () => {
+  const load = getFetchLocalJSON(async () => ({
+    ok: false,
+    headers: { get: () => 'application/json' },
+    json: async () => ({ error: true })
+  }));
+  assert.equal(await load('data/status.json'), null);
+});
+
+test('local JSON loader clears its timeout after a successful response', async () => {
+  let scheduled = false;
+  let cleared = false;
+  const load = getFetchLocalJSON(async () => ({
+    ok: true,
+    headers: { get: () => 'application/json' },
+    json: async () => ({ ok: true })
+  }), {
+    setTimeout: () => { scheduled = true; return 42; },
+    clearTimeout: (id) => { cleared = id === 42; }
+  });
+  await load('data/status.json');
+  assert.equal(scheduled, true);
+  assert.equal(cleared, true);
+});
+
+test('local JSON loader returns null on network failures', async () => {
+  const load = getFetchLocalJSON(async () => { throw new Error('offline'); });
+  assert.equal(await load('data/status.json'), null);
+});
