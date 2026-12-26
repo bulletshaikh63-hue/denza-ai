@@ -932,49 +932,7 @@
 
 
   /* ---------- Clip Lab: transcript-window draft ranking ---------- */
-  function rankTranscriptWindows(words, minSeconds, maxSeconds, targetTerms) {
-    const clean = words.map(function (w) {
-      return { text: String(w.text || '').trim(), start: Number(w.start), end: Number(w.end) };
-    }).filter(function (w) {
-      return w.text && Number.isFinite(w.start) && Number.isFinite(w.end) && w.start >= 0 && w.end > w.start;
-    }).sort(function (a, b) { return a.start - b.start; });
-    const groups = []; let group = [];
-    clean.forEach(function (w) {
-      group.push(w);
-      if (/[.!?][\"')\]]*$/.test(w.text)) { groups.push(group); group = []; }
-    });
-    if (group.length) groups.push(group);
-    const candidates = [];
-    for (let left = 0; left < groups.length; left++) {
-      let selected = [];
-      for (let right = left; right < groups.length; right++) {
-        selected = selected.concat(groups[right]);
-        const start = selected[0].start, end = selected[selected.length - 1].end;
-        const duration = end - start;
-        if (duration > maxSeconds) break;
-        if (duration < minSeconds) continue;
-        const transcript = selected.map(function (w) { return w.text; }).join(' ');
-        const lower = transcript.toLowerCase();
-        let score = 45; const reasons = [];
-        if (/\b(why|how|mistake|secret|stop|because|kaise|kyun)\b/.test(lower)) { score += 12; reasons.push('Hook cue'); }
-        if (transcript.slice(0, 120).includes('?')) { score += 6; reasons.push('Question opener'); }
-        if (targetTerms.some(function (t) { return t && lower.includes(t); })) { score += 10; reasons.push('Topic match'); }
-        if (/\b(so|therefore|isliye|matlab|because|result)\b/.test(lower)) { score += 7; reasons.push('Explanation transition'); }
-        if (/[.!?][\"')\]]*$/.test(transcript)) { score += 7; reasons.push('Sentence boundary'); }
-        if (duration >= 20 && duration <= 55) { score += 8; reasons.push('Preferred duration'); }
-        const density = transcript.split(/\s+/).length / Math.max(duration, 1);
-        if (density >= 1.5 && density <= 4) { score += 5; reasons.push('Speech density'); }
-        candidates.push({ start: start, end: end, duration: duration, transcript: transcript, score: Math.min(100, score), reasons: reasons });
-      }
-    }
-    candidates.sort(function (a, b) { return b.score - a.score || b.duration - a.duration; });
-    const seen = new Set();
-    return candidates.filter(function (c) {
-      const key = Math.round(c.start * 10) + ':' + Math.round(c.end * 10);
-      if (seen.has(key)) return false;
-      seen.add(key); return true;
-    }).slice(0, 10);
-  }
+  const rankTranscriptWindows = window.DenzaClipRanker.rankTranscriptWindows;
 
   const rankClipsBtn = $('rank-clips-btn');
   if (rankClipsBtn) rankClipsBtn.addEventListener('click', function () {
