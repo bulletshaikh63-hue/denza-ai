@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from urllib.parse import quote_plus
 
 
+from .safe_fetch import safe_get
 from .util import http_session, strip_html
 
 
@@ -28,8 +29,7 @@ def fetch_candidates(brain: dict, state: dict, limit: int = 20) -> list:
     candidates = []
     for feed_url in feeds[:6]:
         try:
-            r = sess.get(feed_url, timeout=18)
-            r.raise_for_status()
+            r = safe_get(sess, feed_url, timeout=18, max_bytes=2_000_000)
             parsed = feedparser.parse(r.content)
         except Exception:
             continue
@@ -92,12 +92,12 @@ def fetch_og_image(page_url: str) -> str:
     if not page_url:
         return ""
     try:
-        r = http_session().get(page_url, timeout=12, allow_redirects=True)
+        r = safe_get(http_session(), page_url, timeout=12, max_bytes=2_000_000)
         if r.status_code != 200:
             return ""
-        m = re.search(r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']', r.text, re.I)
+        m = re.search(r'<meta[^>]+property=["\\']og:image["\\'][^>]+content=["\\']([^"\\']+)["\\']', r.text, re.I)
         if not m:
-            m = re.search(r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:image["\']', r.text, re.I)
+            m = re.search(r'<meta[^>]+content=["\\']([^"\\']+)["\\'][^>]+property=["\\']og:image["\\']', r.text, re.I)
         if m:
             return html_lib.unescape(m.group(1))
     except Exception:
