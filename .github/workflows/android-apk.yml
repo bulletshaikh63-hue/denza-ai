@@ -2,6 +2,12 @@ name: Build Denza Android APK
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'docs/**'
+      - 'package.json'
+      - 'capacitor.config.json'
+      - '.github/workflows/android-apk.yml'
   push:
     paths:
       - 'docs/**'
@@ -42,7 +48,7 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools'
+          packages: 'platform-tools cmdline-tools;latest build-tools;35.0.0'
 
       - name: Validate app inputs
         run: |
