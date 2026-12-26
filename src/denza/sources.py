@@ -2,7 +2,7 @@ import html as html_lib
 import os
 import re
 from datetime import datetime, timezone
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urljoin
 
 
 from .safe_fetch import safe_get, validate_public_url
@@ -87,7 +87,8 @@ def fetch_candidates(brain: dict, state: dict, limit: int = 20) -> list:
             continue
         for entry in parsed.entries[:20]:
             title = html_lib.unescape(strip_html(getattr(entry, "title", ""))).strip()
-            link = _validated_public_url(getattr(entry, "link", ""))
+            raw_link = getattr(entry, "link", "")
+            link = _validated_public_url(urljoin(feed_url, raw_link)) if isinstance(raw_link, str) else ""
             summary = strip_html(getattr(entry, "summary", ""))[:700]
             if not title or not link or link in seen_urls:
                 continue
@@ -97,7 +98,7 @@ def fetch_candidates(brain: dict, state: dict, limit: int = 20) -> list:
             image = ""
             for media in (getattr(entry, "media_thumbnail", None) or []):
                 if isinstance(media, dict) and isinstance(media.get("url"), str):
-                    image = _validated_public_url(media["url"])
+                    image = _validated_public_url(urljoin(feed_url, media["url"]))
                     if image:
                         break
             source_name = ""
@@ -176,7 +177,8 @@ def fetch_og_image(page_url: str) -> str:
         if not m:
             m = re.search(r"""<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']""", r.text, re.I)
         if m:
-            return _validated_public_url(html_lib.unescape(m.group(1)))[:2048]
+            image_url = urljoin(page_url, html_lib.unescape(m.group(1)))
+            return _validated_public_url(image_url)[:2048]
     except Exception:
         pass
     return ""
