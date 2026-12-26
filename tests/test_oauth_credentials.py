@@ -12,11 +12,11 @@ class OAuthCredentialStoreTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.path = Path(self.temp.name) / "credentials.sqlite3"
-        # Deterministic test-only reversible envelope; production must inject KMS.
+        # Deterministic test-only byte transform; production must inject KMS.
+        self.encrypt = lambda value: bytes(byte ^ 0x5A for byte in value)
+        self.decrypt = lambda value: bytes(byte ^ 0x5A for byte in value)
         self.store = OAuthCredentialStore(
-            self.path,
-            encrypt=lambda value: b"test-envelope:" + value,
-            decrypt=lambda value: value.removeprefix(b"test-envelope:"),
+            self.path, encrypt=self.encrypt, decrypt=self.decrypt,
         )
         self.record = {
             "access_token": "access-secret",
@@ -32,7 +32,7 @@ class OAuthCredentialStoreTests(unittest.TestCase):
         self.assertNotIn(b"access-secret", raw)
         self.assertNotIn(b"refresh-secret", raw)
         reopened = OAuthCredentialStore(
-            self.path, encrypt=self.store.encrypt, decrypt=self.store.decrypt
+            self.path, encrypt=self.encrypt, decrypt=self.decrypt
         )
         self.assertEqual(reopened.get("alice", "google", "subject-1"), self.record)
 
