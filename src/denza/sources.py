@@ -24,18 +24,37 @@ def google_news_rss(query: str) -> str:
 
 
 def fetch_candidates(brain: dict, state: dict, limit: int = 20) -> list:
+    """Fetch bounded, de-duplicated public RSS candidates."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 100:
+        raise ValueError("limit must be an integer from 1 to 100")
+    if not isinstance(brain, dict):
+        raise ValueError("brain configuration must be an object")
+    if not isinstance(state, dict):
+        state = {}
+
     # Load the RSS parser only when research is invoked; this keeps CLI help
     # and unrelated modules importable in minimal environments.
     import feedparser
 
-    feeds = list(brain.get("rss_feeds") or [])
-    q = (brain.get("search_query") or brain.get("niche") or "technology").strip()
-    feeds.insert(0, google_news_rss(q))
-    seen_urls = set(state.get("seen_urls", []))
-    seen_titles = [t.lower() for t in state.get("seen_titles", [])]
+    configured_feeds = brain.get("rss_feeds")
+    if not isinstance(configured_feeds, (list, tuple)):
+        configured_feeds = []
+    feeds = [url.strip() for url in configured_feeds
+             if isinstance(url, str) and url.strip()][:5]
+    query = brain.get("search_query") or brain.get("niche") or "technology"
+    if not isinstance(query, str):
+        query = "technology"
+    feeds.insert(0, google_news_rss(query.strip()[:160] or "technology"))
+    seen_urls_raw = state.get("seen_urls", [])
+    seen_titles_raw = state.get("seen_titles", [])
+    seen_urls = set(seen_urls_raw) if isinstance(seen_urls_raw, (list, tuple, set)) else set()
+    seen_titles = [
+        title.lower() for title in seen_titles_raw
+        if isinstance(title, str)
+    ] if isinstance(seen_titles_raw, (list, tuple, set)) else []
     sess = http_session()
     candidates = []
-    for feed_url in feeds[:6]:
+    for feed_url in feeds:
         try:
             r = safe_get(
                 sess,
@@ -65,16 +84,16 @@ def fetch_candidates(brain: dict, state: dict, limit: int = 20) -> list:
                 continue
             image = ""
             for media in (getattr(entry, "media_thumbnail", None) or []):
-                if isinstance(media, dict) and media.get("url"):
-                    image = media["url"]
+                if isinstance(media, dict) and isinstance(media.get("url"), str):
+                    image = media["url"][:2048]
                     break
             source_name = ""
             if isinstance(getattr(entry, "source", None), dict):
                 source_name = entry.source.get("title", "")
             candidates.append({
-                "title": title,
+                "title": title[:500],
                 "summary": summary,
-                "url": link,
+                "url": link[:2048],
                 "source_name": source_name or "News RSS",
                 "published": getattr(entry, "published", ""),
                 "image": image,
@@ -88,7 +107,18 @@ def fetch_candidates(brain: dict, state: dict, limit: int = 20) -> list:
 
 
 def evergreen_candidate(brain: dict, state: dict, index: int = 0) -> dict:
-    niche = (brain.get("niche") or "AI tools and technology").strip()
+    if not isinstance(brain, dict):
+        brain = {}
+    if not isinstance(state, dict):
+        state = {}
+    if isinstance(index, bool) or not isinstance(index, int) or index < 0:
+        raise ValueError("index must be a non-negative integer")
+    niche = brain.get("niche") or "AI tools and technology"
+    if not isinstance(niche, str):
+        niche = "AI tools and technology"
+    niche = niche.strip()[:120] or "AI tools and technology"
+    seen_titles = state.get("seen_titles", [])
+    seen_count = len(seen_titles) if isinstance(seen_titles, (list, tuple, set)) else 0
     angles = [
         f"One practical way to use {niche} to save time today",
         f"3 mistakes beginners make with {niche} and how to avoid them",
@@ -97,7 +127,7 @@ def evergreen_candidate(brain: dict, state: dict, index: int = 0) -> dict:
         f"A quick checklist before you trust anything about {niche}",
         f"Free workflow idea for {niche} you can test on your phone",
     ]
-    topic = angles[(index + len(state.get("seen_titles", []))) % len(angles)]
+    topic = angles[(index + seen_count) % len(angles)]
     return {
         "title": topic,
         "summary": f"Evergreen educational topic in niche: {niche}. Focus on practical steps and honest caveats.",
@@ -110,7 +140,7 @@ def evergreen_candidate(brain: dict, state: dict, index: int = 0) -> dict:
 
 
 def fetch_og_image(page_url: str) -> str:
-    if not page_url:
+    if not isinstance(page_url, str) or not page_url.strip():
         return ""
     try:
         r = safe_get(
@@ -127,7 +157,7 @@ def fetch_og_image(page_url: str) -> str:
         if not m:
             m = re.search(r"""<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']""", r.text, re.I)
         if m:
-            return html_lib.unescape(m.group(1))
+            return html_lib.unescape(m.group(1))[:2048]
     except Exception:
         pass
     return ""
