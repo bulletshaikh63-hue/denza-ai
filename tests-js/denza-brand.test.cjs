@@ -59,3 +59,10 @@ test('dialogs trap keyboard focus and restore page scrolling on close', () => {
   assert.match(app, /document\.body\.classList\.remove\('modal-open'\)/);
   assert.match(css, /body\.modal-open \{ overflow: hidden; \}/);
 });
+
+
+test('GitHub API requests have a finite timeout and actionable timeout feedback', () => {
+  assert.match(app, /setTimeout\(function \(\) \{ controller\.abort\(\); \}, 30000\)/);
+  assert.match(app, /GitHub request timed out after 30 seconds/);
+  assert.match(app, /if \(timeoutId !== null\) clearTimeout\(timeoutId\)/);
+});
