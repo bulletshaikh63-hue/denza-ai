@@ -5,12 +5,13 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(require.resolve('../docs/sw.js'), 'utf8');
 
-async function dispatchStaticFetch(cacheControl, responseType = 'basic', vary = '', requestUrl = 'https://denza.example/assets/media.png') {
+async function dispatchStaticFetch(cacheControl, responseType = 'basic', vary = '', requestUrl = 'https://denza.example/assets/media.png', status = 200) {
   let handler;
   let putCount = 0;
   const background = [];
   const response = {
     ok: true,
+    status,
     type: responseType,
     headers: { get: (name) => name.toLowerCase() === 'cache-control' ? cacheControl : (name.toLowerCase() === 'vary' ? vary : null) },
     clone() { return this; }
@@ -544,4 +545,32 @@ test('service worker leaves HTML routes outside static asset caching', async () 
 
 test('service worker does not cache SVG data responses with private directives', async () => {
   assert.equal(await dispatchStaticFetch('private, max-age=3600', 'basic', '', 'https://denza.example/assets/logo.svg'), 0);
+});
+
+
+test('service worker never caches partial-content responses', async () => {
+  assert.equal(await dispatchStaticFetch('public, max-age=3600', 'basic', '', 'https://denza.example/assets/clip.png', 206), 0);
+});
+
+test('service worker caches static assets with query strings by pathname', async () => {
+  assert.equal(await dispatchStaticFetch('public, max-age=3600', 'basic', '', 'https://denza.example/assets/app.js?v=12'), 1);
+});
+
+test('service worker does not cache unsupported executable or document extensions', async () => {
+  for (const path of ['/assets/data.json', '/account/page.html', '/downloads/archive.zip']) {
+    let handler;
+    let responded = false;
+    const context = {
+      self: { addEventListener(name, callback) { if (name === 'fetch') handler = callback; } },
+      location: { origin: 'https://denza.example' },
+      URL,
+      Promise
+    };
+    vm.runInNewContext(source, context);
+    handler({
+      request: { method: 'GET', url: 'https://denza.example' + path, mode: 'cors' },
+      respondWith() { responded = true; }
+    });
+    assert.equal(responded, false, 'should bypass ' + path);
+  }
 });
