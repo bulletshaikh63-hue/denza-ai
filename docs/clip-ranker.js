@@ -10,7 +10,7 @@
     if (words.length > 5000) throw new RangeError('Transcript exceeds the 5000-word processing limit.');
     const wordCount = words.reduce(function (total, word) {
       const text = String(word && word.text || '').trim();
-      return total + (text ? text.split(/\\s+/).length : 0);
+      return total + (text ? text.split(/\s+/).length : 0);
     }, 0);
     if (wordCount > 5000) throw new RangeError('Transcript exceeds the 5000-word processing limit.');
     if (!Number.isFinite(minSeconds) || !Number.isFinite(maxSeconds) || minSeconds <= 0 || maxSeconds < minSeconds) {
