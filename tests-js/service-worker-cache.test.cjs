@@ -553,7 +553,7 @@ test('service worker never caches partial-content responses', async () => {
 });
 
 test('service worker caches static assets with query strings by pathname', async () => {
-  assert.equal(await dispatchStaticFetch('public, max-age=3600', 'basic', '', 'https://denza.example/assets/app.js?v=12'), 1);
+  assert.equal(await dispatchStaticFetch('public, max-age=3600', 'basic', '', 'https://denza.example/assets/icon.svg?v=12'), 1);
 });
 
 test('service worker does not cache unsupported executable or document extensions', async () => {
