@@ -465,12 +465,12 @@
       const sc = j.script || {};
       const qc = j.qc || { score: 0, checks: [] };
       const qcClass = qc.score >= 80 ? 'pill-posted' : (qc.score >= 65 ? 'pill-review' : 'pill-rejected');
-      const thumb = j.thumbnail || 'assets/sample-cover.jpg';
+      const thumb = j.thumbnail || '';
       const dur = j.duration_sec ? Math.round(j.duration_sec) + 's' : '';
       const checksHtml = (qc.checks || []).map(function (c) {
         return '<li class="' + (c.passed ? 'ok' : 'bad') + '"><strong>' + esc(c.name) + ':</strong> ' + esc(c.detail) + '</li>';
       }).join('');
-      const canApprove = j.status === 'awaiting_approval' || j.status === 'approved' || j.is_sample;
+      const canApprove = j.status === 'awaiting_approval' || j.status === 'approved';
       return '<article class="job-card" data-jobcard="' + esc(j.id) + '">' +
         '<button type="button" class="job-thumb-btn" data-play="' + esc(j.id) + '" aria-label="Watch reel preview: ' + esc(sc.headline || sc.topic || '') + '">' +
           (thumb ? '<img src="' + esc(thumb) + '" alt="Reel cover" loading="lazy" onerror="this.style.display=\'none\'" />' : '') +
@@ -478,7 +478,7 @@
         '</button>' +
         '<div class="job-info">' +
           '<div class="badge-row">' +
-            '<span class="pill ' + pillClass(j.status) + '">' + esc(j.is_sample ? 'Sample Preview' : statusLabel(j.status)) + '</span>' +
+            '<span class="pill ' + pillClass(j.status) + '">' + esc(statusLabel(j.status)) + '</span>' +
             '<span class="pill ' + qcClass + '">QC ' + esc(qc.score) + '/100</span>' +
             (dur ? '<span class="job-meta">' + esc(dur) + '</span>' : '') +
           '</div>' +
@@ -549,11 +549,7 @@
 
   async function doJobAction(action, jobId, btn) {
     const job = findJob(jobId);
-    if (job && job.is_sample) {
-      toast('Yeh sample preview hai. Apne live reels par Approve use karne ke liye GitHub connect karo.', 'Connect GitHub', function () { openSettings(''); });
-      openSettings('Sample par live action nahi hoga. Apne GitHub repo ka token connect karo.');
-      return;
-    }
+    if (!job) { toast('Yeh job ab available nahi hai. Refresh karke dobara check karo.'); return; }
     if (!state.settings.token || !state.settings.repo) {
       requireConnection('Approve/Reject GitHub workflow ko dispatch karta hai.');
       return;
