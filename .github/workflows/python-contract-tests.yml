@@ -1,0 +1,44 @@
+name: DENZA independent Python contract suite
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "requirements.txt"
+      - ".github/workflows/python-contract-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  python-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Compile all Python source and tests
+        run: python -m compileall -q src tests
+      - name: Run complete Python test suite
+        env:
+          PYTHONPATH: src
+        run: python -m unittest discover -s tests -v
