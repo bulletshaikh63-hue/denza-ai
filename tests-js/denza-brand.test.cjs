@@ -619,3 +619,33 @@ test('settings loader falls back safely when persisted JSON is malformed', () =>
   const fallback = { repo: '', branch: 'main', token: '' };
   assert.deepEqual(load('denza_settings_v1', fallback), fallback);
 });
+
+
+function getSaveSettings(storage) {
+  const start = app.indexOf('  function saveLS(key, obj) {');
+  const end = app.indexOf('  function esc(str)', start);
+  assert.ok(start >= 0 && end > start, 'saveLS helper should be present');
+  const helper = app.slice(start, end);
+  return require('node:vm').runInNewContext(helper + '\\nsaveLS;', {
+    LS_SETTINGS: 'denza_settings_v1',
+    localStorage: storage,
+    JSON,
+    Object
+  });
+}
+
+test('settings persistence never writes session tokens', () => {
+  let stored;
+  const save = getSaveSettings({ setItem: (_key, value) => { stored = value; } });
+  const settings = { repo: 'owner/repo', branch: 'main', token: 'session-secret' };
+  save('denza_settings_v1', settings);
+  assert.equal(JSON.parse(stored).token, undefined);
+  assert.equal(settings.token, 'session-secret');
+});
+
+test('non-secret UI preferences remain persistable', () => {
+  let stored;
+  const save = getSaveSettings({ setItem: (_key, value) => { stored = value; } });
+  save('denza_ui_v1', { theme: 'light', hideSample: true });
+  assert.deepEqual(JSON.parse(stored), { theme: 'light', hideSample: true });
+});
