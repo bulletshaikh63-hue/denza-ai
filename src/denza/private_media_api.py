@@ -16,6 +16,8 @@ class PrivateMediaAPI:
                  max_upload_bytes: int | None = None):
         if not callable(authenticate):
             raise TypeError("authenticate callback is required")
+        if not all(callable(getattr(store, name, None)) for name in ("put_file", "open_verified", "delete")):
+            raise TypeError("store must support put_file, open_verified, and delete")
         store_limit = getattr(store, "max_bytes", None)
         if isinstance(store_limit, bool) or not isinstance(store_limit, int) or store_limit <= 0:
             raise ValueError("store must expose a positive integer max_bytes")
