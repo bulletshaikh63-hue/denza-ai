@@ -96,7 +96,7 @@ class PrivateMediaAPITests(unittest.TestCase):
                         lambda status, headers: response.update(status=status),
                     ))
                     self.assertTrue(response["status"].startswith("401"))
-                    self.assertEqual(body, b"")
+                    self.assertEqual(json.loads(body), {"error": "unauthorized"})
 
     def test_requires_authenticated_account(self):
         status, _, _ = self.call_api("POST", "/api/private-media", body=b"video")
