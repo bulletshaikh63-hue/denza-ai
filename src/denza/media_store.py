@@ -26,6 +26,16 @@ def _job_id(value: str) -> str:
     return value
 
 
+def media_vault_root(default_root: str | Path) -> Path:
+    """Resolve the private vault path; hosts may point this at a persistent mount.
+
+    Durability depends on the deployment mounting persistent storage at this path.
+    Setting the variable alone does not make an ephemeral runner durable.
+    """
+    configured = os.environ.get("DENZA_MEDIA_ROOT", "").strip()
+    return Path(configured).expanduser().resolve() if configured else Path(default_root).expanduser().resolve()
+
+
 def store_job_media(source_path: str | Path, vault_root: str | Path,
                     job_id: str) -> dict:
     """Copy a rendered file into a private vault using atomic replacement."""
