@@ -57,6 +57,19 @@ class SecurityMiddlewareTests(unittest.TestCase):
         response, _ = self.invoke(self.middleware(max_body_bytes=10), CONTENT_LENGTH="11")
         self.assertEqual(response["status"], "413 Payload Too Large")
 
+    def test_requires_length_for_body_methods(self):
+        for method in ("POST", "PUT", "PATCH"):
+            with self.subTest(method=method):
+                response, _ = self.invoke(self.middleware(), REQUEST_METHOD=method)
+                self.assertEqual(response["status"], "411 Length Required")
+                self.assertEqual(json.loads(response["body"]), {"error": "content_length_required"})
+
+    def test_allows_zero_length_body_when_explicit(self):
+        response, _ = self.invoke(
+            self.middleware(), REQUEST_METHOD="POST", CONTENT_LENGTH="0"
+        )
+        self.assertEqual(response["status"], "200 OK")
+
     def test_overwrites_client_supplied_request_id(self):
         response, env = self.invoke(self.middleware(), HTTP_X_REQUEST_ID="spoofed")
         self.assertEqual(response["status"], "200 OK")
@@ -79,8 +92,10 @@ class SecurityMiddlewareTests(unittest.TestCase):
         self.assertNotIn("Cache-Control", response["headers"])
 
     def test_invalid_limit_is_rejected_at_configuration_time(self):
-        with self.assertRaises(ValueError):
-            self.middleware(max_body_bytes=0)
+        for value in (0, -1, True, 1.5):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    self.middleware(max_body_bytes=value)
 
 
 if __name__ == "__main__":
