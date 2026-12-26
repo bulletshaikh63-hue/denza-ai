@@ -131,3 +131,28 @@ scheduler/cron service.
 is ephemeral; the Instagram publishing adapter still needs a durable,
 authenticated HTTPS media URL; real Instagram/YouTube OAuth and live publishing
 tests are not verified. Do not enable unattended publishing in this deployment.
+
+
+## Production pipeline: 5 agents + 2 judges
+
+The dashboard Brain has an explicit **Use 5 Agents + 2 Judges** opt-in. When
+enabled, the generation pipeline calls Scout, Strategist, Creator, Editor and
+Publisher in sequence, then obtains separate Sentinel and Oracle reviews.
+Both judges must approve before the script proceeds to deterministic QC and
+rendering. Any missing provider response or judge rejection blocks the job.
+The Publisher role creates a delivery plan only; it does not publish. Human
+approval remains required unless the separate Instagram autopilot policy is
+eligible.
+
+The runtime uses the existing Gemini/Groq structured-output provider chain
+(`GEMINI_API_KEY` and/or `GROQ_API_KEY`). The seven calls are separate,
+but the current adapter does not guarantee seven distinct model identities;
+configure provider/model diversity separately before describing the judges as
+independent model vendors. Do not enable the toggle until provider credentials
+are configured. The setting is stored in the account Brain JSON.
+
+Instagram autopilot has its own explicit dashboard opt-in, pause switch, QC
+gate, daily limit and ten-distinct-successful-human-approval learning gate.
+YouTube remains manual-approval-only. A scheduler worker and durable private
+media deployment are still required before unattended scheduled publishing can
+work; the current GitHub Actions runner does not provide persistent media.
