@@ -30,8 +30,9 @@ class OAuthTokenServiceTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         root = Path(self.temp.name)
-        transform = lambda value: bytes(byte ^ 0x5A for byte in value)
-        self.store = OAuthCredentialStore(root / "credentials.db", encrypt=transform, decrypt=transform)
+        transform = lambda value, aad: bytes(byte ^ 0x5A for byte in value) + b'|' + aad
+        untransform = lambda value, aad: bytes(byte ^ 0x5A for byte in value.split(b'|', 1)[0])
+        self.store = OAuthCredentialStore(root / "credentials.db", encrypt=transform, decrypt=untransform)
         self.sessions = SessionRegistry(root / "sessions.db")
         self.adapter = Adapter()
         self.service = OAuthTokenService(self.store, self.sessions, {"google": self.adapter}, refresh_skew_seconds=60)
@@ -78,8 +79,8 @@ class OAuthTokenServiceTests(unittest.TestCase):
         issued = self.sessions.issue("alice")
         broken_store = OAuthCredentialStore(
             self.store.path,
-            encrypt=lambda value: value,
-            decrypt=lambda value: (_ for _ in ()).throw(RuntimeError("kms unavailable")),
+            encrypt=lambda value, aad: value,
+            decrypt=lambda value, aad: (_ for _ in ()).throw(RuntimeError("kms unavailable")),
         )
         service = OAuthTokenService(broken_store, self.sessions, {"google": self.adapter})
         with self.assertRaisesRegex(OAuthTokenServiceError, "local credential and sessions revoked"):
