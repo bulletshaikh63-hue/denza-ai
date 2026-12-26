@@ -5,7 +5,8 @@ platforms, captures streams, downloads URLs, or bypasses account permissions.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+import hashlib
 from pathlib import Path
 from typing import Iterable
 
@@ -21,6 +22,15 @@ class RecordingMetadata:
     status: str
     media_path: str
     authorized: bool
+
+
+def _recording_sha256(path: Path) -> str:
+    """Hash a recording incrementally so large files are not loaded into memory."""
+    digest = hashlib.sha256()
+    with path.open("rb") as media_file:
+        for chunk in iter(lambda: media_file.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def _validated_recording_path(
@@ -71,7 +81,7 @@ def create_recording_clip_drafts(
 ) -> ClipDraftBatch:
     """Create approval-only clip drafts from a completed, authorized recording."""
     path = _validated_recording_path(recording, selected_account_id)
-    return create_clip_drafts(
+    batch = create_clip_drafts(
         path,
         authorized=True,
         transcriber=transcriber,
@@ -84,6 +94,7 @@ def create_recording_clip_drafts(
         max_duration=max_duration,
         limit=limit,
     )
+    return replace(batch, source_sha256=_recording_sha256(path))
 
 
 def render_recording_clip_draft(
@@ -105,6 +116,8 @@ def render_recording_clip_draft(
         raise ValueError("An approval-required recording clip batch is required")
     if batch.source_name != path.name:
         raise ValueError("Clip draft batch does not belong to the selected recording file")
+    if not batch.source_sha256 or batch.source_sha256 != _recording_sha256(path):
+        raise ValueError("Recording content does not match the clip draft batch source")
     return render_approved_candidate(
         path,
         batch,
