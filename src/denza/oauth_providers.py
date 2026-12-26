@@ -118,8 +118,22 @@ class OAuthProviderAdapter:
                     raise OAuthProviderError("Google ID token verifier returned invalid claims")
                 if claims.get("iss") not in {"https://accounts.google.com", "accounts.google.com"}:
                     raise OAuthProviderError("Google ID token issuer invalid")
-                if claims.get("aud") != self.client_id:
+                audience = claims.get("aud")
+                if isinstance(audience, str):
+                    audience_valid = audience == self.client_id
+                elif isinstance(audience, list):
+                    audience_valid = self.client_id in audience and all(
+                        isinstance(item, str) for item in audience
+                    )
+                else:
+                    audience_valid = False
+                if not audience_valid:
                     raise OAuthProviderError("Google ID token audience invalid")
+                authorized_party = claims.get("azp")
+                if authorized_party is not None and authorized_party != self.client_id:
+                    raise OAuthProviderError("Google ID token authorized party invalid")
+                if isinstance(audience, list) and len(audience) > 1 and authorized_party != self.client_id:
+                    raise OAuthProviderError("Google ID token authorized party missing")
                 expiry = claims.get("exp")
                 if isinstance(expiry, bool) or not isinstance(expiry, (int, float)) or expiry <= time.time():
                     raise OAuthProviderError("Google ID token expired or invalid")
