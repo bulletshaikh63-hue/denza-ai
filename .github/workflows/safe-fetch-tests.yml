@@ -9,7 +9,7 @@ on:
     paths:
       - "src/denza/safe_fetch.py"
       - "src/denza/sources.py"
-      - "tests/test_safe_fetch.py"
+      - "tests/test_safe_fetch*.py"
       - ".github/workflows/safe-fetch-tests.yml"
 
 permissions:
@@ -28,7 +28,7 @@ jobs:
           python-version: "3.12"
       - name: Compile source fetch modules
         run: python -m py_compile src/denza/safe_fetch.py src/denza/sources.py
-      - name: Run focused source-fetch tests
+      - name: Run all focused source-fetch tests
         env:
           PYTHONPATH: src
-        run: python -m unittest discover -s tests -p "test_safe_fetch.py" -v
+        run: python -m unittest discover -s tests -p "test_safe_fetch*.py" -v
