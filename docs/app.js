@@ -7,9 +7,9 @@
 
   const DEFAULT_BRAIN = {
     brand_name: 'Denza',
-    page_handle: '@yourpage',
-    niche: 'AI tools and practical tech news for Indian creators',
-    search_query: 'AI tools India technology',
+    page_handle: '',
+    niche: '',
+    search_query: '',
     language: 'hinglish',
     voice: 'en-IN-NeerjaNeural',
     voice_rate: '+8%',
@@ -27,100 +27,6 @@
     auto_post_instagram: false,
   };
 
-  const SAMPLE_JOB = {
-  "id": "denza-sample-01",
-  "is_sample": true,
-  "status": "awaiting_approval",
-  "created_at": "2026-12-24T14:30:00Z",
-  "duration_sec": 42.18,
-  "resolution": "720x1280",
-  "video_url": "assets/sample.mp4",
-  "thumbnail": "assets/sample-cover.jpg",
-  "llm_provider": "demo",
-  "script": {
-    "topic": "UK-India AI partnership update",
-    "headline": "4 UK AI firms partner with India",
-    "hook": "AI world mein ek fresh international deal aayi hai — creators ko kya fayda?",
-    "scenes": [
-      {
-        "narration": "AI world mein ek fresh international deal aayi hai — creators ko kya fayda?",
-        "visual_query": "ai technology abstract",
-        "on_screen": "AI DEAL NEWS"
-      },
-      {
-        "narration": "UK AI Minister ke announcement ke mutabik, chaar British AI companies ne Indian developers ke saath naye partnerships announce kiye hain.",
-        "visual_query": "developers teamwork technology",
-        "on_screen": "4 AI PARTNERSHIPS"
-      },
-      {
-        "narration": "Aise collaborations ka matlab hota hai local developers ko global AI tools aur research tak aur tezi se access mil sakta hai.",
-        "visual_query": "coding laptop screen",
-        "on_screen": "WHAT IT MEANS"
-      },
-      {
-        "narration": "Lekin yaad raho, partnership ka announcement aur ready product mein farq hota hai — real tools ka launch kab hoga woh official update se hi pata chalega.",
-        "visual_query": "tech keynote stage",
-        "on_screen": "KEEP IT REAL"
-      },
-      {
-        "narration": "Aisi honest AI updates aur tools ki jaankari ke liye follow karo aur yeh reel save kar lo.",
-        "visual_query": "smartphone social media",
-        "on_screen": "SAVE & FOLLOW"
-      }
-    ],
-    "caption": "UK ke AI Minister ke announcement ke aadhar par 4 British AI firms aur Indian developers ke partnerships ki quick Hinglish breakdown. Official launch updates ke liye primary sources follow karo.",
-    "hashtags": [
-      "ai",
-      "ainews",
-      "tech",
-      "creators",
-      "hinglish"
-    ],
-    "sources": [
-      "https://news.google.com/"
-    ]
-  },
-  "qc": {
-    "score": 100,
-    "passed": true,
-    "critical": false,
-    "estimated_seconds": 41.6,
-    "word_count": 102,
-    "checks": [
-      {
-        "name": "Hook strength & length",
-        "passed": true,
-        "detail": "14 words — scroll-stopping window mein hai"
-      },
-      {
-        "name": "Scene pacing structure",
-        "passed": true,
-        "detail": "5 scenes — fast visual switching"
-      },
-      {
-        "name": "Duration fit",
-        "passed": true,
-        "detail": "Est. 41.6s (target ~38s)"
-      },
-      {
-        "name": "Policy & false-claim filter",
-        "passed": true,
-        "detail": "Koi banned phrase ya guarantee claim nahi"
-      },
-      {
-        "name": "Originality / anti-repeat",
-        "passed": true,
-        "detail": "Recent posts se distinct hook"
-      },
-      {
-        "name": "Source grounding",
-        "passed": true,
-        "detail": "1 source link attached"
-      }
-    ]
-  }
-};
-
   const state = {
     tab: 'studio',
     filter: 'all',
@@ -129,7 +35,7 @@
     brain: Object.assign({}, DEFAULT_BRAIN),
     bannedList: [],
     settings: loadLS(LS_SETTINGS, { repo: '', branch: 'main', token: '' }),
-    ui: loadLS(LS_UI, { theme: 'dark', hideSample: false }),
+    ui: loadLS(LS_UI, { theme: 'dark' }),
     verified: false,
     lastFocus: null,
     jobsUpdatedAt: null,
@@ -351,7 +257,7 @@
     const hasRepo = Boolean(state.settings.repo || detectRepoFromUrl());
     const live = state.verified && hasTok && hasRepo;
     $('conn-pill').classList.toggle('connected', live);
-    $('conn-label').textContent = live ? 'Connected' : (hasTok ? 'Token saved' : 'Demo mode');
+    $('conn-label').textContent = live ? 'Connected' : (hasTok ? 'Token saved' : 'Not connected');
 
     $('chk-repo').classList.toggle('done', hasRepo);
     $('chk-token').classList.toggle('done', hasTok);
@@ -499,11 +405,7 @@
     } catch (_) { return iso; }
   }
 
-  function getDisplayJobs() {
-    const all = state.jobs.slice();
-    if (!state.ui.hideSample) all.push(SAMPLE_JOB);
-    return all;
-  }
+  function getDisplayJobs() { return state.jobs.slice(); }
 
   function renderInsights(jobs) {
     const days = [];
@@ -531,15 +433,14 @@
     renderInsights(state.jobs);
     const jobs = getDisplayJobs();
     const realJobs = state.jobs;
-    $('stat-total').textContent = realJobs.length || (state.ui.hideSample ? '0' : '1 (sample)');
+    $('stat-total').textContent = realJobs.length;
     $('stat-review').textContent = realJobs.filter(function (j) { return j.status === 'awaiting_approval'; }).length;
     $('stat-done').textContent = realJobs.filter(function (j) { return j.status === 'approved' || j.status === 'posted'; }).length;
     const scores = realJobs.map(function (j) { return j.qc && j.qc.score; }).filter(function (n) { return typeof n === 'number'; });
-    $('stat-qc').textContent = scores.length ? Math.round(scores.reduce(function (a, b) { return a + b; }, 0) / scores.length) : (state.ui.hideSample ? '—' : '100*');
+    $('stat-qc').textContent = scores.length ? Math.round(scores.reduce(function (a, b) { return a + b; }, 0) / scores.length) : '—';
 
-    const synLabel = state.jobsUpdatedAt ? ('Last sync: ' + formatDate(state.jobsUpdatedAt)) : 'Sample preview active — live runs ka data yahan aayega.';
+    const synLabel = state.jobsUpdatedAt ? ('Last sync: ' + formatDate(state.jobsUpdatedAt)) : 'No live sync yet — connect your DENZA backend.';
     $('sync-time-label').textContent = synLabel;
-    $('sample-banner').hidden = state.ui.hideSample;
 
     const filtered = jobs.filter(function (j) {
       if (state.filter === 'review' && j.status !== 'awaiting_approval') return false;
@@ -607,19 +508,7 @@
     });
   });
   $('job-search').addEventListener('input', function (e) { state.search = e.target.value || ''; renderJobs(); });
-  $('hide-sample-btn').addEventListener('click', function () {
-    state.ui.hideSample = true;
-    saveLS(LS_UI, state.ui);
-    renderJobs();
-    toast('Sample card hide ho gaya.', 'Show again', function () {
-      state.ui.hideSample = false; saveLS(LS_UI, state.ui); renderJobs();
-    });
-  });
-
-  function findJob(id) {
-    if (id === SAMPLE_JOB.id) return SAMPLE_JOB;
-    return state.jobs.find(function (j) { return j.id === id; });
-  }
+  function findJob(id) { return state.jobs.find(function (j) { return j.id === id; }); }
 
   $('jobs-list').addEventListener('click', function (e) {
     const playBtn = e.target.closest('[data-play]');
