@@ -53,10 +53,11 @@ class PrivateMediaStoreTests(unittest.TestCase):
         handle, metadata = self.store.open_verified("acct_one", item["id"])
         self.addCleanup(handle.close)
         self.assertEqual(metadata["size"], len(b"streamed-private-video"))
-        self.assertEqual(handle.read(8), b"streamed")
-        self.assertEqual(handle.read(), b"-private-video")
         blob = self.root / "private" / "acct_one" / item["id"]
+        # Mutating the vault after open_verified returns must not alter the
+        # already-verified response snapshot.
         blob.write_bytes(b"tampered")
+        self.assertEqual(handle.read(), b"streamed-private-video")
         with self.assertRaises(OSError):
             self.store.open_verified("acct_one", item["id"])
 
