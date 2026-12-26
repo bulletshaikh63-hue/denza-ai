@@ -710,3 +710,30 @@ test('repository writer preserves Unicode JSON content during base64 encoding', 
   await write('docs/unicode.json', original, 'unicode content');
   assert.equal(Buffer.from(payload.content, 'base64').toString('utf8'), original);
 });
+
+
+function getHtmlEscaper() {
+  const start = app.indexOf('  function esc(str) {');
+  const end = app.indexOf('  function safeMediaUrl', start);
+  assert.ok(start >= 0 && end > start, 'HTML escaping helper should be present');
+  return require('node:vm').runInNewContext(app.slice(start, end) + '\\nesc;', {});
+}
+
+test('HTML escaping helper encodes all markup-sensitive characters', () => {
+  const input = "<tag attr=\\"x\\">" + String.fromCharCode(39) + "&";
+  assert.equal(getHtmlEscaper()(input), '&lt;tag attr=&quot;x&quot;&gt;&#39;&amp;');
+});
+
+test('HTML escaping helper preserves ordinary text', () => {
+  assert.equal(getHtmlEscaper()('Denza AI 2026'), 'Denza AI 2026');
+});
+
+test('HTML escaping helper converts nullish values to empty text', () => {
+  const esc = getHtmlEscaper();
+  assert.equal(esc(null), '');
+  assert.equal(esc(undefined), '');
+});
+
+test('HTML escaping helper stringifies numbers safely', () => {
+  assert.equal(getHtmlEscaper()(42), '42');
+});
