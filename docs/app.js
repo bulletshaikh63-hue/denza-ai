@@ -204,7 +204,8 @@
     state.lastFocus = document.activeElement;
     const m = $(id);
     m.hidden = false;
-    const focusable = m.querySelector('input, button');
+    document.body.classList.add('modal-open');
+    const focusable = m.querySelector('input:not([disabled]), button:not([disabled]), a[href], select:not([disabled]), textarea:not([disabled])');
     if (focusable) setTimeout(function () { focusable.focus(); }, 20);
   }
 
@@ -213,8 +214,24 @@
     const vid = m.querySelector('video');
     if (vid) { try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (_) {} }
     m.hidden = true;
+    if (!document.querySelector('.modal-backdrop:not([hidden])')) document.body.classList.remove('modal-open');
     if (state.lastFocus && state.lastFocus.focus) state.lastFocus.focus();
   }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab') return;
+    const modal = document.querySelector('.modal-backdrop:not([hidden])');
+    if (!modal) return;
+    const items = Array.from(modal.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+      .filter(function (el) { return el.offsetParent !== null; });
+    if (!items.length) { e.preventDefault(); return; }
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+      e.preventDefault(); last.focus();
+    } else if (!e.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) {
+      e.preventDefault(); first.focus();
+    }
+  });
 
   document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
     btn.addEventListener('click', function () { closeModal(btn.closest('.modal-backdrop')); });
