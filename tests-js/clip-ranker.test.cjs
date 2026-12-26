@@ -64,3 +64,12 @@ test('rejects oversized transcript inputs before ranking', () => {
   const words = Array.from({ length: 5001 }, (_, i) => ({ text: 'word', start: i, end: i + 1 }));
   assert.throws(() => rankTranscriptWindows(words, 10, 30, []), /5000-word processing limit/);
 });
+
+
+test('rejects transcript rows containing more than 5000 total words', () => {
+  const oversizedText = Array.from({ length: 5001 }, () => 'token').join(' ');
+  assert.throws(
+    () => rankTranscriptWindows([{ text: oversizedText, start: 0, end: 20 }], 10, 30, []),
+    /5000-word processing limit/
+  );
+});
