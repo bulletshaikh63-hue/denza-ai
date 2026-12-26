@@ -7,6 +7,7 @@ are never accepted. Secrets remain in the host's secret manager/environment.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import time
 from typing import Callable, Mapping
 from urllib.parse import urlencode
 
@@ -41,7 +42,7 @@ class OAuthProviderAdapter:
     def __init__(
         self, provider: str, *, client_id: str, client_secret: str,
         redirect_uri: str, account_mapper: Callable[[str, str, str | None], str],
-        http_session, timeout_seconds: int = 20,
+        http_session, identity_verifier: Callable, timeout_seconds: int = 20,
     ):
         if provider not in _PROVIDER_CONFIG:
             raise ValueError("unsupported OAuth provider")
@@ -49,8 +50,8 @@ class OAuthProviderAdapter:
                             ("redirect_uri", redirect_uri)):
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} is required")
-        if not callable(account_mapper) or not callable(getattr(http_session, "post", None)) or not callable(getattr(http_session, "get", None)):
-            raise TypeError("account mapper and HTTP session are required")
+        if not callable(account_mapper) or not callable(identity_verifier) or not callable(getattr(http_session, "post", None)) or not callable(getattr(http_session, "get", None)):
+            raise TypeError("account mapper, identity verifier, and HTTP session are required")
         if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int) or not 1 <= timeout_seconds <= 60:
             raise ValueError("timeout_seconds must be between 1 and 60")
         self.provider = provider
@@ -58,6 +59,7 @@ class OAuthProviderAdapter:
         self.client_secret = client_secret.strip()
         self.redirect_uri = redirect_uri.strip()
         self.account_mapper = account_mapper
+        self.identity_verifier = identity_verifier
         self.http = http_session
         self.timeout = timeout_seconds
         self.config = _PROVIDER_CONFIG[provider]
@@ -103,6 +105,41 @@ class OAuthProviderAdapter:
             raise OAuthProviderError("provider exchange or identity verification failed") from exc
         if not isinstance(identity, Mapping):
             raise OAuthProviderError("provider identity response malformed")
+        # Provider-specific verification is mandatory. The Google callback
+        # validates JWT signature via Google's JWKS, issuer, audience and exp.
+        # The Meta callback validates debug_token app_id, is_valid, user_id and exp.
+        try:
+            if self.provider == "google":
+                id_token = token_data.get("id_token")
+                if not isinstance(id_token, str) or not id_token:
+                    raise OAuthProviderError("Google ID token missing")
+                claims = self.identity_verifier(id_token, self.client_id)
+                if not isinstance(claims, Mapping):
+                    raise OAuthProviderError("Google ID token verifier returned invalid claims")
+                if claims.get("iss") not in {"https://accounts.google.com", "accounts.google.com"}:
+                    raise OAuthProviderError("Google ID token issuer invalid")
+                if claims.get("aud") != self.client_id:
+                    raise OAuthProviderError("Google ID token audience invalid")
+                expiry = claims.get("exp")
+                if isinstance(expiry, bool) or not isinstance(expiry, (int, float)) or expiry <= time.time():
+                    raise OAuthProviderError("Google ID token expired or invalid")
+                if claims.get("sub") != identity.get("sub"):
+                    raise OAuthProviderError("Google ID token subject mismatch")
+            else:
+                token_info = self.identity_verifier(access_token, identity, self.client_id)
+                if not isinstance(token_info, Mapping) or token_info.get("is_valid") is not True:
+                    raise OAuthProviderError("Meta access token is invalid")
+                if token_info.get("app_id") != self.client_id:
+                    raise OAuthProviderError("Meta access token belongs to another app")
+                if str(token_info.get("user_id")) != str(identity.get("id")):
+                    raise OAuthProviderError("Meta access token user mismatch")
+                expires_at = token_info.get("expires_at")
+                if isinstance(expires_at, bool) or not isinstance(expires_at, (int, float)) or (expires_at and expires_at <= time.time()):
+                    raise OAuthProviderError("Meta access token expired or invalid")
+        except OAuthProviderError:
+            raise
+        except Exception as exc:
+            raise OAuthProviderError("provider cryptographic/token verification failed") from exc
         subject = identity.get(self.config["subject_field"])
         email = identity.get(self.config["email_field"])
         if not isinstance(subject, str) or not subject.strip() or len(subject) > 256:
