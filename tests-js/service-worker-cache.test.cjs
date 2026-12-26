@@ -172,3 +172,9 @@ test('service worker returns the fresh network response when navigation succeeds
   });
   assert.equal(await responsePromise, freshPage);
 });
+
+
+test('service worker applies private and no-store directives case-insensitively', async () => {
+  assert.equal(await dispatchStaticFetch('PrIvAtE, max-age=60'), 0);
+  assert.equal(await dispatchStaticFetch('max-age=0, No-StOrE'), 0);
+});
