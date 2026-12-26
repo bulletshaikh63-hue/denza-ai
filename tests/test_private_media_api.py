@@ -167,6 +167,36 @@ class PrivateMediaAPITests(unittest.TestCase):
             self.assertEqual(downloaded, body)
             self.assertEqual(download_response["headers"]["Content-Length"], str(len(body)))
 
+    def test_large_vault_download_yields_bounded_chunks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            limit = 3 * 1024 * 1024
+            store = PrivateMediaStore(Path(directory) / "vault", max_bytes=limit)
+            api = PrivateMediaAPI(store=store, authenticate=lambda environ: "alice")
+            body = (b"0123456789abcdef" * ((2 * 1024 * 1024 + 13) // 16 + 1))[:2 * 1024 * 1024 + 13]
+            upload_response = {}
+            created = b"".join(api(
+                {
+                    "REQUEST_METHOD": "POST", "PATH_INFO": "/api/private-media",
+                    "CONTENT_LENGTH": str(len(body)), "CONTENT_TYPE": "video/mp4",
+                    "wsgi.input": io.BytesIO(body),
+                },
+                lambda status, headers: upload_response.update(status=status),
+            ))
+            self.assertTrue(upload_response["status"].startswith("201"))
+            media_id = json.loads(created)["id"]
+
+            download_response = {}
+            chunks = api(
+                {"REQUEST_METHOD": "GET", "PATH_INFO": "/api/private-media/" + media_id},
+                lambda status, headers: download_response.update(status=status),
+            )
+            self.assertTrue(download_response["status"].startswith("200"))
+            received = bytearray()
+            for chunk in chunks:
+                self.assertLessEqual(len(chunk), 1024 * 1024)
+                received.extend(chunk)
+            self.assertEqual(bytes(received), body)
+
     def test_upload_reads_request_in_bounded_chunks(self):
         class TrackingStream(io.BytesIO):
             def __init__(self, value):
