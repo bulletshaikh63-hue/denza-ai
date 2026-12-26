@@ -637,18 +637,24 @@
   });
 
   function openVideoModal(job) {
-    if (!job || !job.video_url) {
-      toast('Yeh reel private worker storage mein hai. Authenticated preview service abhi connect nahi hai.', 'Private media');
+    if (!job) return;
+    const mediaUrl = job.video_url || (job.id && !job.is_sample
+      ? '/api/media/' + encodeURIComponent(job.id) : '');
+    if (!mediaUrl) {
+      toast('Private preview ke liye authenticated DENZA media backend connect hona chahiye.', 'Private media');
       return;
     }
     $('video-modal-title').textContent = (job.script && job.script.headline) || 'Reel Preview';
     const v = $('preview-video');
-    v.src = job.video_url || '';
+    v.onerror = function () {
+      toast('Private preview unavailable: same-origin backend, login, account access aur persistent media storage verify karo.', 'Private media');
+    };
+    v.src = mediaUrl;
     const actions = $('video-modal-actions');
     actions.innerHTML = '';
     const dl = document.createElement('a');
     dl.className = 'btn btn-ghost btn-sm';
-    dl.href = job.video_url || '';
+    dl.href = mediaUrl;
     dl.target = '_blank';
     dl.rel = 'noopener';
     dl.textContent = 'Open / Download MP4';
