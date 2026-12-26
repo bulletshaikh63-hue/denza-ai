@@ -14,9 +14,20 @@ class PrivateMediaAPI:
                  max_upload_bytes: int | None = None):
         if not callable(authenticate):
             raise TypeError("authenticate callback is required")
+        store_limit = getattr(store, "max_bytes", None)
+        if isinstance(store_limit, bool) or not isinstance(store_limit, int) or store_limit <= 0:
+            raise ValueError("store must expose a positive integer max_bytes")
+        if max_upload_bytes is None:
+            upload_limit = store_limit
+        else:
+            if isinstance(max_upload_bytes, bool) or not isinstance(max_upload_bytes, int) or max_upload_bytes <= 0:
+                raise ValueError("max_upload_bytes must be a positive integer")
+            if max_upload_bytes > store_limit:
+                raise ValueError("max_upload_bytes cannot exceed the storage limit")
+            upload_limit = max_upload_bytes
         self.store = store
         self.authenticate = authenticate
-        self.max_upload_bytes = max_upload_bytes or store.max_bytes
+        self.max_upload_bytes = upload_limit
 
     @staticmethod
     def _respond(start_response, status, payload=b"", content_type="application/json"):
@@ -50,18 +61,25 @@ class PrivateMediaAPI:
         prefix = "/api/private-media"
         if path == prefix and method == "POST":
             try:
-                length = int(environ.get("CONTENT_LENGTH") or "0")
-            except ValueError:
-                length = -1
-            if length <= 0 or length > self.max_upload_bytes:
+                raw_length = environ.get("CONTENT_LENGTH") or "0"
+                length = int(raw_length)
+                if length < 0:
+                    raise ValueError
+            except (TypeError, ValueError):
+                return self._respond(start_response, "400 Bad Request",
+                                     self._json({"error": "invalid content length"}))
+            if length == 0:
+                return self._respond(start_response, "400 Bad Request",
+                                     self._json({"error": "empty upload"}))
+            if length > self.max_upload_bytes:
                 return self._respond(start_response, "413 Content Too Large",
-                                     self._json({"error": "invalid upload size"}))
+                                     self._json({"error": "upload exceeds size limit"}))
             stream = environ.get("wsgi.input")
             if stream is None:
                 return self._respond(start_response, "400 Bad Request",
                                      self._json({"error": "missing body"}))
             data = stream.read(length)
-            if len(data) != length:
+            if not isinstance(data, bytes) or len(data) != length:
                 return self._respond(start_response, "400 Bad Request",
                                      self._json({"error": "incomplete body"}))
             try:
