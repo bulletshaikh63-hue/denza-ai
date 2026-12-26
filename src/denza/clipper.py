@@ -63,7 +63,7 @@ def _heuristic_score(text: str, duration: float, target_terms: tuple[str, ...]) 
     reasons = []
     score = 45.0
     hook_terms = ("why", "how", "mistake", "secret", "stop", "because", "here's", "dekho", "kyun", "kaise")
-    if any(re.search(r"\\b" + re.escape(term) + r"\\b", lower) for term in hook_terms):
+    if any(re.search(r"\b" + re.escape(term) + r"\b", lower) for term in hook_terms):
         score += 12
         reasons.append("opening contains a hook cue")
     if "?" in text[:120]:
@@ -72,7 +72,7 @@ def _heuristic_score(text: str, duration: float, target_terms: tuple[str, ...]) 
     if any(term.lower() in lower for term in target_terms if term.strip()):
         score += 10
         reasons.append("matches configured topic terms")
-    if re.search(r"\\b(so|therefore|isliye|matlab|because|result)\\b", lower):
+    if re.search(r"\b(so|therefore|isliye|matlab|because|result)\b", lower):
         score += 7
         reasons.append("contains an explanation or transition")
     if re.search(r"[.!?][\"')\]]*$", text.strip()):
