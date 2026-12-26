@@ -110,7 +110,7 @@ test('service worker never caches authenticated API or private no-store response
   assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/);
   assert.match(sw, /Cache-Control/);
   assert.match(sw, /no-store\\|no-cache\\|private/);
-  assert.match(sw, /max-age\s*=\s*0/);
+  assert.match(sw, /max-age\\s*=\\s*0/);
   assert.match(sw, /res\.ok && res\.type !== 'opaque'/);
 });
 
