@@ -16,6 +16,7 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (e.request.headers && (e.request.headers.has('Authorization') || e.request.headers.has('Cookie') || e.request.headers.has('Range'))) return;
   // Never cache authenticated API/media responses: they may contain account-private content.
   if (url.pathname.startsWith('/api/')) return;
   // Network-first for the app shell and live JSON so updates are not hidden by stale cached code.
