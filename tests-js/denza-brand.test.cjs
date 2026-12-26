@@ -66,3 +66,10 @@ test('GitHub API requests have a finite timeout and actionable timeout feedback'
   assert.match(app, /GitHub request timed out after 30 seconds/);
   assert.match(app, /if \(timeoutId !== null\) clearTimeout\(timeoutId\)/);
 });
+
+
+test('GitHub API permission, missing-resource, and rate-limit errors are actionable', () => {
+  assert.match(app, /GitHub API rate limit reached/);
+  assert.match(app, /Repository Contents\/Actions permissions/);
+  assert.match(app, /GitHub resource nahi mila/);
+});
