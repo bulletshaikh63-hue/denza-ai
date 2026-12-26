@@ -1,0 +1,50 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from denza.reference_url import validate_reference_video_url
+
+
+class ReferenceUrlTests(unittest.TestCase):
+    def test_accepts_supported_public_video_urls(self):
+        cases = [
+            "https://www.instagram.com/reel/ABC123/",
+            "https://www.youtube.com/shorts/abcdef12345",
+            "https://youtu.be/abcdef12345",
+            "https://www.youtube.com/watch?v=abcdef12345",
+        ]
+        for value in cases:
+            with self.subTest(value=value):
+                self.assertEqual(validate_reference_video_url(value), value)
+
+    def test_rejects_non_https_and_untrusted_hosts(self):
+        for value in [
+            "http://www.instagram.com/reel/ABC123/",
+            "https://evil.example/reel/ABC123",
+            "https://instagram.com.evil.example/reel/ABC123",
+            "https://127.0.0.1/reel/ABC123",
+            "https://localhost/reel/ABC123",
+        ]:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_reference_video_url(value)
+
+    def test_rejects_credentials_ports_and_unsupported_paths(self):
+        for value in [
+            "https://user:pass@instagram.com/reel/ABC123/",
+            "https://instagram.com:8443/reel/ABC123/",
+            "https://instagram.com/accounts/login/",
+            "https://youtube.com/channel/UC123",
+            "https://youtu.be/short",
+        ]:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_reference_video_url(value)
+
+    def test_rejects_malformed_and_oversized_values(self):
+        for value in ["", "not a url", "https://[broken", "https://" + "a" * 2050]:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_reference_video_url(value)
+
+
+if __name__ == "__main__":
+    unittest.main()
