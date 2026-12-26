@@ -804,3 +804,58 @@ test('UI settings loader preserves theme preferences without applying repo migra
 test('toast notifications are exposed through an accessible status region', () => {
   assert.match(html, /id="toast-region" role="status" aria-live="polite" aria-atomic="true"/);
 });
+
+
+test('media URL helper resolves relative media paths against the dashboard origin', () => {
+  assert.equal(getSafeMediaUrl()('/media/preview.mp4'), 'https://denza.example/media/preview.mp4');
+});
+
+test('settings loader does not mutate the caller fallback object', () => {
+  const fallback = { repo: '', branch: 'main', token: '' };
+  const before = JSON.stringify(fallback);
+  const { load } = getLoadSettings(null);
+  load('denza_settings_v1', fallback);
+  assert.equal(JSON.stringify(fallback), before);
+});
+
+test('settings saver ignores circular values without crashing the dashboard', () => {
+  const save = getSaveSettings({ setItem() { throw new Error('should not be reached'); } });
+  const circular = {};
+  circular.self = circular;
+  assert.doesNotThrow(() => save('denza_settings_v1', circular));
+});
+
+test('GitHub request clears its timeout after an aborted request', async () => {
+  let cleared = false;
+  const api = getGitHubRequest(async () => {
+    const error = new Error('aborted');
+    error.name = 'AbortError';
+    throw error;
+  }, {
+    setTimeout: () => 88,
+    clearTimeout: (id) => { cleared = id === 88; }
+  });
+  await assert.rejects(api.ghRequest('/abort'), /timed out after 30 seconds/);
+  assert.equal(cleared, true);
+});
+
+test('repository writer does not retry a second concurrent conflict', async () => {
+  let puts = 0;
+  let gets = 0;
+  const write = getRepositoryWriter(async (_url, options) => {
+    if (options.method === 'GET') return githubResponse(200, { sha: 'sha-' + (++gets) });
+    puts += 1;
+    return githubResponse(409, { message: 'still conflicting' });
+  });
+  await assert.rejects(write('docs/always-conflict.json', '{}', 'conflict'), /still conflicting/);
+  assert.equal(gets, 2);
+  assert.equal(puts, 2);
+});
+
+test('all dashboard dialogs declare modal semantics and accessible names', () => {
+  const dialogs = Array.from(html.matchAll(/<div class="modal" role="dialog" aria-modal="true" aria-labelledby="([^"]+)"/g));
+  assert.ok(dialogs.length >= 2);
+  for (const dialog of dialogs) {
+    assert.match(html, new RegExp('id="' + dialog[1] + '"'));
+  }
+});
