@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from typing import Callable
 
 from .media_storage import PrivateMediaStore
@@ -78,19 +80,42 @@ class PrivateMediaAPI:
             if stream is None:
                 return self._respond(start_response, "400 Bad Request",
                                      self._json({"error": "missing body"}))
-            data = stream.read(length)
-            if not isinstance(data, bytes) or len(data) != length:
-                return self._respond(start_response, "400 Bad Request",
-                                     self._json({"error": "incomplete body"}))
+            temporary_path = None
             try:
-                record = self.store.put(
-                    account_id, data,
+                # Spool the bounded request body to a private temporary file;
+                # never hold an entire video in the WSGI worker's RAM.
+                with tempfile.NamedTemporaryFile(prefix="denza-upload-", suffix=".tmp", delete=False) as temporary:
+                    temporary_path = temporary.name
+                    remaining = length
+                    while remaining:
+                        chunk = stream.read(min(1024 * 1024, remaining))
+                        if not isinstance(chunk, bytes) or not chunk:
+                            return self._respond(start_response, "400 Bad Request",
+                                                 self._json({"error": "incomplete body"}))
+                        if len(chunk) > remaining:
+                            return self._respond(start_response, "400 Bad Request",
+                                                 self._json({"error": "invalid body stream"}))
+                        temporary.write(chunk)
+                        remaining -= len(chunk)
+                    temporary.flush()
+                    os.fsync(temporary.fileno())
+                record = self.store.put_file(
+                    account_id, temporary_path,
                     filename=environ.get("HTTP_X_FILENAME", "media"),
                     content_type=environ.get("CONTENT_TYPE", "application/octet-stream"),
                 )
             except (TypeError, ValueError):
                 return self._respond(start_response, "400 Bad Request",
                                      self._json({"error": "invalid media"}))
+            except OSError:
+                return self._respond(start_response, "500 Internal Server Error",
+                                     self._json({"error": "media storage unavailable"}))
+            finally:
+                if temporary_path:
+                    try:
+                        os.unlink(temporary_path)
+                    except FileNotFoundError:
+                        pass
             return self._respond(start_response, "201 Created", self._json(record))
 
         if not path.startswith(prefix + "/"):
