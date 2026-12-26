@@ -311,12 +311,23 @@
     const method = options.method || 'GET';
     const headers = ghHeaders();
     if (options.body) headers['Content-Type'] = 'application/json';
-    const resp = await fetch('https://api.github.com' + path, {
-      method: method,
-      headers: headers,
-      body: options.body ? JSON.stringify(options.body) : undefined,
-      cache: 'no-store',
-    });
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(function () { controller.abort(); }, 30000) : null;
+    let resp;
+    try {
+      resp = await fetch('https://api.github.com' + path, {
+        method: method,
+        headers: headers,
+        body: options.body ? JSON.stringify(options.body) : undefined,
+        cache: 'no-store',
+        signal: controller ? controller.signal : undefined,
+      });
+    } catch (fetchError) {
+      if (fetchError && fetchError.name === 'AbortError') throw new Error('GitHub request timed out after 30 seconds. Network check karke retry karo.');
+      throw fetchError;
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+    }
     let data = {};
     try { data = await resp.json(); } catch (_) {}
     if (!resp.ok) {
