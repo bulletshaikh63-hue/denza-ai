@@ -82,8 +82,16 @@ class OAuthStateRegistry:
         return state, nonce
 
     def create(self, browser_session_id: str) -> str:
-        """Compatibility helper for non-OIDC OAuth providers that need state only."""
-        state, _nonce = self.create_login(browser_session_id)
+        """Create state-only transaction for OAuth providers without OIDC nonce."""
+        browser_digest = self._hash(browser_session_id)
+        state = secrets.token_urlsafe(32)
+        now = int(self.clock())
+        with self._connection() as db:
+            db.execute("DELETE FROM oauth_states WHERE expires_at <= ?", (now,))
+            db.execute(
+                "INSERT INTO oauth_states(state_digest, browser_digest, expires_at, nonce_digest) VALUES (?, ?, ?, NULL)",
+                (self._hash(state), browser_digest, now + self.ttl_seconds),
+            )
         return state
 
     def consume(self, state: str, browser_session_id: str, *, nonce: str | None = None) -> bool:
