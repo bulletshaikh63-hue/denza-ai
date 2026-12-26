@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from denza.media_storage import PrivateMediaStore
 from denza.recording_clips import (
     RecordingMetadata,
+    RecordingReferenceRegistry,
     create_recording_clip_drafts,
     persist_completed_recording,
     render_recording_clip_draft,
@@ -22,6 +23,7 @@ class RecordingClipTests(unittest.TestCase):
         self.media = self.root / "completed-stream.mp4"
         self.media.write_bytes(b"authorized recording")
         self.store = PrivateMediaStore(self.root / "vault", max_bytes=1024)
+        self.registry = RecordingReferenceRegistry(self.root / "vault" / "recordings.sqlite3")
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -49,7 +51,8 @@ class RecordingClipTests(unittest.TestCase):
 
     def test_persist_and_restore_recording_through_private_vault(self):
         reference = persist_completed_recording(
-            self.metadata(), selected_account_id="page-1", media_store=self.store
+            self.metadata(), selected_account_id="page-1", media_store=self.store,
+            reference_registry=self.registry
         )
         restored = restore_stored_recording(
             reference, selected_account_id="page-1", media_store=self.store,
@@ -78,6 +81,33 @@ class RecordingClipTests(unittest.TestCase):
                 media_store=self.store,
             )
         self.assertEqual(list((self.root / "vault").iterdir()), [])
+
+
+    def test_registry_reopens_and_scopes_recording_reference_by_account(self):
+        reference = persist_completed_recording(
+            self.metadata(), selected_account_id="page-1", media_store=self.store,
+            reference_registry=self.registry,
+        )
+        reopened = RecordingReferenceRegistry(self.root / "vault" / "recordings.sqlite3")
+        stored = reopened.get("rec-1", selected_account_id="page-1")
+        self.assertEqual(stored, reference)
+        with self.assertRaises(KeyError):
+            reopened.get("rec-1", selected_account_id="page-2")
+
+    def test_duplicate_recording_reference_rolls_back_new_media_blob(self):
+        persist_completed_recording(
+            self.metadata(), selected_account_id="page-1", media_store=self.store,
+            reference_registry=self.registry,
+        )
+        account_dir = self.root / "vault" / "page-1"
+        before = {p.name for p in account_dir.iterdir() if not p.name.startswith(".")}
+        with self.assertRaises(Exception):
+            persist_completed_recording(
+                self.metadata(), selected_account_id="page-1", media_store=self.store,
+                reference_registry=self.registry,
+            )
+        after = {p.name for p in account_dir.iterdir() if not p.name.startswith(".")}
+        self.assertEqual(after, before)
 
     def test_creates_approval_only_drafts_for_completed_recording(self):
         batch = self.make_batch()
