@@ -244,22 +244,27 @@ class PrivateMediaStore:
             raise KeyError("media not found for this account") from exc
         if metadata.get("account_id") != account or metadata.get("id") != key:
             raise PermissionError("media ownership check failed")
-        handle = blob_path.open("rb")
+        # Deliver a verified snapshot, not the mutable vault inode. Hashing the
+        # source and then rewinding the same file leaves a TOCTOU window if the
+        # blob changes between verification and response iteration.
+        verified = tempfile.SpooledTemporaryFile(max_size=1024 * 1024, mode="w+b")
         digest = hashlib.sha256()
         size = 0
         try:
-            while True:
-                chunk = handle.read(1024 * 1024)
-                if not chunk:
-                    break
-                size += len(chunk)
-                digest.update(chunk)
+            with blob_path.open("rb") as source:
+                while True:
+                    chunk = source.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    size += len(chunk)
+                    digest.update(chunk)
+                    verified.write(chunk)
             if size != metadata.get("size") or digest.hexdigest() != metadata.get("sha256"):
                 raise IOError("media integrity check failed")
-            handle.seek(0)
-            return handle, dict(metadata, private=True)
+            verified.seek(0)
+            return verified, dict(metadata, private=True)
         except Exception:
-            handle.close()
+            verified.close()
             raise
 
     def get(self, account_id: str, media_id: str) -> tuple[bytes, dict[str, Any]]:
