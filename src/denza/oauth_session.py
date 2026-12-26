@@ -60,6 +60,13 @@ class OAuthStateRegistry:
             raise
         finally:
             db.close()
+            for suffix in ("", "-wal", "-shm"):
+                sidecar = Path(str(self.path) + suffix)
+                if sidecar.exists():
+                    try:
+                        sidecar.chmod(0o600)
+                    except OSError:
+                        pass
 
     @staticmethod
     def _hash(value: str) -> str:
