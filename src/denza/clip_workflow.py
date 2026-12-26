@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, Mapping, Any
+from typing import Iterable
 
 from .clipper import ClipCandidate, SemanticJudge, rank_clip_candidates
 from .transcription import Transcriber, transcribe_authorized_media
@@ -73,8 +73,12 @@ def render_approved_candidate(
     height: int = 1920,
 ) -> dict:
     """Render one selected draft only after explicit human approval."""
-    if not approved:
+    if approved is not True:
         raise PermissionError("Clip must be explicitly approved before rendering")
+    if not isinstance(batch, ClipDraftBatch):
+        raise TypeError("A validated clip draft batch is required")
+    if isinstance(candidate_index, bool) or not isinstance(candidate_index, int):
+        raise TypeError("candidate_index must be an integer")
     if candidate_index < 0 or candidate_index >= len(batch.candidates):
         raise IndexError("Selected clip candidate does not exist")
     from .clip_render import render_authorized_clip

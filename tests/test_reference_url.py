@@ -18,6 +18,43 @@ class ReferenceUrlTests(unittest.TestCase):
             with self.subTest(value=value):
                 self.assertEqual(validate_reference_video_url(value), value)
 
+    def test_watch_url_keeps_only_one_valid_video_id(self):
+        self.assertEqual(
+            validate_reference_video_url(
+                "https://www.youtube.com/watch?feature=share&v=abcdef12345&utm_source=test"
+            ),
+            "https://www.youtube.com/watch?v=abcdef12345",
+        )
+
+    def test_rejects_watch_urls_without_one_valid_video_id(self):
+        cases = [
+            "https://youtube.com/watch",
+            "https://youtube.com/watch?v=",
+            "https://youtube.com/watch?v=short",
+            "https://youtube.com/watch?v=abcdef12345&v=ghijkl67890",
+            "https://youtube.com/watch?v=abcdef12345&broken",
+        ]
+        for value in cases:
+            with self.subTest(value=value), self.assertRaises(ValueError):
+                validate_reference_video_url(value)
+
+    def test_strips_tracking_query_from_non_watch_urls(self):
+        self.assertEqual(
+            validate_reference_video_url(
+                "https://www.instagram.com/reel/ABC123/?igsh=tracking"
+            ),
+            "https://www.instagram.com/reel/ABC123/",
+        )
+
+    def test_rejects_control_characters_before_url_parsing(self):
+        for value in [
+            "https://www.youtube.com/shorts/abc\ndef12345",
+            "https://www.youtube.com/watch?v=abcdef12345\t&x=1",
+            "https://www.instagram.com/reel/ABC123/\x7f",
+        ]:
+            with self.subTest(value=repr(value)), self.assertRaises(ValueError):
+                validate_reference_video_url(value)
+
     def test_rejects_non_https_and_untrusted_hosts(self):
         for value in [
             "http://www.instagram.com/reel/ABC123/",

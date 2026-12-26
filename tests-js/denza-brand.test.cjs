@@ -31,7 +31,7 @@ test('Reel previews stay in DENZA; Telegram is text-only', () => {
 
 
 test('GitHub access tokens are session-only and reduced-motion is respected', () => {
-  assert.match(app, /if \(key === LS_SETTINGS && Object\.prototype\.hasOwnProperty\.call\(value, 'token'\)\)\s*\{\s*delete value\.token;/);
+  assert.match(app, /if \(key === LS_SETTINGS\) \{\s*[\s\S]*?hasOwnProperty\.call\(value, 'token'\)\) delete value\.token;/);
   assert.match(app, /if \(key === LS_SETTINGS\) delete value\.token/);
   assert.match(app, /prefers-reduced-motion: reduce/);
   assert.match(app, /behavior: reduceMotion \? 'auto' : 'smooth'/);
@@ -93,7 +93,7 @@ test('service worker refreshes app shell assets before using offline cache', () 
   assert.match(sw, /denza-shell-v6-static-only/);
   assert.ok(sw.includes("const isAppShell = /\\/(?:app\\.js|styles\\.css)$/"));
   assert.match(sw, /url\.pathname\.includes\('\/data\/'\) \|\| isAppShell/);
-  assert.match(sw, /fetch\(e\.request\)\.catch\(\(\) => caches\.match\(e\.request\)\)/);
+  assert.match(sw, /fetch\(e\.request\)\.catch\(\(\) => caches\.match\(e\.request\)\.then\(\(cached\) => cached \|\|/);
 });
 
 
@@ -110,8 +110,8 @@ test('service worker never caches authenticated API or private no-store response
   assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/);
   assert.match(sw, /Cache-Control/);
   assert.match(sw, /no-store\\|no-cache\\|private/);
-  assert.match(sw, /max-age\\s*=\\s*0/);
-  assert.match(sw, /res\.ok && res\.type !== 'opaque'/);
+  assert.ok(sw.includes('max-age\\s*=\\s*0'));
+  assert.match(sw, /res\.ok && res\.status !== 206 && res\.type !== 'opaque'/);
 });
 
 
@@ -157,14 +157,14 @@ test('GitHub request timeout remains active while parsing the response body', ()
 });
 
 
-function getSafeMediaUrl() {
+function getSafeMediaUrl(locationInfo) {
   const start = app.indexOf('  function safeMediaUrl(value) {');
   const end = app.indexOf('  function icon(name)', start);
   assert.ok(start >= 0 && end > start, 'safeMediaUrl helper should be present');
   const helper = app.slice(start, end);
-  return require('node:vm').runInNewContext(helper + '\\nsafeMediaUrl;', {
+  return require('node:vm').runInNewContext(helper + '\nsafeMediaUrl;', {
     URL,
-    location: { href: 'https://denza.example/dashboard', origin: 'https://denza.example' }
+    location: locationInfo || { href: 'https://denza.example/dashboard', origin: 'https://denza.example' }
   });
 }
 
@@ -174,7 +174,7 @@ test('media URL helper allows secure HTTPS media hosts', () => {
 });
 
 test('media URL helper allows same-origin HTTP during local development', () => {
-  const safeMediaUrl = getSafeMediaUrl();
+  const safeMediaUrl = getSafeMediaUrl({ href: 'http://denza.example/dashboard', origin: 'http://denza.example' });
   assert.equal(safeMediaUrl('http://denza.example/video.mp4'), 'http://denza.example/video.mp4');
 });
 
@@ -215,7 +215,7 @@ function getFetchLocalJSON(fetchImpl, timerHooks) {
   assert.ok(start >= 0 && end > start, 'fetchLocalJSON helper should be present');
   const helper = app.slice(start, end);
   const vm = require('node:vm');
-  return vm.runInNewContext(helper + '\\nfetchLocalJSON;', {
+  return vm.runInNewContext(helper + '\nfetchLocalJSON;', {
     fetch: fetchImpl,
     AbortController,
     setTimeout: timerHooks && timerHooks.setTimeout || setTimeout,
@@ -289,7 +289,7 @@ function getGitHubRequest(fetchImpl, timerHooks) {
   const end = app.indexOf('  function b64EncodeUnicode', start);
   assert.ok(start >= 0 && end > start, 'GitHub request helpers should be present');
   const helper = app.slice(start, end);
-  return require('node:vm').runInNewContext(helper + '\\n({ ghHeaders, ghRequest });', {
+  return require('node:vm').runInNewContext(helper + '\n({ ghHeaders, ghRequest });', {
     state: { settings: { token: 'session-test-token' } },
     fetch: fetchImpl,
     AbortController,
@@ -459,7 +459,7 @@ test('GitHub request safely handles empty or invalid JSON response bodies', asyn
     ok: true,
     json: async () => { throw new SyntaxError('empty body'); }
   }));
-  assert.deepEqual(await api.ghRequest('/empty'), {});
+  assert.deepEqual(JSON.parse(JSON.stringify(await api.ghRequest('/empty'))), {});
 });
 
 test('GitHub request preserves status codes on server errors', async () => {
@@ -482,7 +482,7 @@ function getRepositoryWriter(fetchImpl) {
   const end = app.indexOf('  function requireConnection', start);
   assert.ok(start >= 0 && end > start, 'GitHub repository writer helpers should be present');
   const helper = app.slice(start, end);
-  return require('node:vm').runInNewContext(helper + '\\nwriteRepoFile;', {
+  return require('node:vm').runInNewContext(helper + '\nwriteRepoFile;', {
     state: { settings: { token: 'session-test-token', repo: 'example/denza', branch: 'feature/test' } },
     fetch: fetchImpl,
     AbortController,
@@ -572,7 +572,7 @@ function getLoadSettings(rawValue) {
     getItem: () => rawValue,
     setItem: (key, value) => writes.push({ key, value })
   };
-  const load = require('node:vm').runInNewContext(helper + '\\nloadLS;', {
+  const load = require('node:vm').runInNewContext(helper + '\nloadLS;', {
     LS_SETTINGS: 'denza_settings_v1',
     localStorage: store,
     JSON,
@@ -619,7 +619,7 @@ test('settings migration preserves a valid nested feature branch', () => {
 test('settings loader falls back safely when persisted JSON is malformed', () => {
   const { load } = getLoadSettings('{invalid');
   const fallback = { repo: '', branch: 'main', token: '' };
-  assert.deepEqual(load('denza_settings_v1', fallback), fallback);
+  assert.deepEqual(JSON.parse(JSON.stringify(load('denza_settings_v1', fallback))), fallback);
 });
 
 
@@ -628,7 +628,7 @@ function getSaveSettings(storage) {
   const end = app.indexOf('  function esc(str)', start);
   assert.ok(start >= 0 && end > start, 'saveLS helper should be present');
   const helper = app.slice(start, end);
-  return require('node:vm').runInNewContext(helper + '\\nsaveLS;', {
+  return require('node:vm').runInNewContext(helper + '\nsaveLS;', {
     LS_SETTINGS: 'denza_settings_v1',
     localStorage: storage,
     JSON,
@@ -718,7 +718,7 @@ function getHtmlEscaper() {
   const start = app.indexOf('  function esc(str) {');
   const end = app.indexOf('  function safeMediaUrl', start);
   assert.ok(start >= 0 && end > start, 'HTML escaping helper should be present');
-  return require('node:vm').runInNewContext(app.slice(start, end) + '\\nesc;', {});
+  return require('node:vm').runInNewContext(app.slice(start, end) + '\nesc;', {});
 }
 
 test('HTML escaping helper encodes all markup-sensitive characters', () => {
@@ -776,14 +776,14 @@ test('settings migration keeps a valid branch at the maximum supported length', 
 test('settings loader falls back when local storage access is unavailable', () => {
   const start = app.indexOf('  function loadLS(key, fallback) {');
   const end = app.indexOf('  function saveLS', start);
-  const load = require('node:vm').runInNewContext(app.slice(start, end) + '\\nloadLS;', {
+  const load = require('node:vm').runInNewContext(app.slice(start, end) + '\nloadLS;', {
     LS_SETTINGS: 'denza_settings_v1',
     localStorage: { getItem() { throw new Error('storage disabled'); } },
     JSON,
     Object
   });
   const fallback = { repo: '', branch: 'main', token: '' };
-  assert.deepEqual(load('denza_settings_v1', fallback), fallback);
+  assert.deepEqual(JSON.parse(JSON.stringify(load('denza_settings_v1', fallback))), fallback);
 });
 
 test('settings saver safely ignores unavailable local storage', () => {
@@ -853,7 +853,7 @@ test('repository writer does not retry a second concurrent conflict', async () =
 });
 
 test('all dashboard dialogs declare modal semantics and accessible names', () => {
-  const dialogs = Array.from(html.matchAll(/<div class="modal" role="dialog" aria-modal="true" aria-labelledby="([^"]+)"/g));
+  const dialogs = Array.from(html.matchAll(/<div class="modal(?:\s[^"]*)?" role="dialog" aria-modal="true" aria-labelledby="([^"]+)"/g));
   assert.ok(dialogs.length >= 2);
   for (const dialog of dialogs) {
     assert.match(html, new RegExp('id="' + dialog[1] + '"'));

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import ipaddress
 import re
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit, urlunsplit
 
 
 _ALLOWED_HOSTS = {
@@ -19,6 +19,7 @@ _ALLOWED_HOSTS = {
     "m.youtube.com",
     "youtu.be",
 }
+_YOUTUBE_HOSTS = {"youtube.com", "www.youtube.com", "m.youtube.com"}
 _ALLOWED_PATHS = {
     "instagram.com": re.compile(r"^/(?:reel|reels|p)/[A-Za-z0-9_-]+/?$"),
     "www.instagram.com": re.compile(r"^/(?:reel|reels|p)/[A-Za-z0-9_-]+/?$"),
@@ -27,6 +28,7 @@ _ALLOWED_PATHS = {
     "m.youtube.com": re.compile(r"^/(?:shorts/[A-Za-z0-9_-]+|watch)/?$"),
     "youtu.be": re.compile(r"^/[A-Za-z0-9_-]{6,}/?$"),
 }
+_VIDEO_ID = re.compile(r"^[A-Za-z0-9_-]{6,20}$")
 
 
 def validate_reference_video_url(value: str) -> str:
@@ -34,6 +36,10 @@ def validate_reference_video_url(value: str) -> str:
     if not isinstance(value, str) or not value.strip() or len(value) > 2048:
         raise ValueError("A valid reference video URL is required")
     raw = value.strip()
+    # urlsplit silently strips some ASCII tabs/newlines. Reject control bytes
+    # before parsing so validation never canonicalizes a different input.
+    if any(ord(char) < 32 or ord(char) == 127 for char in raw):
+        raise ValueError("Control characters are not allowed in reference URLs")
     try:
         parsed = urlsplit(raw)
         host = (parsed.hostname or "").rstrip(".").lower()
@@ -62,12 +68,18 @@ def validate_reference_video_url(value: str) -> str:
         raise ValueError("IP-address reference URLs are not accepted")
 
     path_pattern = _ALLOWED_PATHS[host]
-    if not path_pattern.fullmatch(parsed.path) and not (
-        host in {"youtube.com", "www.youtube.com", "m.youtube.com"}
-        and parsed.path == "/watch"
-    ):
+    if not path_pattern.fullmatch(parsed.path):
         raise ValueError("URL does not identify a supported public video path")
 
-    # Keep only the canonical URL components needed to identify the public
-    # reference. Query parameters are preserved for YouTube video IDs.
-    return parsed.geturl()
+    query = ""
+    if host in _YOUTUBE_HOSTS and parsed.path.rstrip("/") == "/watch":
+        try:
+            params = parse_qs(parsed.query, keep_blank_values=True, strict_parsing=True)
+        except ValueError as exc:
+            raise ValueError("Malformed YouTube watch query") from exc
+        video_ids = params.get("v", [])
+        if len(video_ids) != 1 or not _VIDEO_ID.fullmatch(video_ids[0]):
+            raise ValueError("YouTube watch URL must contain exactly one valid video ID")
+        query = f"v={video_ids[0]}"
+
+    return urlunsplit(("https", host, parsed.path, query, ""))
