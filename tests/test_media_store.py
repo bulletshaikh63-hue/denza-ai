@@ -38,6 +38,24 @@ class PrivateMediaStoreTests(unittest.TestCase):
             with self.assertRaises(MediaAccessError):
                 open_job_media(Path(tmp), "job", account_id="owner", authorize=lambda *_: None)
 
+    def test_rejects_symlink_source_and_job_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src = root / "source.mp4"
+            src.write_bytes(b"private")
+            source_link = root / "source-link.mp4"
+            job_dir = root / "vault" / "job_1"
+            job_dir.parent.mkdir()
+            try:
+                source_link.symlink_to(src)
+                with self.assertRaises(FileNotFoundError):
+                    store_job_media(source_link, root / "vault2", "job_1")
+                job_dir.symlink_to(root, target_is_directory=True)
+                with self.assertRaises((MediaAccessError, FileExistsError)):
+                    store_job_media(src, root / "vault", "job_1")
+            except (OSError, NotImplementedError):
+                self.skipTest("Symlinks are unavailable on this runner")
+
     def test_refuses_overwrite(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
