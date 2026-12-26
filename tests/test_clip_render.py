@@ -36,6 +36,21 @@ class ClipRenderTests(unittest.TestCase):
         self.assertEqual(result["duration_sec"], 15.0)
         self.assertIn("crop=1080:1920", run.call_args.args[0][run.call_args.args[0].index("-vf") + 1])
 
+    @patch("denza.clip_render.media_duration", side_effect=[120.0, 15.0])
+    @patch("denza.clip_render.subprocess.run")
+    @patch("denza.clip_render.shutil.which", return_value="/usr/bin/ffmpeg")
+    def test_optional_audio_normalization_is_explicit(self, _which, run, _duration):
+        def create_output(command, **kwargs):
+            Path(command[-1]).write_bytes(b"rendered mp4")
+        run.side_effect = create_output
+        result = render_authorized_clip(
+            self.source, self.output, authorized=True,
+            start_seconds=10, end_seconds=25, normalize_audio=True,
+        )
+        command = run.call_args.args[0]
+        self.assertIn("loudnorm=I=-16:TP=-1.5:LRA=11", command)
+        self.assertTrue(result["audio_normalization_requested"])
+
     def test_refuses_to_overwrite_existing_output_by_default(self):
         self.output.parent.mkdir(parents=True)
         self.output.write_bytes(b"keep existing")
