@@ -164,6 +164,19 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
+  function safeMediaUrl(value) {
+    if (typeof value !== 'string' || !value.trim()) return '';
+    const raw = value.trim();
+    // Reject protocol-relative URLs and executable/data schemes.
+    if (raw.indexOf('//') === 0) return '';
+    try {
+      const parsed = new URL(raw, location.href);
+      if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && parsed.origin === location.origin)) return '';
+      return parsed.href;
+    } catch (_) {
+      return '';
+    }
+  }
   function icon(name) {
     return '<svg class="ico" aria-hidden="true"><use href="#i-' + name + '"></use></svg>';
   }
@@ -617,14 +630,15 @@
       const sc = j.script || {};
       const qc = j.qc || { score: 0, checks: [] };
       const qcClass = qc.score >= 80 ? 'pill-posted' : (qc.score >= 65 ? 'pill-review' : 'pill-rejected');
-      const thumb = j.thumbnail || 'assets/sample-cover.jpg';
+      const thumb = safeMediaUrl(j.thumbnail || 'assets/sample-cover.jpg');
+      const videoUrl = safeMediaUrl(j.video_url);
       const dur = j.duration_sec ? Math.round(j.duration_sec) + 's' : '';
       const checksHtml = (qc.checks || []).map(function (c) {
         return '<li class="' + (c.passed ? 'ok' : 'bad') + '"><strong>' + esc(c.name) + ':</strong> ' + esc(c.detail) + '</li>';
       }).join('');
       const canApprove = j.status === 'awaiting_approval' || j.status === 'approved' || j.is_sample;
       return '<article class="job-card" data-jobcard="' + esc(j.id) + '">' +
-        '<button type="button" class="job-thumb-btn" data-play="' + esc(j.id) + '"' + (j.video_url ? '' : ' disabled') + ' aria-label="' + (j.video_url ? 'Watch reel preview: ' : 'Private preview unavailable: ') + esc(sc.headline || sc.topic || '') + '">' +
+        '<button type="button" class="job-thumb-btn" data-play="' + esc(j.id) + '"' + (videoUrl ? '' : ' disabled') + ' aria-label="' + (videoUrl ? 'Watch reel preview: ' : 'Private preview unavailable: ') + esc(sc.headline || sc.topic || '') + '">' +
           (thumb ? '<img src="' + esc(thumb) + '" alt="Reel cover" loading="lazy" onerror="this.style.display=\'none\'" />' : '') +
           '<span class="play-overlay"><span>' + icon('play') + '</span></span>' +
         '</button>' +
@@ -639,7 +653,7 @@
           '<div class="job-actions">' +
             (canApprove ? '<button type="button" class="btn btn-primary btn-sm" data-act="approve" data-id="' + esc(j.id) + '">' + icon('check') + '<span>Approve</span></button>' : '') +
             (j.status !== 'rejected' ? '<button type="button" class="btn btn-outline-danger btn-sm" data-act="reject" data-id="' + esc(j.id) + '">' + icon('x') + '<span>Reject</span></button>' : '') +
-            (j.video_url ? '<a class="btn btn-ghost btn-sm" href="' + esc(j.video_url) + '" target="_blank" rel="noopener">Download MP4</a>' : '<span class="btn btn-ghost btn-sm" aria-disabled="true">Private media · preview not connected</span>') +
+            (videoUrl ? '<a class="btn btn-ghost btn-sm" href="' + esc(videoUrl) + '" target="_blank" rel="noopener">Download MP4</a>' : '<span class="btn btn-ghost btn-sm" aria-disabled="true">Private media · preview not connected</span>') +
           '</div>' +
           '<details class="job-details"><summary>QC report, script &amp; caption</summary>' +
             '<p class="job-meta"><strong>Spoken hook:</strong> ' + esc(sc.hook || '') + '</p>' +
@@ -689,7 +703,7 @@
 
   function openVideoModal(job) {
     if (!job) return;
-    const mediaUrl = job.video_url || (job.id && !job.is_sample
+    const mediaUrl = safeMediaUrl(job.video_url) || (job.id && !job.is_sample
       ? '/api/media/' + encodeURIComponent(job.id) : '');
     if (!mediaUrl) {
       toast('Private preview ke liye authenticated DENZA media backend connect hona chahiye.', 'Private media');
