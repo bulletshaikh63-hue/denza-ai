@@ -2,9 +2,14 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from denza.recording_clips import RecordingMetadata, create_recording_clip_drafts
+from denza.recording_clips import (
+    RecordingMetadata,
+    create_recording_clip_drafts,
+    render_recording_clip_draft,
+)
 
 
 class RecordingClipTests(unittest.TestCase):
@@ -30,10 +35,15 @@ class RecordingClipTests(unittest.TestCase):
         values.update(changes)
         return RecordingMetadata(**values)
 
-    def test_creates_approval_only_drafts_for_completed_recording(self):
-        batch = create_recording_clip_drafts(self.metadata(), selected_account_id="page-1",
+    def make_batch(self):
+        return create_recording_clip_drafts(
+            self.metadata(), selected_account_id="page-1",
             transcriber=self.transcriber, provider_name="test-adapter",
-            media_duration=16, min_duration=15, max_duration=30)
+            media_duration=16, min_duration=15, max_duration=30,
+        )
+
+    def test_creates_approval_only_drafts_for_completed_recording(self):
+        batch = self.make_batch()
         self.assertEqual(batch.status, "approval_required")
         self.assertTrue(batch.candidates)
 
@@ -75,6 +85,38 @@ class RecordingClipTests(unittest.TestCase):
             create_recording_clip_drafts(self.metadata(recording_id="r" * 129),
                 selected_account_id="page-1", transcriber=self.transcriber,
                 provider_name="test-adapter")
+
+    def test_recording_render_requires_literal_approval(self):
+        with patch("denza.recording_clips.render_approved_candidate") as render:
+            with self.assertRaises(PermissionError):
+                render_recording_clip_draft(
+                    self.metadata(), self.make_batch(), 0,
+                    self.media.parent / "draft.mp4",
+                    selected_account_id="page-1", approved=1,
+                )
+            render.assert_not_called()
+
+    def test_recording_render_rechecks_account_ownership(self):
+        with patch("denza.recording_clips.render_approved_candidate") as render:
+            with self.assertRaises(PermissionError):
+                render_recording_clip_draft(
+                    self.metadata(), self.make_batch(), 0,
+                    self.media.parent / "draft.mp4",
+                    selected_account_id="another-page", approved=True,
+                )
+            render.assert_not_called()
+
+    def test_recording_render_delegates_only_after_approval(self):
+        batch = self.make_batch()
+        expected = {"status": "draft_approval_required", "published": False}
+        with patch("denza.recording_clips.render_approved_candidate", return_value=expected) as render:
+            result = render_recording_clip_draft(
+                self.metadata(), batch, 0, self.media.parent / "draft.mp4",
+                selected_account_id="page-1", approved=True,
+            )
+        self.assertEqual(result, expected)
+        self.assertEqual(render.call_args.args[0], self.media)
+        self.assertIs(render.call_args.kwargs["approved"], True)
 
 
 if __name__ == "__main__":
