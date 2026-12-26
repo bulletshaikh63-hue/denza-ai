@@ -95,9 +95,9 @@ def fetch_og_image(page_url: str) -> str:
         r = safe_get(http_session(), page_url, timeout=12, max_bytes=2_000_000)
         if r.status_code != 200:
             return ""
-        m = re.search(r'<meta[^>]+property=["\\']og:image["\\'][^>]+content=["\\']([^"\\']+)["\\']', r.text, re.I)
+        m = re.search(r"""<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']""", r.text, re.I)
         if not m:
-            m = re.search(r'<meta[^>]+content=["\\']([^"\\']+)["\\'][^>]+property=["\\']og:image["\\']', r.text, re.I)
+            m = re.search(r"""<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']""", r.text, re.I)
         if m:
             return html_lib.unescape(m.group(1))
     except Exception:
