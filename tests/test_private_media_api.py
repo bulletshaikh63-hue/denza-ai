@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 
 from denza.private_media_api import PrivateMediaAPI
+from denza.media_storage import PrivateMediaStore
 from denza.session_registry import SessionRegistry
 
 
@@ -138,6 +139,33 @@ class PrivateMediaAPITests(unittest.TestCase):
             "GET", "/api/private-media/" + media_id, "bob"
         )
         self.assertTrue(status.startswith("404"))
+
+    def test_streaming_api_round_trip_uses_real_private_vault(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = PrivateMediaStore(Path(directory) / "vault", max_bytes=2048)
+            api = PrivateMediaAPI(store=store, authenticate=lambda environ: "alice")
+            body = b"video-data-" * 80
+            upload_response = {}
+            upload_environ = {
+                "REQUEST_METHOD": "POST", "PATH_INFO": "/api/private-media",
+                "CONTENT_LENGTH": str(len(body)), "CONTENT_TYPE": "video/mp4",
+                "HTTP_X_FILENAME": "sample.mp4", "wsgi.input": io.BytesIO(body),
+            }
+            created = b"".join(api(
+                upload_environ,
+                lambda status, headers: upload_response.update(status=status),
+            ))
+            self.assertTrue(upload_response["status"].startswith("201"))
+            media_id = json.loads(created)["id"]
+
+            download_response = {}
+            downloaded = b"".join(api(
+                {"REQUEST_METHOD": "GET", "PATH_INFO": "/api/private-media/" + media_id},
+                lambda status, headers: download_response.update(status=status, headers=dict(headers)),
+            ))
+            self.assertTrue(download_response["status"].startswith("200"))
+            self.assertEqual(downloaded, body)
+            self.assertEqual(download_response["headers"]["Content-Length"], str(len(body)))
 
     def test_upload_reads_request_in_bounded_chunks(self):
         class TrackingStream(io.BytesIO):
