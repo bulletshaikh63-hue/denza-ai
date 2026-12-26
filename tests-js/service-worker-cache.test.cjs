@@ -28,7 +28,7 @@ async function dispatchStaticFetch(cacheControl, responseType = 'basic') {
   vm.runInNewContext(source, context);
   let responsePromise;
   handler({
-    request: { method: 'GET', url: 'https://denza.example/assets/media.json', mode: 'cors' },
+    request: { method: 'GET', url: 'https://denza.example/assets/media.png', mode: 'cors' },
     respondWith(promise) { responsePromise = promise; }
   });
   await responsePromise;
@@ -203,7 +203,7 @@ test('service worker does not cache unsuccessful HTTP responses', async () => {
   vm.runInNewContext(source, context);
   let responsePromise;
   handler({
-    request: { method: 'GET', url: 'https://denza.example/assets/failure.json', mode: 'cors' },
+    request: { method: 'GET', url: 'https://denza.example/assets/failure.png', mode: 'cors' },
     respondWith(promise) { responsePromise = promise; }
   });
   await responsePromise;
@@ -215,4 +215,43 @@ test('service worker does not cache unsuccessful HTTP responses', async () => {
 test('service worker does not cache responses requiring revalidation', async () => {
   assert.equal(await dispatchStaticFetch('no-cache'), 0);
   assert.equal(await dispatchStaticFetch('public, max-age=0'), 0);
+});
+
+
+test('service worker leaves unknown dynamic routes outside the cache strategy', () => {
+  let handler;
+  let respondWithCalled = false;
+  let fetchCalled = false;
+  const context = {
+    self: { addEventListener(name, callback) { if (name === 'fetch') handler = callback; } },
+    location: { origin: 'https://denza.example' },
+    URL,
+    fetch: async () => { fetchCalled = true; },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  handler({
+    request: { method: 'GET', url: 'https://denza.example/account/settings', mode: 'cors' },
+    respondWith() { respondWithCalled = true; }
+  });
+  assert.equal(respondWithCalled, false);
+  assert.equal(fetchCalled, false);
+});
+
+test('service worker caches static assets but not JSON data by default', async () => {
+  assert.equal(await dispatchStaticFetch('public, max-age=60'), 1);
+  let handler;
+  let respondWithCalled = false;
+  const context = {
+    self: { addEventListener(name, callback) { if (name === 'fetch') handler = callback; } },
+    location: { origin: 'https://denza.example' },
+    URL,
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  handler({
+    request: { method: 'GET', url: 'https://denza.example/assets/account.json', mode: 'cors' },
+    respondWith() { respondWithCalled = true; }
+  });
+  assert.equal(respondWithCalled, false);
 });
