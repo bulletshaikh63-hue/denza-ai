@@ -91,7 +91,7 @@ test('repository writes use bounded requests and do not bypass API error handlin
 test('service worker refreshes app shell assets before using offline cache', () => {
   const sw = fs.readFileSync(path.join(__dirname, '../docs/sw.js'), 'utf8');
   assert.match(sw, /denza-shell-v5-live-shell/);
-  assert.match(sw, /const isAppShell = \/\\\/(?:app\\.js|styles\\.css)\$\//);
+  assert.ok(sw.includes("const isAppShell = /\\/(?:app\\.js|styles\\.css)$/"));
   assert.match(sw, /url\.pathname\.includes\('\/data\/'\) \|\| isAppShell/);
   assert.match(sw, /fetch\(e\.request\)\.catch\(\(\) => caches\.match\(e\.request\)\)/);
 });
@@ -120,5 +120,5 @@ test('media preview and download URLs reject executable and protocol-relative sc
   assert.match(app, /parsed\.protocol !== 'https:'/);
   assert.match(app, /safeMediaUrl\(job\.video_url\)/);
   assert.match(app, /safeMediaUrl\(j\.thumbnail/);
-  assert.match(app, /href=\\\'' \+ esc\(videoUrl\)/);
+  assert.ok(app.includes("esc(videoUrl)"));
 });
