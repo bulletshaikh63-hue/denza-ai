@@ -23,6 +23,22 @@ class EngagementTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             draft_comment_reply(**args)
 
+    def test_rejects_malformed_payloads_and_oversized_fields(self):
+        base = dict(account_id="a1", connected_account_id="a1",
+                    permissions={"instagram_manage_comments"}, proposed_reply="Hello")
+        for comment in (None, {}, {"id":"x" * 201,"text":"ok"}, {"id":"c1","text":"x" * 10001}):
+            with self.subTest(comment=comment):
+                with self.assertRaises(ValueError):
+                    draft_comment_reply(comment, **base)
+        with self.assertRaises(ValueError):
+            draft_comment_reply({"id":"c1","text":"ok"}, **{**base, "proposed_reply": 123})
+
+    def test_rejects_non_string_account_identity(self):
+        with self.assertRaises(PermissionError):
+            draft_comment_reply({"id":"c1","text":"ok"}, account_id=None,
+                connected_account_id="a1", permissions={"instagram_manage_comments"},
+                proposed_reply="Hello")
+
 
 if __name__ == "__main__":
     unittest.main()
