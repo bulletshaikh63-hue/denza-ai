@@ -88,6 +88,22 @@ class OAuthTokenServiceTests(unittest.TestCase):
         self.assertIsNone(self.sessions.authenticate_token(issued.token))
         self.assertIsNone(self.store.get("alice", "google", "sub-1"))
 
+    def test_session_revocation_runs_even_if_credential_revoke_fails(self):
+        issued = self.sessions.issue("alice")
+        class BrokenRevokeStore:
+            def __init__(self, delegate):
+                self.delegate = delegate
+            def get(self, *args):
+                return self.delegate.get(*args)
+            def revoke(self, *args):
+                raise RuntimeError("database unavailable")
+        service = OAuthTokenService(
+            BrokenRevokeStore(self.store), self.sessions, {"google": self.adapter}
+        )
+        with self.assertRaisesRegex(OAuthTokenServiceError, "local invalidation store failed"):
+            service.disconnect("alice", "google", "sub-1")
+        self.assertIsNone(self.sessions.authenticate_token(issued.token))
+
     def test_missing_credential_requires_reconnect(self):
         with self.assertRaises(OAuthTokenServiceError):
             self.service.get_valid_token("bob", "google", "sub-1")
