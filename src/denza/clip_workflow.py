@@ -1,0 +1,62 @@
+"""Approval-only orchestration from authorized local media to ranked clip drafts.
+
+This module intentionally stops before rendering, exporting, or publishing. The
+caller must provide an authorized transcription adapter and may provide a semantic
+judge; without one, candidates remain explicitly heuristic.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Iterable, Mapping, Any
+
+from .clipper import ClipCandidate, SemanticJudge, rank_clip_candidates
+from .transcription import Transcriber, transcribe_authorized_media
+
+
+@dataclass(frozen=True)
+class ClipDraftBatch:
+    source_name: str
+    provider: str
+    language: str
+    candidates: tuple[ClipCandidate, ...]
+    status: str = "approval_required"
+
+
+def create_clip_drafts(
+    media_path: str | Path,
+    *,
+    authorized: bool,
+    transcriber: Transcriber | None,
+    provider_name: str,
+    language: str = "und",
+    media_duration: float | None = None,
+    target_terms: Iterable[str] = (),
+    semantic_judge: SemanticJudge | None = None,
+    min_duration: float = 15.0,
+    max_duration: float = 60.0,
+    limit: int = 10,
+) -> ClipDraftBatch:
+    """Transcribe one authorized local file and return ranked, unapproved drafts."""
+    transcript = transcribe_authorized_media(
+        media_path,
+        authorized=authorized,
+        transcriber=transcriber,
+        provider_name=provider_name,
+        language=language,
+        media_duration=media_duration,
+    )
+    candidates = rank_clip_candidates(
+        transcript.words,
+        min_duration=min_duration,
+        max_duration=max_duration,
+        target_terms=target_terms,
+        semantic_judge=semantic_judge,
+        limit=limit,
+    )
+    return ClipDraftBatch(
+        source_name=Path(media_path).name,
+        provider=transcript.provider,
+        language=transcript.language,
+        candidates=tuple(candidates),
+    )
