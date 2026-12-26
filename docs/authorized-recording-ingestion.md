@@ -122,3 +122,6 @@ OAuth state storage also applies restrictive `0600` permissions to its SQLite da
 ## WSGI private-media upload memory bound
 
 The `PrivateMediaAPI` upload route now reads the declared, storage-bounded request body in chunks of at most 1 MiB into a private temporary file, fsyncs the spool, and hands the file path to `PrivateMediaStore.put_file()` for incremental hashing and durable vault placement. The temporary upload is removed on success and handled error paths. This avoids retaining the full incoming video in the WSGI worker's memory. The request still requires a valid bounded `Content-Length`; chunked transfer without a known length is not accepted by this WSGI endpoint. Configure the host's temporary filesystem capacity and request timeout in addition to the media vault volume.
+
+
+Private-media downloads also use a verified streaming handle: the vault hashes the file incrementally before returning it, then the WSGI response yields at most 1 MiB per chunk and closes the file handle when iteration completes or the client disconnects. HEAD requests verify metadata/content but do not return the body. This removes full-video response buffering from the WSGI worker. The verification pass adds one sequential disk read before delivery; use durable local storage with predictable read performance.
