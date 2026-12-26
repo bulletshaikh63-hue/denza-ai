@@ -9,6 +9,8 @@ from .autopilot import instagram_autopilot_eligible
 from .scheduled_queue import due_scheduled_jobs
 from .media_store import store_job_media
 from .agent import choose_topic, produce_script
+from .team_runtime import run_team_for_script
+from .qc import evaluate_script, sanitize_script
 from .render import render_reel
 from .sources import evergreen_candidate, fetch_candidates
 from .util import load_json, root_dir, save_json, slugify
@@ -25,6 +27,7 @@ BRAIN_DEFAULTS = {
     "resolution": "720x1280",
     "mode": "approve",
     "autopilot_enabled": False,
+    "team_mode_enabled": False,
     "paused": False,
     "qc_min_score": 72,
     "daily_post_limit": 4,
@@ -211,7 +214,23 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
         job_id = f"{datetime.now(timezone.utc).strftime('%m%d%H%M')}-{uuid.uuid4().hex[:6]}"
         topic_info = _pick_topic(brain, state, topic_override=topic_override if i == 0 else "")
 
-        script, provider, qc, attempts = produce_script(topic_info, brain, history)
+        team_meta = None
+        if brain.get("team_mode_enabled") is True:
+            try:
+                script, team_meta = run_team_for_script(topic_info, brain, history)
+                script = sanitize_script(script, brain)
+                qc = evaluate_script(script, brain, history, use_llm=False)
+                provider = "five-agents-two-judges"
+                attempts = int(team_meta.get("revision_rounds", 0)) + 1
+            except Exception as team_error:
+                script = {"topic": topic_info.get("title", ""), "hook": "", "scenes": [], "caption": "", "hashtags": []}
+                provider = "five-agents-two-judges-blocked"
+                qc = {"passed": False, "score": 0, "critical": True, "checks": [
+                    {"name": "5+2 team", "passed": False, "detail": str(team_error)[:300]}
+                ]}
+                attempts = 0
+        else:
+            script, provider, qc, attempts = produce_script(topic_info, brain, history)
 
         job = {
             "id": job_id,
