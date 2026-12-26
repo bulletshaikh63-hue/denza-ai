@@ -21,7 +21,7 @@ self.addEventListener('fetch', (e) => {
   // Network-first for the app shell and live JSON so updates are not hidden by stale cached code.
   const isAppShell = /\/(?:app\.js|styles\.css)$/.test(url.pathname);
   if (e.request.mode === 'navigate' || url.pathname.includes('/data/') || isAppShell) {
-    e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+    e.respondWith(fetch(e.request).catch(() => caches.match(e.request).then((cached) => cached || (e.request.mode === 'navigate' ? caches.match('./') : Response.error()))));
     return;
   }
   // Cache only immutable-style static assets; unknown same-origin routes may be user-specific.
