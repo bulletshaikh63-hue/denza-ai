@@ -197,6 +197,12 @@ class PrivateMediaStore:
             raise KeyError("media not found for this account") from exc
         if metadata.get("account_id") != account or metadata.get("id") != key:
             raise PermissionError("media ownership check failed")
+        expected_size = metadata.get("size")
+        expected_digest = metadata.get("sha256")
+        if (isinstance(expected_size, bool) or not isinstance(expected_size, int)
+                or expected_size <= 0 or not isinstance(expected_digest, str)
+                or re.fullmatch(r"[0-9a-f]{64}", expected_digest) is None):
+            raise IOError("media metadata is invalid")
         target = Path(destination).expanduser()
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = None
