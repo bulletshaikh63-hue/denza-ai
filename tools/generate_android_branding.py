@@ -40,7 +40,7 @@ def main():
         folder = ROOT / f"mipmap-{density}-v4"
         save_icon(folder/"ic_launcher.png", size)
         save_icon(folder/"ic_launcher_round.png", size)
-        save_icon(folder/"ic_launcher_foreground.png", int(size*1.5), True)
+        save_icon(folder/"ic_launcher_foreground.png", int(size*2.25), True)
 
     # Keep adaptive icons on Android 8+ branded too.
     anydpi = ROOT/"mipmap-anydpi-v26"
@@ -66,20 +66,20 @@ def main():
       "drawable-port-mdpi-v4/splash.png": (320,480),
       "drawable-port-hdpi-v4/splash.png": (480,800),
       "drawable-port-xhdpi-v4/splash.png": (720,1280),
-      "drawable-port-xxhdpi-v4/splash.png": (1080,1920),
-      "drawable-port-xxxhdpi-v4/splash.png": (1440,2560),
+      "drawable-port-xxhdpi-v4/splash.png": (960,1600),
+      "drawable-port-xxxhdpi-v4/splash.png": (1280,1920),
       "drawable-land-mdpi-v4/splash.png": (480,320),
       "drawable-land-hdpi-v4/splash.png": (800,480),
       "drawable-land-xhdpi-v4/splash.png": (1280,720),
-      "drawable-land-xxhdpi-v4/splash.png": (1920,1080),
-      "drawable-land-xxxhdpi-v4/splash.png": (2560,1440),
+      "drawable-land-xxhdpi-v4/splash.png": (1600,960),
+      "drawable-land-xxxhdpi-v4/splash.png": (1920,1280),
     }
     for rel, (w,h) in splash_sizes.items():
         canvas = Image.new("RGB",(w,h),BG)
         d = ImageDraw.Draw(canvas)
-        s = min(w,h)*0.62
+        s = min(w,h)*0.44
         emblem = mark(int(s), True)
-        canvas.alpha_composite(emblem, ((w-emblem.width)//2, int(h*0.22))) if canvas.mode == "RGBA" else canvas.paste(emblem, ((w-emblem.width)//2, int(h*0.22)), emblem)
+        canvas.alpha_composite(emblem, ((w-emblem.width)//2, int(h*0.16))) if canvas.mode == "RGBA" else canvas.paste(emblem, ((w-emblem.width)//2, int(h*0.22)), emblem)
         try:
             font = ImageFont.truetype("DejaVuSans-Bold.ttf", max(16,int(min(w,h)*0.075)))
             small = ImageFont.truetype("DejaVuSans.ttf", max(9,int(min(w,h)*0.025)))
@@ -87,7 +87,7 @@ def main():
             font = small = ImageFont.load_default()
         title = "DENZA AI"
         box = d.textbbox((0,0),title,font=font)
-        y = int(h*0.77)
+        y = int(h*0.72)
         d.text(((w-(box[2]-box[0]))/2,y),title,font=font,fill=WHITE)
         sub = "CONTENT COMMAND CENTER"
         sb = d.textbbox((0,0),sub,font=small)
