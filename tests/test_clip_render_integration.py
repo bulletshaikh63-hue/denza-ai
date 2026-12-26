@@ -1,0 +1,38 @@
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from denza.clip_render import render_authorized_clip
+from denza.util import media_duration
+
+
+@unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg is required for integration test")
+class ClipRenderIntegrationTests(unittest.TestCase):
+    def test_real_ffmpeg_render_creates_verified_vertical_mp4(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "source.mp4"
+            output = root / "clips" / "draft.mp4"
+            subprocess.run([
+                "ffmpeg", "-y", "-v", "error",
+                "-f", "lavfi", "-i", "color=c=red:s=640x360:d=3",
+                "-f", "lavfi", "-i", "sine=frequency=1000:duration=3",
+                "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                "-c:a", "aac", str(source),
+            ], check=True, timeout=60)
+            result = render_authorized_clip(
+                source, output, authorized=True,
+                start_seconds=0.5, end_seconds=2.5,
+                width=360, height=640,
+            )
+            self.assertTrue(output.is_file())
+            self.assertEqual(result["resolution"], "360x640")
+            self.assertEqual(result["status"], "draft_approval_required")
+            self.assertFalse(result["published"])
+            self.assertAlmostEqual(media_duration(output), 2.0, delta=0.35)
+
+
+if __name__ == "__main__":
+    unittest.main()
