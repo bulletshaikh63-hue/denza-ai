@@ -107,3 +107,24 @@ test('service worker leaves cross-origin requests untouched', () => {
   });
   assert.equal(respondWithCalled, false);
 });
+
+
+test('service worker serves cached app shell when network navigation fails', async () => {
+  let handler;
+  const cachedPage = { cached: true };
+  const context = {
+    self: { addEventListener(name, callback) { if (name === 'fetch') handler = callback; } },
+    location: { origin: 'https://denza.example' },
+    URL,
+    caches: { match: async () => cachedPage },
+    fetch: async () => { throw new Error('offline'); },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  let responsePromise;
+  handler({
+    request: { method: 'GET', url: 'https://denza.example/dashboard', mode: 'navigate' },
+    respondWith(promise) { responsePromise = promise; }
+  });
+  assert.equal(await responsePromise, cachedPage);
+});
