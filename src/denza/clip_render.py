@@ -34,8 +34,22 @@ def render_authorized_clip(
     remove_ranges=None,
 ) -> dict:
     """Trim and encode a vertical MP4 draft from an authorized local video."""
-    if not authorized:
+    if authorized is not True:
         raise PermissionError("Explicit media-owner authorization is required")
+    for name, value in (("start_seconds", start_seconds), ("end_seconds", end_seconds)):
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"{name} must be a finite number")
+    for name, value in (("width", width), ("height", height)):
+        if isinstance(value, bool) or not isinstance(value, int):
+            raise ValueError(f"{name} must be an integer")
+    if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int):
+        raise ValueError("timeout_seconds must be an integer")
+    if not isinstance(ffmpeg_bin, str) or not ffmpeg_bin.strip():
+        raise ValueError("ffmpeg_bin must be a non-empty executable name")
+    if not isinstance(overwrite, bool) or not isinstance(normalize_audio, bool):
+        raise ValueError("overwrite and normalize_audio must be booleans")
+    if remove_ranges is not None and isinstance(remove_ranges, (str, bytes, dict)):
+        raise ValueError("remove_ranges must be an iterable of timestamp pairs")
     source = Path(media_path).expanduser().resolve()
     target = Path(output_path).expanduser().resolve()
     if not source.is_file():

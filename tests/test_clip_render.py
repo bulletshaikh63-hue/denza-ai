@@ -84,6 +84,34 @@ class ClipRenderTests(unittest.TestCase):
                 start_seconds=0, end_seconds=25,
                 remove_ranges=[(float("nan"), 10)],
             )
+    def test_requires_literal_true_authorization(self):
+        for value in (1, "yes", None):
+            with self.subTest(value=value), self.assertRaises(PermissionError):
+                render_authorized_clip(self.source, self.output, authorized=value,
+                    start_seconds=0, end_seconds=10)
+
+    def test_rejects_non_finite_or_boolean_clip_timestamps(self):
+        for start, end in ((float("nan"), 10), (0, float("inf")), (True, 10), (0, False)):
+            with self.subTest(start=start, end=end), self.assertRaises(ValueError):
+                render_authorized_clip(self.source, self.output, authorized=True,
+                    start_seconds=start, end_seconds=end)
+
+    def test_rejects_invalid_dimensions_timeout_and_flags(self):
+        cases = (
+            {"width": True}, {"height": 640.0}, {"timeout_seconds": True},
+            {"timeout_seconds": 1.5}, {"overwrite": 1},
+            {"normalize_audio": "false"}, {"ffmpeg_bin": " "},
+        )
+        for kwargs in cases:
+            with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
+                render_authorized_clip(self.source, self.output, authorized=True,
+                    start_seconds=0, end_seconds=10, **kwargs)
+
+    def test_rejects_string_remove_ranges(self):
+        with self.assertRaisesRegex(ValueError, "iterable of timestamp pairs"):
+            render_authorized_clip(self.source, self.output, authorized=True,
+                start_seconds=0, end_seconds=10, remove_ranges="5,7")
+
     def test_requires_explicit_authorization(self):
         with self.assertRaises(PermissionError):
             render_authorized_clip(
