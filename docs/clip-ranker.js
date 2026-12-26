@@ -32,7 +32,7 @@
     for (let left = 0; left < groups.length; left++) {
       let selected = [];
       for (let right = left; right < groups.length; right++) {
-        selected = selected.concat(groups[right]);
+        groups[right].forEach(function (word) { selected.push(word); });
         const start = selected[0].start, end = selected[selected.length - 1].end;
         const duration = end - start;
         if (duration > maxSeconds) break;
