@@ -73,3 +73,16 @@ test('GitHub API permission, missing-resource, and rate-limit errors are actiona
   assert.match(app, /Repository Contents\/Actions permissions/);
   assert.match(app, /GitHub resource nahi mila/);
 });
+
+
+test('repository writes use bounded requests and do not bypass API error handling', () => {
+  const start = app.indexOf('  async function writeRepoFile(path, contentStr, message) {');
+  const end = app.indexOf('  function requireConnection', start);
+  assert.ok(start >= 0 && end > start, 'writeRepoFile should remain a bounded helper');
+  const writer = app.slice(start, end);
+  assert.match(writer, /path\.split\('\/'\)\.map\(encodeURIComponent\)/);
+  assert.match(writer, /await ghRequest\(endpoint \+ '\?ref='/);
+  assert.match(writer, /if \(e\.status !== 404\) throw e/);
+  assert.match(writer, /await ghRequest\(endpoint, \{ method: 'PUT', body: body \}\)/);
+  assert.doesNotMatch(writer, /fetch\('https:\/\/api\.github\.com/);
+});
