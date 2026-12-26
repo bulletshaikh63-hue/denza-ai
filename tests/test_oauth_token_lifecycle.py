@@ -19,6 +19,9 @@ class HTTP:
     def post(self, url, **kwargs):
         self.calls.append(("post", url, kwargs))
         return Response(self.payload)
+    def get(self, url, **kwargs):
+        self.calls.append(("get", url, kwargs))
+        return Response(self.payload)
     def delete(self, url, **kwargs):
         self.calls.append(("delete", url, kwargs))
         return Response({"success": True})
@@ -48,8 +51,9 @@ class OAuthTokenLifecycleTests(unittest.TestCase):
     def test_meta_uses_long_lived_exchange_endpoint(self):
         http = HTTP()
         self.make("meta", http).refresh({"access_token": "old", "refresh_token": "long-lived", "expires_at": "2020-01-01T00:00:00+00:00"})
+        self.assertEqual(http.calls[0][0], "get")
         self.assertIn("graph.facebook.com", http.calls[0][1])
-        self.assertEqual(http.calls[0][2]["data"]["grant_type"], "fb_exchange_token")
+        self.assertEqual(http.calls[0][2]["params"]["grant_type"], "fb_exchange_token")
 
     def test_refresh_rejects_missing_refresh_token_and_bad_expiry(self):
         with self.assertRaises(OAuthTokenOperationError):
