@@ -95,3 +95,11 @@ test('service worker refreshes app shell assets before using offline cache', () 
   assert.match(sw, /url\.pathname\.includes\('\/data\/'\) \|\| isAppShell/);
   assert.match(sw, /fetch\(e\.request\)\.catch\(\(\) => caches\.match\(e\.request\)\)/);
 });
+
+
+test('dashboard dispatch accepts only approve/reject and safe job IDs', () => {
+  assert.match(app, /action !== 'approve' && action !== 'reject'/);
+  assert.match(app, /!\/\^\[A-Za-z0-9_\\-\]\{1,100\}\$\//);
+  assert.match(app, /Unsupported dashboard action blocked/);
+  assert.match(app, /Invalid job ID\. Action blocked/);
+});
