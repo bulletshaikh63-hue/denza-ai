@@ -24,3 +24,10 @@ The registry and media vault must reside on durable mounted storage. The applica
 This module does not record live streams, fetch remote URLs, access private feeds, or publish. Live capture, provider webhooks, production session authentication, multi-replica database wiring, backup/restore verification, and a production object-store adapter remain separate work and are not claimed as implemented.
 
 SHA-256 is an integrity check, not a signature or proof of ownership. Explicit authorization and account ownership remain separate requirements.
+
+
+## Server-side API sessions
+
+`src/denza/session_registry.py` provides a single-host SQLite bearer-session registry. It issues high-entropy tokens, stores only SHA-256 token digests, binds each token to a validated account ID, enforces a bounded expiry, supports immediate revocation, and purges expired/revoked rows. The WSGI adapter accepts only an Authorization Bearer header; account identity is resolved from the token and never from a caller-supplied account field.
+
+This is a reusable authentication primitive, not a complete login system. The host must issue sessions only after verifying its real user identity (for example, a completed OAuth/login flow), protect token delivery with HTTPS, and apply rate limits and secure secret handling. SQLite WAL is single-host storage; multi-replica deployments still require a shared transactional database and deployment integration.
