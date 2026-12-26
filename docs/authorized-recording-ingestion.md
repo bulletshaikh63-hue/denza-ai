@@ -125,3 +125,6 @@ The `PrivateMediaAPI` upload route now reads the declared, storage-bounded reque
 
 
 Private-media downloads also use a verified streaming handle: the vault hashes the file incrementally before returning it, then the WSGI response yields at most 1 MiB per chunk and closes the file handle when iteration completes or the client disconnects. HEAD requests verify metadata/content but do not return the body. This removes full-video response buffering from the WSGI worker. The verification pass adds one sequential disk read before delivery; use durable local storage with predictable read performance.
+
+
+The download path validates persisted metadata types, digest format, positive byte length, and a strict MIME-token format before using metadata in HTTP response headers. Malformed or header-injection content types fail closed rather than being reflected into the WSGI response.
