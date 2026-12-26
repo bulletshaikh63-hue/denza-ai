@@ -4,10 +4,35 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from denza.media_store import MediaAccessError, open_job_media, store_job_media
+from denza.media_store import MediaAccessError, media_vault_root, open_job_media, store_job_media
 
 
 class PrivateMediaStoreTests(unittest.TestCase):
+    def test_uses_configured_private_mount_path(self):
+        import os
+        with tempfile.TemporaryDirectory() as tmp:
+            configured = Path(tmp) / "durable-media"
+            previous = os.environ.get("DENZA_MEDIA_ROOT")
+            try:
+                os.environ["DENZA_MEDIA_ROOT"] = str(configured)
+                self.assertEqual(media_vault_root(Path(tmp) / "default"), configured.resolve())
+            finally:
+                if previous is None:
+                    os.environ.pop("DENZA_MEDIA_ROOT", None)
+                else:
+                    os.environ["DENZA_MEDIA_ROOT"] = previous
+
+    def test_defaults_to_private_worker_directory(self):
+        import os
+        previous = os.environ.pop("DENZA_MEDIA_ROOT", None)
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                expected = Path(tmp) / "private_media"
+                self.assertEqual(media_vault_root(expected), expected.resolve())
+        finally:
+            if previous is not None:
+                os.environ["DENZA_MEDIA_ROOT"] = previous
+
     def test_stores_media_with_opaque_key_and_no_public_url(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
