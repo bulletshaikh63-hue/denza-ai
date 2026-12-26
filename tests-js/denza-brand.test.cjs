@@ -155,3 +155,50 @@ test('GitHub request timeout remains active while parsing the response body', ()
   assert.match(request, /requestError\.name === 'AbortError'/);
   assert.match(request, /if \(timeoutId !== null\) clearTimeout\(timeoutId\)/);
 });
+
+
+function getSafeMediaUrl() {
+  const start = app.indexOf('  function safeMediaUrl(value) {');
+  const end = app.indexOf('  function icon(name)', start);
+  assert.ok(start >= 0 && end > start, 'safeMediaUrl helper should be present');
+  const helper = app.slice(start, end);
+  return require('node:vm').runInNewContext(helper + '\\nsafeMediaUrl;', {
+    URL,
+    location: { href: 'https://denza.example/dashboard', origin: 'https://denza.example' }
+  });
+}
+
+test('media URL helper allows secure HTTPS media hosts', () => {
+  const safeMediaUrl = getSafeMediaUrl();
+  assert.equal(safeMediaUrl('https://cdn.example/video.mp4'), 'https://cdn.example/video.mp4');
+});
+
+test('media URL helper allows same-origin HTTP during local development', () => {
+  const safeMediaUrl = getSafeMediaUrl();
+  assert.equal(safeMediaUrl('http://denza.example/video.mp4'), 'http://denza.example/video.mp4');
+});
+
+test('media URL helper rejects cross-origin HTTP media', () => {
+  assert.equal(getSafeMediaUrl()('http://cdn.example/video.mp4'), '');
+});
+
+test('media URL helper rejects executable and data URL schemes', () => {
+  const safeMediaUrl = getSafeMediaUrl();
+  assert.equal(safeMediaUrl('javascript:alert(1)'), '');
+  assert.equal(safeMediaUrl('data:text/html,hello'), '');
+  assert.equal(safeMediaUrl('file:///etc/passwd'), '');
+});
+
+test('media URL helper rejects protocol-relative URLs and credentials', () => {
+  const safeMediaUrl = getSafeMediaUrl();
+  assert.equal(safeMediaUrl('//cdn.example/video.mp4'), '');
+  assert.equal(safeMediaUrl('https://user:secret@cdn.example/video.mp4'), '');
+});
+
+test('media URL helper rejects empty and non-string inputs', () => {
+  const safeMediaUrl = getSafeMediaUrl();
+  assert.equal(safeMediaUrl(''), '');
+  assert.equal(safeMediaUrl('   '), '');
+  assert.equal(safeMediaUrl(null), '');
+  assert.equal(safeMediaUrl({ url: 'https://cdn.example/video.mp4' }), '');
+});
