@@ -83,6 +83,9 @@ class OAuthAccountLinkRegistry:
         if consented is not True:
             raise OAuthAccountLinkError("explicit account-link consent is required")
         with self._connection() as db:
+            # Serialize the read/check/insert sequence so concurrent link
+            # requests cannot race past the uniqueness checks.
+            db.execute("BEGIN IMMEDIATE")
             try:
                 existing = db.execute(
                     "SELECT account_id FROM oauth_account_links WHERE provider = ? AND provider_subject = ?",
