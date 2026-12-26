@@ -28,6 +28,7 @@ def render_authorized_clip(
     ffmpeg_bin: str = "ffmpeg",
     timeout_seconds: int = 600,
     overwrite: bool = False,
+    normalize_audio: bool = False,
 ) -> dict:
     """Trim and encode a vertical MP4 draft from an authorized local video."""
     if not authorized:
@@ -66,10 +67,14 @@ def render_authorized_clip(
         "-t", f"{duration:.3f}",
         "-map", "0:v:0", "-map", "0:a:0?",
         "-vf", vf,
+    ]
+    if normalize_audio:
+        command.extend(["-af", "loudnorm=I=-16:TP=-1.5:LRA=11"])
+    command.extend([
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
         "-r", "30", "-c:a", "aac", "-b:a", "128k",
         "-movflags", "+faststart", str(target),
-    ]
+    ])
     try:
         subprocess.run(command, check=True, timeout=timeout_seconds, capture_output=True)
         if not target.is_file() or target.stat().st_size <= 0:
@@ -87,4 +92,5 @@ def render_authorized_clip(
         "resolution": f"{width}x{height}",
         "status": "draft_approval_required",
         "published": False,
+        "audio_normalization_requested": bool(normalize_audio),
     }
