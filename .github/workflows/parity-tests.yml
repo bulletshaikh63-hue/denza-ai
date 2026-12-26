@@ -3,8 +3,6 @@ name: DENZA parity foundation tests
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [feat/katran-parity-foundation-main]
 
 permissions:
   contents: read
