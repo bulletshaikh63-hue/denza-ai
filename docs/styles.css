@@ -821,3 +821,7 @@ a { color:var(--accent); }
 @keyframes denza-orbit { to { transform:rotate(360deg); } }
 @media(max-width:560px) { .denza-command-hero{min-height:190px;padding:20px 17px}.reactor-hud{flex-basis:112px;width:112px;height:112px}.reactor-core{width:54px;height:54px}.reactor-core svg{width:30px;height:30px}.hero-play-mark{width:40px;height:40px}.hero-play-mark svg{width:25px;height:25px}.hero-copy{max-width:68%}.hero-kicker{font-size:8px}.denza-command-hero .hero-brand-lockup h2{font-size:clamp(24px,7vw,34px)}.team-status-grid{grid-template-columns:1fr}.team-status-grid>div{padding:10px} }
 @media(prefers-reduced-motion:reduce){.reactor-ring-outer{animation:none}}
+
+
+/* Modal accessibility: keep the background fixed while a dialog is open. */
+body.modal-open { overflow: hidden; }
