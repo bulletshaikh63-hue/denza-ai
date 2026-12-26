@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 import hashlib
+import sqlite3
 from pathlib import Path
 from typing import Iterable
 
@@ -80,6 +81,7 @@ def persist_completed_recording(
     *,
     selected_account_id: str,
     media_store: PrivateMediaStore,
+    reference_registry: "RecordingReferenceRegistry",
     content_type: str = "video/mp4",
 ) -> StoredRecordingReference:
     """Copy an authorized completed recording into the private vault, streaming in chunks."""
@@ -87,12 +89,99 @@ def persist_completed_recording(
     stored = media_store.put_file(
         selected_account_id, source, filename=source.name, content_type=content_type
     )
-    return StoredRecordingReference(
+    reference = StoredRecordingReference(
         recording_id=recording.recording_id,
         owner_account_id=recording.owner_account_id,
         media_id=stored["id"],
         sha256=stored["sha256"],
     )
+    try:
+        reference_registry.put(reference, selected_account_id=selected_account_id)
+    except Exception:
+        media_store.delete(selected_account_id, stored["id"])
+        raise
+    return reference
+
+
+
+class RecordingReferenceRegistry:
+    """SQLite index for durable recording pointers on the same persistent volume."""
+
+    def __init__(self, database_path: str | Path):
+        self.database_path = Path(database_path).expanduser().resolve()
+        self.database_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        try:
+            self.database_path.parent.chmod(0o700)
+        except OSError:
+            pass
+        with self._connect() as connection:
+            connection.execute(
+                """CREATE TABLE IF NOT EXISTS recording_references (
+                    account_id TEXT NOT NULL,
+                    recording_id TEXT NOT NULL,
+                    media_id TEXT NOT NULL,
+                    sha256 TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status = 'completed'),
+                    authorized INTEGER NOT NULL CHECK(authorized = 1),
+                    PRIMARY KEY (account_id, recording_id)
+                )"""
+            )
+        try:
+            self.database_path.chmod(0o600)
+        except OSError:
+            pass
+
+    def _connect(self):
+        connection = sqlite3.connect(self.database_path, timeout=10)
+        connection.execute("PRAGMA journal_mode=WAL")
+        connection.execute("PRAGMA synchronous=FULL")
+        return connection
+
+    def put(self, reference: StoredRecordingReference, *, selected_account_id: str) -> None:
+        if not isinstance(reference, StoredRecordingReference):
+            raise ValueError("Stored recording reference is required")
+        account = _required_text(selected_account_id, "selected connected account", max_length=256)
+        owner = _required_text(reference.owner_account_id, "owner account ID", max_length=256)
+        recording_id = _required_text(reference.recording_id, "recording ID", max_length=128)
+        if account != owner:
+            raise PermissionError("Stored recording belongs to a different account")
+        if reference.authorized is not True or reference.status != "completed":
+            raise PermissionError("Only authorized completed recordings can be indexed")
+        media_id = _required_text(reference.media_id, "media ID", max_length=64)
+        digest = _required_text(reference.sha256, "recording digest", max_length=64)
+        with self._connect() as connection:
+            connection.execute(
+                """INSERT INTO recording_references
+                   (account_id, recording_id, media_id, sha256, status, authorized)
+                   VALUES (?, ?, ?, ?, 'completed', 1)""",
+                (account, recording_id, media_id, digest),
+            )
+
+    def get(self, recording_id: str, *, selected_account_id: str) -> StoredRecordingReference:
+        account = _required_text(selected_account_id, "selected connected account", max_length=256)
+        key = _required_text(recording_id, "recording ID", max_length=128)
+        with self._connect() as connection:
+            row = connection.execute(
+                """SELECT recording_id, account_id, media_id, sha256, status, authorized
+                   FROM recording_references WHERE account_id = ? AND recording_id = ?""",
+                (account, key),
+            ).fetchone()
+        if row is None:
+            raise KeyError("recording reference not found for this account")
+        return StoredRecordingReference(
+            recording_id=row[0], owner_account_id=row[1], media_id=row[2],
+            sha256=row[3], status=row[4], authorized=(row[5] == 1),
+        )
+
+    def delete(self, recording_id: str, *, selected_account_id: str) -> bool:
+        account = _required_text(selected_account_id, "selected connected account", max_length=256)
+        key = _required_text(recording_id, "recording ID", max_length=128)
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "DELETE FROM recording_references WHERE account_id = ? AND recording_id = ?",
+                (account, key),
+            )
+            return cursor.rowcount == 1
 
 
 def restore_stored_recording(
