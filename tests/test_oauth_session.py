@@ -3,6 +3,7 @@ import tempfile
 import unittest
 import sqlite3
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from denza.oauth_session import OAuthCallbackSessionIssuer, OAuthStateRegistry
@@ -86,6 +87,26 @@ class OAuthSessionTests(unittest.TestCase):
         )
         self.assertEqual(issued.account_id, "verified-account")
         self.assertEqual(self.calls[-1][2], nonce)
+
+    def test_concurrent_callbacks_can_consume_state_only_once(self):
+        state = self.states.create("browser-session-A")
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(
+                lambda _: self.states.consume(state, "browser-session-A"),
+                range(8),
+            ))
+        self.assertEqual(results.count(True), 1)
+        self.assertEqual(results.count(False), 7)
+
+    def test_concurrent_oidc_callbacks_can_consume_nonce_once(self):
+        state, nonce = self.states.create_login("browser-session-A")
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(
+                lambda _: self.states.consume(state, "browser-session-A", nonce=nonce),
+                range(8),
+            ))
+        self.assertEqual(results.count(True), 1)
+        self.assertEqual(results.count(False), 7)
 
     def test_state_nonce_and_browser_binding_are_stored_as_digests(self):
         state, nonce = self.states.create_login("browser-session-A")
