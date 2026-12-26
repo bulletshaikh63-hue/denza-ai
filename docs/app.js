@@ -730,6 +730,8 @@
     $('b-youtube_privacy').value = b.youtube_privacy || 'private';
     $('b-auto_post_instagram').checked = Boolean(b.auto_post_instagram);
     $('b-paused').checked = Boolean(b.paused);
+    $('b-autopilot_enabled').checked = Boolean(b.autopilot_enabled);
+    $('b-team_mode_enabled').checked = Boolean(b.team_mode_enabled);
     state.bannedList = Array.isArray(b.banned_words) ? b.banned_words.slice() : [];
     renderBannedChips();
   }
@@ -800,6 +802,8 @@
       youtube_privacy: $('b-youtube_privacy').value,
       auto_post_instagram: $('b-auto_post_instagram').checked,
       paused: $('b-paused').checked,
+      autopilot_enabled: $('b-autopilot_enabled').checked,
+      team_mode_enabled: $('b-team_mode_enabled').checked,
     });
     return { brain: merged };
   }
