@@ -151,3 +151,24 @@ test('service worker refreshes live data before falling back to its cached snaps
   assert.equal(await responsePromise, cachedSnapshot);
   assert.equal(networkCalls, 1);
 });
+
+
+test('service worker returns the fresh network response when navigation succeeds', async () => {
+  let handler;
+  const freshPage = { fresh: true };
+  const context = {
+    self: { addEventListener(name, callback) { if (name === 'fetch') handler = callback; } },
+    location: { origin: 'https://denza.example' },
+    URL,
+    caches: { match: async () => ({ stale: true }) },
+    fetch: async () => freshPage,
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  let responsePromise;
+  handler({
+    request: { method: 'GET', url: 'https://denza.example/dashboard', mode: 'navigate' },
+    respondWith(promise) { responsePromise = promise; }
+  });
+  assert.equal(await responsePromise, freshPage);
+});
