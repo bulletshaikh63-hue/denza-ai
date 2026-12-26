@@ -65,10 +65,20 @@ class OAuthTokenService:
         adapter = self.adapters.get(provider)
         if adapter is None:
             raise OAuthTokenServiceError("provider adapter unavailable")
-        record = self.credentials.get(account_id, provider, provider_subject)
-        # Local access is disabled first, even if the provider is unavailable.
+        record = None
+        read_error = None
+        try:
+            record = self.credentials.get(account_id, provider, provider_subject)
+        except Exception as exc:
+            # A KMS outage must not prevent local sign-out/disconnect.
+            read_error = exc
+        # Local access is disabled first, even if KMS/provider services fail.
         self.credentials.revoke(account_id, provider, provider_subject)
         self.sessions.revoke_account(account_id)
+        if read_error is not None:
+            raise OAuthTokenServiceError(
+                "local credential and sessions revoked; provider token unavailable for remote revocation"
+            ) from read_error
         if record is None:
             return
         try:
