@@ -57,6 +57,13 @@ class OAuthCredentialStore:
             raise
         finally:
             connection.close()
+            for suffix in ("", "-wal", "-shm"):
+                sidecar = Path(str(self.path) + suffix)
+                if sidecar.exists():
+                    try:
+                        sidecar.chmod(0o600)
+                    except OSError:
+                        pass
 
     def _initialize(self):
         with self._connection() as db:
