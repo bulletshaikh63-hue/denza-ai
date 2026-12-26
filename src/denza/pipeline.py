@@ -6,6 +6,7 @@ from pathlib import Path
 from . import publish, telegram
 from .approval import approval_is_valid
 from .autopilot import instagram_autopilot_eligible
+from .scheduled_queue import due_scheduled_jobs
 from .media_store import store_job_media
 from .agent import choose_topic, produce_script
 from .render import render_reel
@@ -82,6 +83,48 @@ def daily_limit_reached(queue: list, brain: dict) -> bool:
     today = _ist_date(now_iso())
     posted = sum(1 for j in queue if j.get("posted_at") and _ist_date(j["posted_at"]) == today)
     return posted >= int(brain.get("daily_post_limit", 4))
+
+
+def process_due_scheduled_jobs(limit: int = 10) -> list:
+    """Process due scheduled jobs when invoked by a trusted persistent worker.
+
+    This is a worker entry point, not a cron service. Hosting must invoke it
+    periodically and provide persistent private media storage.
+    """
+    brain = load_brain()
+    if brain.get("paused") is True:
+        return []
+    queue = load_queue()
+    due = due_scheduled_jobs(queue, limit=limit)
+    processed = []
+    for candidate in due:
+        job = next((item for item in queue if item.get("id") == candidate.get("id")), None)
+        if job is None or job.get("publish_attempted_at") or job.get("posted_at"):
+            continue
+        # Persist an attempt marker before external side effects to avoid
+        # duplicate publishing if the worker is restarted mid-request.
+        job["publish_attempted_at"] = now_iso()
+        save_queue(queue)
+        results, status, message = publish_job_now(job, brain)
+        job["publish_results"] = results
+        job["status"] = "posted" if any(r.get("ok") for r in results) else (
+            "publish_failed" if results else "approved"
+        )
+        if job["status"] == "posted":
+            job["posted_at"] = now_iso()
+        else:
+            job["publish_error"] = message[:500]
+        save_queue(queue)
+        try:
+            telegram.send_message(
+                f"DENZA scheduled job {job.get('id')}: {job['status']}\\n{message[:700]}"
+            )
+        except Exception:
+            pass
+        processed.append(job)
+    if processed:
+        sync_dashboard()
+    return processed
 
 
 def sync_dashboard() -> None:
