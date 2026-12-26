@@ -60,3 +60,32 @@ def create_clip_drafts(
         language=transcript.language,
         candidates=tuple(candidates),
     )
+
+
+def render_approved_candidate(
+    media_path: str | Path,
+    batch: ClipDraftBatch,
+    candidate_index: int,
+    output_path: str | Path,
+    *,
+    approved: bool,
+    width: int = 1080,
+    height: int = 1920,
+) -> dict:
+    """Render one selected draft only after explicit human approval."""
+    if not approved:
+        raise PermissionError("Clip must be explicitly approved before rendering")
+    if candidate_index < 0 or candidate_index >= len(batch.candidates):
+        raise IndexError("Selected clip candidate does not exist")
+    from .clip_render import render_authorized_clip
+
+    candidate = batch.candidates[candidate_index]
+    return render_authorized_clip(
+        media_path,
+        output_path,
+        authorized=True,
+        start_seconds=candidate.start,
+        end_seconds=candidate.end,
+        width=width,
+        height=height,
+    )
