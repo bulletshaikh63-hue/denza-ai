@@ -594,10 +594,12 @@ test('settings migration removes legacy tokens and persists the sanitized value'
   assert.equal(JSON.parse(writes[0].value).token, undefined);
 });
 
-test('settings migration clears malformed repository names', () => {
-  const { load } = getLoadSettings(JSON.stringify({ repo: '../owner/repo', branch: 'main' }));
-  const value = load('denza_settings_v1', { repo: '', branch: 'main', token: '' });
-  assert.equal(value.repo, '');
+test('settings migration clears malformed and dot-segment repository names', () => {
+  for (const repo of ['../owner/repo', 'owner/..', 'owner/.', 'owner/repo/extra']) {
+    const { load } = getLoadSettings(JSON.stringify({ repo, branch: 'main' }));
+    const value = load('denza_settings_v1', { repo: '', branch: 'main', token: '' });
+    assert.equal(value.repo, '', 'invalid repository should be cleared: ' + repo);
+  }
 });
 
 test('settings migration resets unsafe branch routing values', () => {
