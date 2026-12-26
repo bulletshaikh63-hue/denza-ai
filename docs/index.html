@@ -362,7 +362,7 @@
                 <span>Publishing mode</span>
                 <select id="run-mode" class="input">
                   <option value="approve">Approve-first (in-app DENZA review)</option>
-                  <option value="auto">Full Auto (QC pass → auto-post)</option>
+                  <option value="auto">Autopilot (sirf configured permissions + eligibility ke baad)</option>
                 </select>
               </label>
             </div>
@@ -493,13 +493,13 @@
           </div>
           <ul class="check-list" id="setup-checklist">
             <li id="chk-repo"><span class="check-dot"></span><span>GitHub repo connected</span></li>
-            <li id="chk-token"><span class="check-dot"></span><span>Dashboard API token saved</span></li>
+            <li id="chk-token"><span class="check-dot"></span><span>Dashboard session token</span></li>
             <li id="chk-live"><span class="check-dot"></span><span>Live repo verified</span></li>
           </ul>
           <button type="button" class="btn btn-ghost btn-block" id="side-connect-btn">
             <svg class="ico"><use href="#i-settings"></use></svg><span>Connect GitHub</span>
           </button>
-          <p class="privacy-note">Token sirf is phone ke browser localStorage mein rehta hai. Kisi third-party server par nahi jaata.</p>
+          <p class="privacy-note">Token current browser session ki memory mein rehta hai; page reload ya tab band hone par dobara connect karna hoga.</p>
         </div>
       </aside>
     </div>
@@ -536,7 +536,7 @@
             <input type="password" id="s-token" class="input mono-sm" placeholder="ghp_… or github_pat_…" autocomplete="off" />
             <button type="button" class="mini-btn" id="toggle-token-vis">Show</button>
           </div>
-          <small class="field-hint">Classic PAT mein <code>repo</code> aur <code>workflow</code> scope tick karo. Fine-grained PAT mein: Contents Read/Write + Actions Read/Write.</small>
+          <small class="field-hint">Minimum required repository permissions hi do: Contents Read/Write aur Actions Read (workflow dispatch chahiye toh Actions Write). Token ko kisi ke saath share mat karo.</small>
         </label>
         <a href="https://github.com/settings/tokens/new?scopes=repo,workflow&description=Denza%20Panel" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">
           <svg class="ico"><use href="#i-external"></use></svg><span>Create PAT on GitHub</span>
@@ -547,7 +547,7 @@
           <button type="button" class="btn btn-ghost" id="settings-clear-btn">Disconnect</button>
         </div>
       </form>
-      <p class="privacy-note">Security: Token sirf <code>api.github.com</code> ko bheja jaata hai. Local browser storage clear karne par token hat jata hai.</p>
+      <p class="privacy-note">Security: Token sirf GitHub API requests ke Authorization header mein bheja jaata hai. DENZA ise persistent browser storage mein save nahi karta.</p>
     </div>
   </div>
 
