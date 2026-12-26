@@ -17,7 +17,7 @@ The recording workflow provides:
 - `persist_completed_recording`: validates owner/account equality, completion, local-file existence and literal authorization; streams the recording into the vault; then stores its reference in `RecordingReferenceRegistry`. If registry insertion fails, the newly written blob is removed.
 - `restore_stored_recording`: requires the owning selected account and an authorized completed reference, then verifies and materializes the recording before returning `RecordingMetadata`.
 - `restore_registered_recording`: looks up a recording ID in the persistent account-scoped registry and restores it through the same ownership and integrity checks.
-- `RecordingReferenceRegistry`: SQLite index with a composite (account_id, recording_id) primary key, parameterized SQL, WAL mode and synchronous FULL. References can be reopened across process instances on the same persistent volume.
+- `RecordingReferenceRegistry`: SQLite index with a composite (account_id, recording_id) primary key, parameterized SQL, WAL mode and synchronous FULL. References can be reopened across process instances on the same persistent volume. Registry writes also validate the vault's 32-character lowercase-hex media IDs and 64-character lowercase-hex SHA-256 digests before persisting pointers.
 
 The registry and media vault must reside on durable mounted storage. The application must derive `selected_account_id` from a verified server-side session; never trust an account ID supplied only by a client. The SQLite registry is a local single-host persistence primitive, not a multi-replica distributed database. Concurrent multi-host production requires a shared transactional database and object storage or a shared filesystem with documented locking semantics.
 
