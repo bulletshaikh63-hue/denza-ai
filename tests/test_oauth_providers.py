@@ -71,7 +71,7 @@ class OAuthProviderAdapterTests(unittest.TestCase):
             with self.subTest(token=token, identity=identity):
                 adapter = self.make_adapter(FakeHTTP(token=token, identity=identity))
                 with self.assertRaises(OAuthProviderError):
-                    adapter.exchange_and_resolve_account("code", "v" * 50)
+                    adapter.exchange_and_resolve_account("code", "v" * 50, "test-nonce")
 
     def test_google_rejects_invalid_issuer_audience_expiry_and_subject(self):
         invalid_claims = [
