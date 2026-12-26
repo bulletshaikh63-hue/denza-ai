@@ -21,7 +21,7 @@ class FakeJwks:
 
 class FakeJWT:
     def __init__(self, claims=None, error=None):
-        self.claims = claims or {"iss": "https://accounts.google.com", "aud": "client",
+        self.claims = claims if claims is not None else {"iss": "https://accounts.google.com", "aud": "client",
                                  "exp": 2000000000, "iat": 1900000000, "sub": "subject"}
         self.error = error
         self.calls = []
