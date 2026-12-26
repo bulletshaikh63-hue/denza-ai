@@ -362,21 +362,24 @@
   async function writeRepoFile(path, contentStr, message) {
     const repo = state.settings.repo;
     const branch = state.settings.branch || 'main';
+    const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+    const endpoint = '/repos/' + repo + '/contents/' + encodedPath;
     async function attempt(allowRetry) {
-      const getResp = await fetch('https://api.github.com/repos/' + repo + '/contents/' + path + '?ref=' + encodeURIComponent(branch), {
-        headers: ghHeaders(), cache: 'no-store',
-      });
       let sha;
-      if (getResp.status === 200) {
-        const meta = await getResp.json();
-        sha = meta.sha;
-      }
       try {
-        await ghRequest('/repos/' + repo + '/contents/' + path, {
-          method: 'PUT',
-          body: { message: message, content: b64EncodeUnicode(contentStr), branch: branch, sha: sha },
-        });
+        const meta = await ghRequest(endpoint + '?ref=' + encodeURIComponent(branch));
+        sha = meta.sha;
       } catch (e) {
+        // A missing file is the only expected GET failure; permission, rate-limit,
+        // timeout and network failures must stop before attempting a write.
+        if (e.status !== 404) throw e;
+      }
+      const body = { message: message, content: b64EncodeUnicode(contentStr), branch: branch };
+      if (sha) body.sha = sha;
+      try {
+        await ghRequest(endpoint, { method: 'PUT', body: body });
+      } catch (e) {
+        // A single fresh read handles a concurrent update without masking other errors.
         if (allowRetry && (e.status === 409 || e.status === 422)) return attempt(false);
         throw e;
       }
