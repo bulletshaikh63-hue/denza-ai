@@ -122,3 +122,16 @@ test('media preview and download URLs reject executable and protocol-relative sc
   assert.match(app, /safeMediaUrl\(j\.thumbnail/);
   assert.ok(app.includes("esc(videoUrl)"));
 });
+
+
+test('local dashboard JSON fetches are bounded, no-store, and content-type aware', () => {
+  const start = app.indexOf('  async function fetchLocalJSON(rel) {');
+  const end = app.indexOf('  async function loadLiveData', start);
+  assert.ok(start >= 0 && end > start);
+  const loader = app.slice(start, end);
+  assert.match(loader, /setTimeout\(function \(\) \{ controller\.abort\(\); \}, 10000\)/);
+  assert.match(loader, /cache: 'no-store'/);
+  assert.match(loader, /Accept': 'application\/json'/);
+  assert.match(loader, /application\\\//);
+  assert.match(loader, /clearTimeout\(timeoutId\)/);
+});
