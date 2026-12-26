@@ -1,6 +1,8 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from denza.media_storage import PrivateMediaStore
 
@@ -37,6 +39,23 @@ class PrivateMediaStoreTests(unittest.TestCase):
         item = self.store.put("acct_one", b"persistent")
         reopened = PrivateMediaStore(Path(self.tmp.name) / "private", max_bytes=32)
         self.assertEqual(reopened.get("acct_one", item["id"])[0], b"persistent")
+
+    def test_put_fsyncs_file_contents_and_directory_entries(self):
+        with patch("denza.media_storage.os.fsync", wraps=os.fsync) as sync:
+            item = self.store.put("acct_one", b"durable")
+        self.assertGreaterEqual(sync.call_count, 4)
+        account_dir = Path(self.tmp.name) / "private" / "acct_one"
+        self.assertEqual(
+            {path.name for path in account_dir.iterdir()},
+            {item["id"], item["id"] + ".json"},
+        )
+
+    def test_detects_tampered_persisted_blob(self):
+        item = self.store.put("acct_one", b"original")
+        blob = Path(self.tmp.name) / "private" / "acct_one" / item["id"]
+        blob.write_bytes(b"tampered")
+        with self.assertRaises(OSError):
+            self.store.get("acct_one", item["id"])
 
 
 if __name__ == "__main__":
