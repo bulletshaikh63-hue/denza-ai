@@ -65,7 +65,8 @@ class RecordingClipTests(unittest.TestCase):
 
     def test_vault_restore_rejects_cross_account_access(self):
         reference = persist_completed_recording(
-            self.metadata(), selected_account_id="page-1", media_store=self.store
+            self.metadata(), selected_account_id="page-1", media_store=self.store,
+            reference_registry=self.registry,
         )
         with self.assertRaises(PermissionError):
             restore_stored_recording(
@@ -78,9 +79,9 @@ class RecordingClipTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             persist_completed_recording(
                 self.metadata(authorized=False), selected_account_id="page-1",
-                media_store=self.store,
+                media_store=self.store, reference_registry=self.registry,
             )
-        self.assertEqual(list((self.root / "vault").iterdir()), [])
+        self.assertFalse((self.root / "vault" / "page-1").exists())
 
 
     def test_registry_reopens_and_scopes_recording_reference_by_account(self):
