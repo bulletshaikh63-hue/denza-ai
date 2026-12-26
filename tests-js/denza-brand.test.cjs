@@ -31,7 +31,7 @@ test('Reel previews stay in DENZA; Telegram is text-only', () => {
 
 
 test('GitHub access tokens are session-only and reduced-motion is respected', () => {
-  assert.match(app, /if \(key === LS_SETTINGS && Object\.prototype\.hasOwnProperty\.call\(value, 'token'\)\)\s*\{\s*delete value\.token;/);
+  assert.match(app, /if \(key === LS_SETTINGS\) \{\s*[\s\S]*?hasOwnProperty\.call\(value, 'token'\)\) delete value\.token;/);
   assert.match(app, /if \(key === LS_SETTINGS\) delete value\.token/);
   assert.match(app, /prefers-reduced-motion: reduce/);
   assert.match(app, /behavior: reduceMotion \? 'auto' : 'smooth'/);
@@ -93,7 +93,7 @@ test('service worker refreshes app shell assets before using offline cache', () 
   assert.match(sw, /denza-shell-v6-static-only/);
   assert.ok(sw.includes("const isAppShell = /\\/(?:app\\.js|styles\\.css)$/"));
   assert.match(sw, /url\.pathname\.includes\('\/data\/'\) \|\| isAppShell/);
-  assert.match(sw, /fetch\(e\.request\)\.catch\(\(\) => caches\.match\(e\.request\)\)/);
+  assert.match(sw, /fetch\(e\.request\)\.catch\(\(\) => caches\.match\(e\.request\)\.then\(\(cached\) => cached \|\|/);
 });
 
 
@@ -110,7 +110,7 @@ test('service worker never caches authenticated API or private no-store response
   assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)/);
   assert.match(sw, /Cache-Control/);
   assert.match(sw, /no-store\\|no-cache\\|private/);
-  assert.match(sw, /max-age\\s*=\\s*0/);
+  assert.match(sw, /max-age\s*=\s*0/);
   assert.match(sw, /res\.ok && res\.type !== 'opaque'/);
 });
 
@@ -157,14 +157,14 @@ test('GitHub request timeout remains active while parsing the response body', ()
 });
 
 
-function getSafeMediaUrl() {
+function getSafeMediaUrl(locationInfo) {
   const start = app.indexOf('  function safeMediaUrl(value) {');
   const end = app.indexOf('  function icon(name)', start);
   assert.ok(start >= 0 && end > start, 'safeMediaUrl helper should be present');
   const helper = app.slice(start, end);
   return require('node:vm').runInNewContext(helper + '\nsafeMediaUrl;', {
     URL,
-    location: { href: 'https://denza.example/dashboard', origin: 'https://denza.example' }
+    location: locationInfo || { href: 'https://denza.example/dashboard', origin: 'https://denza.example' }
   });
 }
 
@@ -174,7 +174,7 @@ test('media URL helper allows secure HTTPS media hosts', () => {
 });
 
 test('media URL helper allows same-origin HTTP during local development', () => {
-  const safeMediaUrl = getSafeMediaUrl();
+  const safeMediaUrl = getSafeMediaUrl({ href: 'http://denza.example/dashboard', origin: 'http://denza.example' });
   assert.equal(safeMediaUrl('http://denza.example/video.mp4'), 'http://denza.example/video.mp4');
 });
 
@@ -459,7 +459,7 @@ test('GitHub request safely handles empty or invalid JSON response bodies', asyn
     ok: true,
     json: async () => { throw new SyntaxError('empty body'); }
   }));
-  assert.deepEqual(await api.ghRequest('/empty'), {});
+  assert.deepEqual(JSON.parse(JSON.stringify(await api.ghRequest('/empty'))), {});
 });
 
 test('GitHub request preserves status codes on server errors', async () => {
@@ -619,7 +619,7 @@ test('settings migration preserves a valid nested feature branch', () => {
 test('settings loader falls back safely when persisted JSON is malformed', () => {
   const { load } = getLoadSettings('{invalid');
   const fallback = { repo: '', branch: 'main', token: '' };
-  assert.deepEqual(load('denza_settings_v1', fallback), fallback);
+  assert.deepEqual(JSON.parse(JSON.stringify(load('denza_settings_v1', fallback))), fallback);
 });
 
 
@@ -783,7 +783,7 @@ test('settings loader falls back when local storage access is unavailable', () =
     Object
   });
   const fallback = { repo: '', branch: 'main', token: '' };
-  assert.deepEqual(load('denza_settings_v1', fallback), fallback);
+  assert.deepEqual(JSON.parse(JSON.stringify(load('denza_settings_v1', fallback))), fallback);
 });
 
 test('settings saver safely ignores unavailable local storage', () => {
