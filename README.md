@@ -16,7 +16,7 @@ Denza ek **₹0/month subscription-free** AI short-video (Instagram Reels / YouT
 - **Studio:** Status filter chips, search, QC score pills, expandable QC report + script + caption, `<video>` preview modal, MP4 download.
 - **Brain:** Niche, language, TTS voice, duration slider, resolution, Approve-first/Full Auto mode, banned-word chips, custom instructions, RSS sources aur YouTube/Instagram toggles edit karke **direct GitHub par `brain.json` commit** karta hai.
 - **New Run:** Custom topic ya auto-research se 1–3 reels generate karne ke liye GitHub `workflow_dispatch` trigger karta hai aur recent workflow runs dikhata hai.
-- **GitHub Connection:** Apna GitHub Personal Access Token dashboard Settings modal mein daalte ho. Token sirf aapke browser ke `localStorage` mein rehta hai aur sirf `api.github.com` ko bheja jaata hai.
+- **GitHub Connection:** Apna GitHub Personal Access Token dashboard Settings modal mein daalte ho. Token sirf current browser session ki memory mein rehta hai; page reload ya tab/session close par dobara connect karna pad sakta hai. Token sirf `api.github.com` ko bheja jaata hai.
 
 ## Quick Setup (Phone only)
 Saath mein diya gaya **`Denza-Phone-Setup-Guide.pdf`** step-by-step Hinglish guide padho.
