@@ -22,9 +22,9 @@ _ALLOWED_HOSTS = {
 _ALLOWED_PATHS = {
     "instagram.com": re.compile(r"^/(?:reel|reels|p)/[A-Za-z0-9_-]+/?$"),
     "www.instagram.com": re.compile(r"^/(?:reel|reels|p)/[A-Za-z0-9_-]+/?$"),
-    "youtube.com": re.compile(r"^/(?:shorts|watch)(?:/|$)"),
-    "www.youtube.com": re.compile(r"^/(?:shorts|watch)(?:/|$)"),
-    "m.youtube.com": re.compile(r"^/(?:shorts|watch)(?:/|$)"),
+    "youtube.com": re.compile(r"^/(?:shorts/[A-Za-z0-9_-]+|watch)/?$"),
+    "www.youtube.com": re.compile(r"^/(?:shorts/[A-Za-z0-9_-]+|watch)/?$"),
+    "m.youtube.com": re.compile(r"^/(?:shorts/[A-Za-z0-9_-]+|watch)/?$"),
     "youtu.be": re.compile(r"^/[A-Za-z0-9_-]{6,}/?$"),
 }
 
