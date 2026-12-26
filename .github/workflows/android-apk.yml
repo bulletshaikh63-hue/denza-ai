@@ -83,6 +83,11 @@ jobs:
         run: |
           if [ ! -d android ]; then npx cap add android; fi
 
+      - name: Generate DENZA native branding
+        run: |
+          python -m pip install --quiet pillow
+          python tools/generate_android_branding.py
+
       - name: Sync web app to Android
         run: npx cap sync android
 
