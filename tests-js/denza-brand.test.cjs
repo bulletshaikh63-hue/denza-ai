@@ -50,3 +50,12 @@ test('dashboard security copy does not claim tokens are stored persistently', ()
   assert.doesNotMatch(html, /localStorage mein rehta hai/);
   assert.doesNotMatch(html, /Dashboard API token saved/);
 });
+
+
+test('dialogs trap keyboard focus and restore page scrolling on close', () => {
+  assert.match(app, /if \(e\.key !== 'Tab'\) return/);
+  assert.match(app, /e\.shiftKey && \(document\.activeElement === first/);
+  assert.match(app, /document\.body\.classList\.add\('modal-open'\)/);
+  assert.match(app, /document\.body\.classList\.remove\('modal-open'\)/);
+  assert.match(css, /body\.modal-open \{ overflow: hidden; \}/);
+});
