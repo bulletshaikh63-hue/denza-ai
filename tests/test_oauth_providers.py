@@ -1,5 +1,9 @@
+import tempfile
 import unittest
+from pathlib import Path
 
+from denza.oauth_session import OAuthCallbackSessionIssuer, OAuthStateRegistry
+from denza.session_registry import SessionRegistry
 from denza.oauth_providers import OAuthProviderAdapter, OAuthProviderError
 
 
@@ -65,6 +69,25 @@ class OAuthProviderAdapterTests(unittest.TestCase):
         adapter = self.make_adapter(FakeHTTP(), lambda *args: (_ for _ in ()).throw(ValueError()))
         with self.assertRaises(OAuthProviderError):
             adapter.exchange_and_resolve_account("code", "v" * 50)
+
+    def test_provider_adapter_composes_with_oauth_callback_and_session_registry(self):
+        with tempfile.TemporaryDirectory() as directory:
+            now = [1_800_000_000]
+            root = Path(directory)
+            states = OAuthStateRegistry(root / "state.sqlite3", clock=lambda: now[0])
+            sessions = SessionRegistry(root / "sessions.sqlite3", clock=lambda: now[0])
+            http = FakeHTTP()
+            adapter = self.make_adapter(http)
+            issuer = OAuthCallbackSessionIssuer(
+                states, sessions, adapter.exchange_and_resolve_account
+            )
+            state = states.create("browser-A")
+            issued = issuer.complete(
+                code="provider-code", state=state, browser_session_id="browser-A",
+                code_verifier="v" * 50,
+            )
+            self.assertEqual(issued.account_id, "denza-account-7")
+            self.assertEqual(sessions.authenticate_token(issued.token), "denza-account-7")
 
     def test_invalid_code_and_verifier_rejected_before_network(self):
         http = FakeHTTP()
