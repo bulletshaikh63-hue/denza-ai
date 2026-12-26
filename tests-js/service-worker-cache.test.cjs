@@ -324,3 +324,108 @@ test('service worker claims clients after obsolete cache cleanup', async () => {
   await waitPromise;
   assert.equal(claimed, true);
 });
+
+
+test('service worker serves a cached static asset without a network request', async () => {
+  let handler;
+  let networkCalls = 0;
+  const cachedAsset = { cached: 'icon' };
+  const context = {
+    self: { addEventListener(name, callback) { if (name === 'fetch') handler = callback; } },
+    location: { origin: 'https://denza.example' },
+    URL,
+    caches: { match: async () => cachedAsset },
+    fetch: async () => { networkCalls += 1; return {}; },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  let responsePromise;
+  handler({
+    request: { method: 'GET', url: 'https://denza.example/assets/icon.png', mode: 'cors' },
+    respondWith(promise) { responsePromise = promise; }
+  });
+  assert.equal(await responsePromise, cachedAsset);
+  assert.equal(networkCalls, 0);
+});
+
+test('service worker fetches and stores a cache miss for a static asset', async () => {
+  let handler;
+  let storedRequest;
+  let storedResponse;
+  const networkResponse = {
+    ok: true,
+    type: 'basic',
+    headers: { get: () => 'public, max-age=3600' },
+    clone() { return { cloned: true }; }
+  };
+  const context = {
+    self: { addEventListener(name, callback) { if (name === 'fetch') handler = callback; } },
+    location: { origin: 'https://denza.example' },
+    URL,
+    caches: {
+      match: async () => undefined,
+      open: async () => ({
+        put: async (request, response) => { storedRequest = request; storedResponse = response; }
+      })
+    },
+    fetch: async () => networkResponse,
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  let responsePromise;
+  const request = { method: 'GET', url: 'https://denza.example/assets/icon.png', mode: 'cors' };
+  handler({ request, respondWith(promise) { responsePromise = promise; } });
+  assert.equal(await responsePromise, networkResponse);
+  await Promise.resolve();
+  assert.equal(storedRequest, request);
+  assert.deepEqual(storedResponse, { cloned: true });
+});
+
+test('service worker calls skipWaiting during installation', async () => {
+  let handler;
+  let skipped = false;
+  const context = {
+    self: {
+      addEventListener(name, callback) { if (name === 'install') handler = callback; },
+      skipWaiting() { skipped = true; }
+    },
+    caches: { open: async () => ({ addAll: async () => {} }) },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  let waitPromise;
+  handler({ waitUntil(promise) { waitPromise = promise; } });
+  await waitPromise;
+  assert.equal(skipped, true);
+});
+
+test('service worker preserves its current cache during activation', async () => {
+  let handler;
+  const deleted = [];
+  const context = {
+    self: {
+      addEventListener(name, callback) { if (name === 'activate') handler = callback; },
+      clients: { claim: async () => {} }
+    },
+    caches: {
+      keys: async () => ['denza-shell-v6-static-only'],
+      delete: async (key) => { deleted.push(key); }
+    },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  let waitPromise;
+  handler({ waitUntil(promise) { waitPromise = promise; } });
+  await waitPromise;
+  assert.deepEqual(deleted, []);
+});
+
+test('service worker caches static assets when cache-control is absent', async () => {
+  assert.equal(await dispatchStaticFetch(null), 1);
+});
+
+test('service worker rejects cache-control no-cache and zero max-age variants', async () => {
+  for (const header of ['no-cache', 'max-age=0', 'public, max-age = 0', 'NO-CACHE, public']) {
+    assert.equal(await dispatchStaticFetch(header), 0, 'should not cache: ' + header);
+  }
+});
