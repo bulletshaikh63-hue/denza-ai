@@ -46,6 +46,15 @@ class ReferenceUrlTests(unittest.TestCase):
             "https://www.instagram.com/reel/ABC123/",
         )
 
+    def test_rejects_control_characters_before_url_parsing(self):
+        for value in [
+            "https://www.youtube.com/shorts/abc\ndef12345",
+            "https://www.youtube.com/watch?v=abcdef12345\t&x=1",
+            "https://www.instagram.com/reel/ABC123/\x7f",
+        ]:
+            with self.subTest(value=repr(value)), self.assertRaises(ValueError):
+                validate_reference_video_url(value)
+
     def test_rejects_non_https_and_untrusted_hosts(self):
         for value in [
             "http://www.instagram.com/reel/ABC123/",
