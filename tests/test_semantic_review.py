@@ -21,6 +21,20 @@ class SemanticReviewTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             judge("words", 0, 2)
 
+    def test_non_finite_and_boolean_scores_fail_closed(self):
+        for value in (float("nan"), float("inf"), True):
+            with self.subTest(value=value):
+                judge = make_semantic_judge(lambda _payload, v=value: {"score":v})
+                with self.assertRaises(ValueError):
+                    judge("words", 0, 2)
+
+    def test_invalid_clip_range_fails_before_provider_call(self):
+        called = []
+        judge = make_semantic_judge(lambda payload: called.append(payload) or {"score":50})
+        with self.assertRaises(ValueError):
+            judge("words", 5, 5)
+        self.assertEqual(called, [])
+
     def test_no_provider_is_not_silently_mocked(self):
         with self.assertRaises(TypeError):
             make_semantic_judge(None)
