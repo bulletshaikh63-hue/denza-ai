@@ -69,7 +69,7 @@ class OAuthAccountLinkRegistry:
     def _validate(cls, account_id: str, provider: str, provider_subject: str):
         if not isinstance(account_id, str) or not cls._ACCOUNT.fullmatch(account_id):
             raise ValueError("invalid DENZA account ID")
-        if provider not in cls._PROVIDERS:
+        if not isinstance(provider, str) or provider not in cls._PROVIDERS:
             raise ValueError("unsupported OAuth provider")
         if not isinstance(provider_subject, str) or not provider_subject.strip() or len(provider_subject) > 256:
             raise ValueError("invalid provider subject")
@@ -109,9 +109,10 @@ class OAuthAccountLinkRegistry:
                 raise OAuthAccountLinkError("provider identity link conflicts with an existing account link") from exc
 
     def resolve(self, provider: str, provider_subject: str, email: str | None = None) -> str:
-        if provider not in self._PROVIDERS:
+        if not isinstance(provider, str) or provider not in self._PROVIDERS:
             raise ValueError("unsupported OAuth provider")
-        if not isinstance(provider_subject, str) or not provider_subject.strip() or len(provider_subject) > 256:
+        if (not isinstance(provider_subject, str) or not provider_subject.strip()
+                or len(provider_subject) > 256 or any(ord(ch) < 32 for ch in provider_subject)):
             raise ValueError("invalid provider subject")
         # Email is intentionally ignored: it is mutable and not a safe linking key.
         with self._connection() as db:
