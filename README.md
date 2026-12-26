@@ -156,3 +156,22 @@ gate, daily limit and ten-distinct-successful-human-approval learning gate.
 YouTube remains manual-approval-only. A scheduler worker and durable private
 media deployment are still required before unattended scheduled publishing can
 work; the current GitHub Actions runner does not provide persistent media.
+
+
+## Premium Android experience
+
+The Android wrapper packages the same mobile-first dashboard from `docs/`.
+The interface uses the DENZA command-centre palette: graphite/near-black surfaces,
+signal-red highlights, white typography, geometric reactor emblem and restrained
+HUD-style glow. External Google Fonts were removed so first paint does not wait
+on a third-party font download; the app uses system font stacks for predictable
+rendering and lower network overhead. Reduced-motion preferences are respected.
+
+The Android workflow builds a debug APK, verifies its package ID and APK
+signature, checks a broad safe size range, and uploads the APK with SHA-256 and
+build metadata. APK size is measured, not artificially inflated to hit 30–40 MB.
+A larger file is acceptable when real functionality/resources justify it.
+Debug APKs are for testing; a distributable signed release still requires a
+proper release signing configuration and secure signing secrets. Smoothness
+must be confirmed on physical Android devices; CI build success alone is not
+a real-device performance certification.
