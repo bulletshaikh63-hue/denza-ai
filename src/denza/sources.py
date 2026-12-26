@@ -54,6 +54,7 @@ def fetch_candidates(brain: dict, state: dict, limit: int = 20) -> list:
     if not isinstance(query, str):
         query = "technology"
     feeds.insert(0, google_news_rss(query.strip()[:160] or "technology"))
+    feeds = list(dict.fromkeys(feeds))
     seen_urls_raw = state.get("seen_urls", [])
     seen_titles_raw = state.get("seen_titles", [])
     seen_urls = {
@@ -101,16 +102,22 @@ def fetch_candidates(brain: dict, state: dict, limit: int = 20) -> list:
                         break
             source_name = ""
             if isinstance(getattr(entry, "source", None), dict):
-                source_name = entry.source.get("title", "")
+                raw_source_name = entry.source.get("title", "")
+                source_name = raw_source_name[:160] if isinstance(raw_source_name, str) else ""
+            published = getattr(entry, "published", "")
+            if not isinstance(published, str):
+                published = ""
             candidates.append({
                 "title": title[:500],
                 "summary": summary,
                 "url": link[:2048],
                 "source_name": source_name or "News RSS",
-                "published": getattr(entry, "published", ""),
+                "published": published[:128],
                 "image": image[:2048],
                 "kind": "news",
             })
+            seen_urls.add(link)
+            seen_titles.append(tnorm)
             if len(candidates) >= limit:
                 break
         if len(candidates) >= limit:
