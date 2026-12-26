@@ -282,3 +282,93 @@ test('local JSON loader returns null on network failures', async () => {
   const load = getFetchLocalJSON(async () => { throw new Error('offline'); });
   assert.equal(await load('data/status.json'), null);
 });
+
+
+function getGitHubRequest(fetchImpl, timerHooks) {
+  const start = app.indexOf('  function ghHeaders() {');
+  const end = app.indexOf('  function b64EncodeUnicode', start);
+  assert.ok(start >= 0 && end > start, 'GitHub request helpers should be present');
+  const helper = app.slice(start, end);
+  return require('node:vm').runInNewContext(helper + '\\n({ ghHeaders, ghRequest });', {
+    state: { settings: { token: 'session-test-token' } },
+    fetch: fetchImpl,
+    AbortController,
+    setTimeout: timerHooks && timerHooks.setTimeout || setTimeout,
+    clearTimeout: timerHooks && timerHooks.clearTimeout || clearTimeout,
+    JSON,
+    Error
+  });
+}
+
+test('GitHub request sends session authorization and disables HTTP caching', async () => {
+  let request;
+  const api = getGitHubRequest(async (url, options) => {
+    request = { url, options };
+    return { ok: true, json: async () => ({ ok: true }) };
+  });
+  assert.deepEqual(await api.ghRequest('/repos/example/repo'), { ok: true });
+  assert.equal(request.options.headers.Authorization, 'Bearer session-test-token');
+  assert.equal(request.options.cache, 'no-store');
+  assert.equal(request.url, 'https://api.github.com/repos/example/repo');
+});
+
+test('GitHub request maps exhausted rate limits to actionable feedback', async () => {
+  const api = getGitHubRequest(async () => ({
+    ok: false,
+    status: 403,
+    headers: { get: () => '0' },
+    json: async () => ({ message: 'API rate limit exceeded' })
+  }));
+  await assert.rejects(api.ghRequest('/rate-limited'), /GitHub API rate limit reached/);
+});
+
+test('GitHub request maps permission failures without exposing token values', async () => {
+  const api = getGitHubRequest(async () => ({
+    ok: false,
+    status: 403,
+    headers: { get: () => '12' },
+    json: async () => ({ message: 'Resource not accessible by integration' })
+  }));
+  await assert.rejects(api.ghRequest('/forbidden'), (error) => {
+    assert.match(error.message, /Repository Contents\/Actions permissions/);
+    assert.doesNotMatch(error.message, /session-test-token/);
+    assert.equal(error.status, 403);
+    return true;
+  });
+});
+
+test('GitHub request maps missing resources to repository guidance', async () => {
+  const api = getGitHubRequest(async () => ({
+    ok: false,
+    status: 404,
+    headers: { get: () => null },
+    json: async () => ({ message: 'Not Found' })
+  }));
+  await assert.rejects(api.ghRequest('/missing'), (error) => {
+    assert.match(error.message, /GitHub resource nahi mila/);
+    assert.equal(error.status, 404);
+    return true;
+  });
+});
+
+test('GitHub request clears its timeout after success', async () => {
+  let cleared = false;
+  const api = getGitHubRequest(async () => ({
+    ok: true,
+    json: async () => ({ success: true })
+  }), {
+    setTimeout: () => 77,
+    clearTimeout: (id) => { cleared = id === 77; }
+  });
+  await api.ghRequest('/ok');
+  assert.equal(cleared, true);
+});
+
+test('GitHub request translates aborts into a clear timeout message', async () => {
+  const api = getGitHubRequest(async () => {
+    const error = new Error('aborted');
+    error.name = 'AbortError';
+    throw error;
+  });
+  await assert.rejects(api.ghRequest('/slow'), /timed out after 30 seconds/);
+});
