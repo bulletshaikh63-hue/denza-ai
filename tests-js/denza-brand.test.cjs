@@ -162,7 +162,7 @@ function getSafeMediaUrl() {
   const end = app.indexOf('  function icon(name)', start);
   assert.ok(start >= 0 && end > start, 'safeMediaUrl helper should be present');
   const helper = app.slice(start, end);
-  return require('node:vm').runInNewContext(helper + '\\nsafeMediaUrl;', {
+  return require('node:vm').runInNewContext(helper + '\nsafeMediaUrl;', {
     URL,
     location: { href: 'https://denza.example/dashboard', origin: 'https://denza.example' }
   });
@@ -215,7 +215,7 @@ function getFetchLocalJSON(fetchImpl, timerHooks) {
   assert.ok(start >= 0 && end > start, 'fetchLocalJSON helper should be present');
   const helper = app.slice(start, end);
   const vm = require('node:vm');
-  return vm.runInNewContext(helper + '\\nfetchLocalJSON;', {
+  return vm.runInNewContext(helper + '\nfetchLocalJSON;', {
     fetch: fetchImpl,
     AbortController,
     setTimeout: timerHooks && timerHooks.setTimeout || setTimeout,
@@ -289,7 +289,7 @@ function getGitHubRequest(fetchImpl, timerHooks) {
   const end = app.indexOf('  function b64EncodeUnicode', start);
   assert.ok(start >= 0 && end > start, 'GitHub request helpers should be present');
   const helper = app.slice(start, end);
-  return require('node:vm').runInNewContext(helper + '\\n({ ghHeaders, ghRequest });', {
+  return require('node:vm').runInNewContext(helper + '\n({ ghHeaders, ghRequest });', {
     state: { settings: { token: 'session-test-token' } },
     fetch: fetchImpl,
     AbortController,
@@ -482,7 +482,7 @@ function getRepositoryWriter(fetchImpl) {
   const end = app.indexOf('  function requireConnection', start);
   assert.ok(start >= 0 && end > start, 'GitHub repository writer helpers should be present');
   const helper = app.slice(start, end);
-  return require('node:vm').runInNewContext(helper + '\\nwriteRepoFile;', {
+  return require('node:vm').runInNewContext(helper + '\nwriteRepoFile;', {
     state: { settings: { token: 'session-test-token', repo: 'example/denza', branch: 'feature/test' } },
     fetch: fetchImpl,
     AbortController,
@@ -572,7 +572,7 @@ function getLoadSettings(rawValue) {
     getItem: () => rawValue,
     setItem: (key, value) => writes.push({ key, value })
   };
-  const load = require('node:vm').runInNewContext(helper + '\\nloadLS;', {
+  const load = require('node:vm').runInNewContext(helper + '\nloadLS;', {
     LS_SETTINGS: 'denza_settings_v1',
     localStorage: store,
     JSON,
@@ -628,7 +628,7 @@ function getSaveSettings(storage) {
   const end = app.indexOf('  function esc(str)', start);
   assert.ok(start >= 0 && end > start, 'saveLS helper should be present');
   const helper = app.slice(start, end);
-  return require('node:vm').runInNewContext(helper + '\\nsaveLS;', {
+  return require('node:vm').runInNewContext(helper + '\nsaveLS;', {
     LS_SETTINGS: 'denza_settings_v1',
     localStorage: storage,
     JSON,
@@ -718,7 +718,7 @@ function getHtmlEscaper() {
   const start = app.indexOf('  function esc(str) {');
   const end = app.indexOf('  function safeMediaUrl', start);
   assert.ok(start >= 0 && end > start, 'HTML escaping helper should be present');
-  return require('node:vm').runInNewContext(app.slice(start, end) + '\\nesc;', {});
+  return require('node:vm').runInNewContext(app.slice(start, end) + '\nesc;', {});
 }
 
 test('HTML escaping helper encodes all markup-sensitive characters', () => {
@@ -776,7 +776,7 @@ test('settings migration keeps a valid branch at the maximum supported length', 
 test('settings loader falls back when local storage access is unavailable', () => {
   const start = app.indexOf('  function loadLS(key, fallback) {');
   const end = app.indexOf('  function saveLS', start);
-  const load = require('node:vm').runInNewContext(app.slice(start, end) + '\\nloadLS;', {
+  const load = require('node:vm').runInNewContext(app.slice(start, end) + '\nloadLS;', {
     LS_SETTINGS: 'denza_settings_v1',
     localStorage: { getItem() { throw new Error('storage disabled'); } },
     JSON,
@@ -853,7 +853,7 @@ test('repository writer does not retry a second concurrent conflict', async () =
 });
 
 test('all dashboard dialogs declare modal semantics and accessible names', () => {
-  const dialogs = Array.from(html.matchAll(/<div class="modal" role="dialog" aria-modal="true" aria-labelledby="([^"]+)"/g));
+  const dialogs = Array.from(html.matchAll(/<div class="modal(?:\s[^"]*)?" role="dialog" aria-modal="true" aria-labelledby="([^"]+)"/g));
   assert.ok(dialogs.length >= 2);
   for (const dialog of dialogs) {
     assert.match(html, new RegExp('id="' + dialog[1] + '"'));
