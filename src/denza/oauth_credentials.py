@@ -34,8 +34,8 @@ class OAuthCredentialStore:
     be authenticated by the injected KMS/envelope-encryption adapter.
     """
 
-    def __init__(self, database_path, *, encrypt: Callable[[bytes], bytes],
-                 decrypt: Callable[[bytes], bytes]):
+    def __init__(self, database_path, *, encrypt: Callable[[bytes, bytes], bytes],
+                 decrypt: Callable[[bytes, bytes], bytes]):
         if not callable(encrypt) or not callable(decrypt):
             raise TypeError("KMS encrypt and decrypt callbacks are required")
         self.path = Path(database_path)
