@@ -78,3 +78,33 @@ Disconnect handling also attempts server-session invalidation and credential-row
 
 
 Google OIDC validation additionally accepts the standard string or array form of `aud`, requires the configured client ID to be present, and validates `azp` when supplied (and requires it for multi-audience tokens). The one-time login transaction stores only SHA-256 digests of state and nonce; the callback requires the same browser binding and nonce before consuming the transaction. A nonce mismatch leaves the transaction available for a valid callback until expiry. Host wiring must use `create_login()` for Google OIDC and pass both values through the callback; state-only `create()` is retained only for OAuth providers that do not issue OIDC ID tokens.
+
+
+## Built-in OAuth identity verifiers
+
+`src/denza/oauth_identity_verifiers.py` now provides:
+- `GoogleOIDCIdentityVerifier`: PyJWT signature verification using Google's JWKS, RS256-only algorithm allowlisting, exact audience, accepted Google issuers, required expiry/issued-at/subject/audience/issuer claims, and bounded clock leeway. PyJWT's JWKS client caches the key set and can refresh it for key rotation.
+- `MetaAccessTokenVerifier`: calls Meta's official `debug_token` endpoint using the app access token, then checks validity, app ID, user ID against the authenticated `/me` identity, and expiry.
+
+The host can inject these callables into `OAuthProviderAdapter`. Example wiring:
+
+```python
+from requests import Session
+from denza.oauth_identity_verifiers import GoogleOIDCIdentityVerifier, MetaAccessTokenVerifier
+from denza.oauth_providers import OAuthProviderAdapter
+
+http = Session()
+google = OAuthProviderAdapter(
+    "google", client_id=google_client_id, client_secret=google_client_secret,
+    redirect_uri=google_redirect_uri, account_mapper=account_mapper,
+    http_session=http, identity_verifier=GoogleOIDCIdentityVerifier(),
+)
+meta = OAuthProviderAdapter(
+    "meta", client_id=meta_app_id, client_secret=meta_app_secret,
+    redirect_uri=meta_redirect_uri, account_mapper=account_mapper,
+    http_session=http,
+    identity_verifier=MetaAccessTokenVerifier(app_secret=meta_app_secret, http_session=http),
+)
+```
+
+`PyJWT[crypto]` is now a runtime dependency for the Google verifier. These verifiers have deterministic unit tests; live Google JWKS retrieval, Meta app configuration, provider scopes, and real account-linking credentials still require host configuration and live integration verification.
