@@ -475,3 +475,88 @@ test('GitHub request preserves status codes on server errors', async () => {
     return true;
   });
 });
+
+
+function getRepositoryWriter(fetchImpl) {
+  const start = app.indexOf('  function ghHeaders() {');
+  const end = app.indexOf('  function requireConnection', start);
+  assert.ok(start >= 0 && end > start, 'GitHub repository writer helpers should be present');
+  const helper = app.slice(start, end);
+  return require('node:vm').runInNewContext(helper + '\\nwriteRepoFile;', {
+    state: { settings: { token: 'session-test-token', repo: 'example/denza', branch: 'feature/test' } },
+    fetch: fetchImpl,
+    AbortController,
+    setTimeout,
+    clearTimeout,
+    TextEncoder,
+    btoa,
+    JSON,
+    Error,
+    encodeURIComponent
+  });
+}
+
+function githubResponse(status, data, headers) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    headers: { get: (name) => headers && headers[name] || null },
+    json: async () => data
+  };
+}
+
+test('repository writer creates a missing file after a 404 lookup', async () => {
+  const calls = [];
+  const write = getRepositoryWriter(async (url, options) => {
+    calls.push({ url, options });
+    if (options.method === 'GET') return githubResponse(404, { message: 'Not Found' });
+    return githubResponse(201, { content: { path: 'docs/new.json' } });
+  });
+  await write('docs/new.json', '{"ready":true}', 'create test');
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].options.method, 'PUT');
+  assert.equal(JSON.parse(calls[1].options.body).sha, undefined);
+});
+
+test('repository writer includes the current blob SHA when updating a file', async () => {
+  const calls = [];
+  const write = getRepositoryWriter(async (url, options) => {
+    calls.push({ url, options });
+    if (options.method === 'GET') return githubResponse(200, { sha: 'current-blob-sha' });
+    return githubResponse(200, { content: { path: 'docs/existing.json' } });
+  });
+  await write('docs/existing.json', '{"version":2}', 'update test');
+  const body = JSON.parse(calls[1].options.body);
+  assert.equal(body.sha, 'current-blob-sha');
+  assert.equal(body.branch, 'feature/test');
+});
+
+test('repository writer retries a single concurrent update with a fresh SHA', async () => {
+  const calls = [];
+  let getCount = 0;
+  let putCount = 0;
+  const write = getRepositoryWriter(async (url, options) => {
+    calls.push({ url, options });
+    if (options.method === 'GET') {
+      getCount += 1;
+      return githubResponse(200, { sha: getCount === 1 ? 'old-sha' : 'fresh-sha' });
+    }
+    putCount += 1;
+    if (putCount === 1) return githubResponse(409, { message: 'Conflict' });
+    return githubResponse(200, { content: { path: 'docs/race.json' } });
+  });
+  await write('docs/race.json', '{"safe":true}', 'resolve race');
+  assert.equal(getCount, 2);
+  assert.equal(putCount, 2);
+  assert.equal(JSON.parse(calls[3].options.body).sha, 'fresh-sha');
+});
+
+test('repository writer never attempts a PUT after permission failure', async () => {
+  let putCount = 0;
+  const write = getRepositoryWriter(async (_url, options) => {
+    if (options.method === 'PUT') putCount += 1;
+    return githubResponse(403, { message: 'Forbidden' }, { 'X-RateLimit-Remaining': '10' });
+  });
+  await assert.rejects(write('docs/blocked.json', '{}', 'blocked'), /Repository Contents\/Actions permissions/);
+  assert.equal(putCount, 0);
+});
