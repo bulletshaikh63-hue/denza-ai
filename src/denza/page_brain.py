@@ -1,6 +1,7 @@
 """Validated per-page brand/niche configuration stored separately by page ID."""
 from __future__ import annotations
 
+import math
 import re
 from pathlib import Path
 from .util import load_json, save_json
@@ -21,15 +22,19 @@ def _page_key(page_id: str) -> str:
 def validate_brain(data: dict) -> dict:
     if not isinstance(data, dict):
         raise ValueError("Page brain must be an object")
+    # Copy mutable defaults so one caller cannot mutate another page's defaults.
     result = {**DEFAULTS, **data}
+    for key in ("content_pillars", "banned_words"):
+        result[key] = list(result[key]) if isinstance(result[key], list) else result[key]
     for key in ("language", "niche", "audience", "brand_voice"):
         if not isinstance(result[key], str) or len(result[key]) > 500:
             raise ValueError(f"{key} must be a string up to 500 characters")
     for key in ("content_pillars", "banned_words"):
         if not isinstance(result[key], list) or len(result[key]) > 50 or not all(isinstance(x, str) and len(x) <= 120 for x in result[key]):
             raise ValueError(f"{key} must be a list of up to 50 short strings")
-    if not isinstance(result["target_duration_sec"], int) or not 10 <= result["target_duration_sec"] <= 180:
-        raise ValueError("target_duration_sec must be between 10 and 180")
+    duration = result["target_duration_sec"]
+    if isinstance(duration, bool) or not isinstance(duration, int) or not 10 <= duration <= 180:
+        raise ValueError("target_duration_sec must be an integer between 10 and 180")
     return result
 
 
