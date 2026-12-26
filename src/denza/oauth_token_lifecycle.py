@@ -22,8 +22,10 @@ class OAuthTokenLifecycleAdapter:
             raise ValueError("client_id is required")
         if not isinstance(client_secret, str) or not client_secret.strip():
             raise ValueError("client_secret is required")
-        if not callable(getattr(http_session, "post", None)) or not callable(getattr(http_session, "delete", None)):
-            raise TypeError("HTTP session must support POST and DELETE")
+        if (not callable(getattr(http_session, "post", None))
+                or not callable(getattr(http_session, "get", None))
+                or not callable(getattr(http_session, "delete", None))):
+            raise TypeError("HTTP session must support POST, GET, and DELETE")
         if isinstance(timeout_seconds, bool) or not isinstance(timeout_seconds, int) or not 1 <= timeout_seconds <= 60:
             raise ValueError("timeout_seconds must be between 1 and 60")
         self.provider = provider
@@ -63,7 +65,11 @@ class OAuthTokenLifecycleAdapter:
                 "grant_type": "fb_exchange_token",
             }
         try:
-            response = self.http.post(url, data=data, timeout=self.timeout)
+            if self.provider == "google":
+                response = self.http.post(url, data=data, timeout=self.timeout)
+            else:
+                # Meta documents long-lived token exchange on GET oauth/access_token.
+                response = self.http.get(url, params=data, timeout=self.timeout)
             response.raise_for_status()
             payload = response.json()
         except Exception as exc:
