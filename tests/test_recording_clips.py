@@ -12,6 +12,7 @@ from denza.recording_clips import (
     create_recording_clip_drafts,
     persist_completed_recording,
     render_recording_clip_draft,
+    restore_registered_recording,
     restore_stored_recording,
 )
 
@@ -62,6 +63,22 @@ class RecordingClipTests(unittest.TestCase):
         self.assertEqual(restored.recording_id, "rec-1")
         self.assertEqual(restored.owner_account_id, "page-1")
         self.assertIs(restored.authorized, True)
+
+
+    def test_restore_by_recording_id_uses_persistent_account_registry(self):
+        persist_completed_recording(
+            self.metadata(), selected_account_id="page-1", media_store=self.store,
+            reference_registry=self.registry,
+        )
+        reopened_registry = RecordingReferenceRegistry(
+            self.root / "vault" / "recordings.sqlite3"
+        )
+        restored = restore_registered_recording(
+            "rec-1", selected_account_id="page-1", media_store=self.store,
+            reference_registry=reopened_registry,
+            destination=self.root / "by-id" / "recording.mp4",
+        )
+        self.assertEqual(Path(restored.media_path).read_bytes(), self.media.read_bytes())
 
     def test_vault_restore_rejects_cross_account_access(self):
         reference = persist_completed_recording(
