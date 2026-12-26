@@ -35,12 +35,13 @@ class PrivateMediaAPITests(unittest.TestCase):
             store=self.store, authenticate=lambda environ: environ.get("account")
         )
 
-    def call_api(self, method, path, account=None, body=b"", content_type="video/mp4"):
+    def call_api(self, method, path, account=None, body=b"", content_type="video/mp4",
+                 content_length=None):
         response = {}
         environ = {
             "REQUEST_METHOD": method, "PATH_INFO": path,
-            "CONTENT_LENGTH": str(len(body)), "CONTENT_TYPE": content_type,
-            "wsgi.input": io.BytesIO(body), "account": account,
+            "CONTENT_LENGTH": str(len(body)) if content_length is None else content_length,
+            "CONTENT_TYPE": content_type, "wsgi.input": io.BytesIO(body), "account": account,
         }
         chunks = self.api(
             environ, lambda status, headers: response.update(
@@ -75,6 +76,37 @@ class PrivateMediaAPITests(unittest.TestCase):
             "POST", "/api/private-media", "alice", b"x" * 1025
         )
         self.assertTrue(status.startswith("413"))
+
+    def test_rejects_malformed_or_negative_content_length(self):
+        for value in ("not-a-number", "-1"):
+            with self.subTest(value=value):
+                status, _, _ = self.call_api(
+                    "POST", "/api/private-media", "alice", b"video",
+                    content_length=value,
+                )
+                self.assertTrue(status.startswith("400"))
+
+    def test_rejects_empty_upload(self):
+        status, _, _ = self.call_api("POST", "/api/private-media", "alice")
+        self.assertTrue(status.startswith("400"))
+
+    def test_upload_limit_cannot_exceed_storage_limit(self):
+        with self.assertRaises(ValueError):
+            PrivateMediaAPI(
+                store=self.store,
+                authenticate=lambda environ: "alice",
+                max_upload_bytes=2048,
+            )
+
+    def test_upload_limit_must_be_positive_integer(self):
+        for value in (0, -1, True, 1.5):
+            with self.subTest(value=value):
+                with self.assertRaises(ValueError):
+                    PrivateMediaAPI(
+                        store=self.store,
+                        authenticate=lambda environ: "alice",
+                        max_upload_bytes=value,
+                    )
 
     def test_head_and_delete(self):
         _, payload, _ = self.call_api(
