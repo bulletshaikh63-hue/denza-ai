@@ -88,3 +88,25 @@ test('matches target terms case-insensitively after trimming', () => {
   assert.equal(ranked.length, 1);
   assert.ok(ranked[0].reasons.includes('Topic match'));
 });
+
+
+test('does not mutate the caller transcript or topic list', () => {
+  const words = [
+    { text: 'Why', start: 0, end: 5 },
+    { text: 'now?', start: 5, end: 16 }
+  ];
+  const terms = ['AI'];
+  const beforeWords = JSON.stringify(words);
+  const beforeTerms = JSON.stringify(terms);
+  rankTranscriptWindows(words, 15, 20, terms);
+  assert.equal(JSON.stringify(words), beforeWords);
+  assert.equal(JSON.stringify(terms), beforeTerms);
+});
+
+test('accepts clip durations exactly on configured minimum and maximum bounds', () => {
+  const words = [
+    { text: 'Exact', start: 0, end: 5 },
+    { text: 'minimum.', start: 5, end: 15 }
+  ];
+  assert.equal(rankTranscriptWindows(words, 15, 15, []).length, 1);
+});
