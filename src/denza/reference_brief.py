@@ -40,6 +40,8 @@ def _bounded_text(value: object, field: str, limit: int = 500) -> str:
     value = value.strip()
     if len(value) > limit:
         raise ValueError(f"{field} exceeds {limit} characters")
+    if any(ord(char) < 32 and char not in "\t\n\r" for char in value):
+        raise ValueError(f"{field} contains unsupported control characters")
     return value
 
 
@@ -53,6 +55,11 @@ def build_original_brief(
     """Translate safe, high-level observations into a distinct creative brief."""
     if not isinstance(observation, ReferenceObservation):
         raise ValueError("A ReferenceObservation is required")
+
+    # Validate every supplied observation field, including metadata that is
+    # intentionally not copied into the generated brief.
+    _bounded_text(observation.source_label, "source_label", 160)
+    _bounded_text(observation.topic, "observation.topic", 300)
     topic = _bounded_text(own_topic, "own_topic")
     audience = _bounded_text(audience, "audience")
     voice = _bounded_text(brand_voice, "brand_voice")
@@ -67,11 +74,15 @@ def build_original_brief(
     opening = _bounded_text(observation.opening_pattern, "opening_pattern") or "direct explanatory opening"
     visual = _bounded_text(observation.visual_style, "visual_style") or "clean, legible short-form visuals"
     pacing = _bounded_text(observation.pacing, "pacing") or "tight, steady progression"
+    _bounded_text(observation.call_to_action_type, "call_to_action_type", 120)
+
     if not isinstance(observation.story_beats, (tuple, list)) or len(observation.story_beats) > 12:
         raise ValueError("story_beats must be a list of up to 12 short text items")
     for beat in observation.story_beats:
         _bounded_text(beat, "story beat", 240)
 
+    # The source's beat wording and CTA are deliberately not reused. The
+    # generated structure is based only on the creator's own topic and audience.
     outline = (
         f"Open with an original question or surprising context about {topic}.",
         f"Explain the key idea in plain language for {audience}.",
