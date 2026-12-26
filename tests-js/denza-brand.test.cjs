@@ -9,7 +9,7 @@ const app = fs.readFileSync(path.join(__dirname, '../docs/app.js'), 'utf8');
 
 test('master DENZA brand uses red-white play emblem and command-centre HUD', () => {
   assert.match(html, /<symbol id="i-core"[^>]*>[\s\S]*?fill="#ff3038"[\s\S]*?fill="#fff"/);
-  assert.match(html, /class="[^"]*\\bdenza-command-hero\\b/);
+  assert.match(html, /class="[^"]*denza-command-hero/);
   assert.match(html, /class="reactor-hud"/);
   assert.match(css, /--bg:#090b0f/);
   assert.match(css, /--accent:#ff3038/);
