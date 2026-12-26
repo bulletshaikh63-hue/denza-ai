@@ -11,7 +11,7 @@ from .util import load_json, root_dir, save_json, slugify
 
 BRAIN_DEFAULTS = {
     "brand_name": "Denza",
-    "page_handle": "@yourpage",
+    "page_handle": "",
     "niche": "AI tools and practical tech news for Indian creators",
     "search_query": "AI tools India technology",
     "language": "hinglish",
@@ -20,9 +20,9 @@ BRAIN_DEFAULTS = {
     "target_duration_sec": 38,
     "resolution": "720x1280",
     "mode": "approve",
-    "paused": False,
+    "paused": True,
     "qc_min_score": 72,
-    "daily_post_limit": 4,
+    "daily_post_limit": 0,
     "banned_words": ["guaranteed profit", "100% guarantee", "sure shot"],
     "custom_instructions": "",
     "rss_feeds": [],
