@@ -174,7 +174,7 @@
     if (typeof value !== 'string' || !value.trim()) return '';
     const raw = value.trim();
     // Reject protocol-relative URLs and executable/data schemes.
-    if (raw.indexOf('//') === 0) return '';
+    if (raw.indexOf('//') === 0 || raw.indexOf('\\\\') !== -1) return '';
     try {
       const parsed = new URL(raw, location.href);
       if (parsed.username || parsed.password) return '';
