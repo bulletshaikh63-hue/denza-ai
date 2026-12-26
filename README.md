@@ -4,7 +4,7 @@ Denza ek **₹0/month subscription-free** AI short-video (Instagram Reels / YouT
 
 ## Kya hota hai end-to-end?
 1. **Research (`sources.py`):** Aapke niche ke Google News RSS aur custom RSS feeds se fresh topics uthata hai. Purane URLs/titles ko memory (`data/state.json`) mein rakh kar dobara repeat nahi karta. Feeds fail hon toh evergreen educational angle fallback hota hai.
-2. **Script Brain (`scriptwriter.py`):** Free LLM (Gemini API free tier → Groq free tier fallback) se hook, scenes, visual search keywords, caption aur hashtags banata hai. Koi API key na mile toh bhi RSS title/summary par grounded deterministic fallback script banata hai taaki pipeline crash na ho.
+2. **Script Brain (`scriptwriter.py`):** Free LLM (Gemini API → xAI Grok → Groq fallback) se hook, scenes, visual search keywords, caption aur hashtags banata hai. Koi API key na mile toh bhi RSS title/summary par grounded deterministic fallback script banata hai taaki pipeline crash na ho.
 3. **QC Controller (`qc.py`):** Publish se pehle script check hota hai — hook length, target duration fit, banned words, fake guarantee/hype claims, purane hook se duplication aur optional LLM critic review. Fail hua script auto-rewrite hota hai; phir bhi fail hua toh **render/upload nahi hota**.
 4. **Voice + Subtitles (`tts.py`):** Edge-TTS se free neural voiceover aur word-level timing boundaries se synced `.ass` captions (top headline banner + bottom subtitles + brand watermark).
 5. **Video Render (`visuals.py` + `render.py`):** Pexels API key ho toh real vertical stock footage, warna source images (`og:image`) ya clean motion-graphic brand cards + slow zoom effect. FFmpeg concat + ASS subtitles burn + `loudnorm` audio normalization.
@@ -24,7 +24,7 @@ Saath mein diya gaya **`Denza-Phone-Setup-Guide.pdf`** step-by-step Hinglish gui
 Short version:
 1. `scripts/github_uploader.py --zip Denza-AI-Complete.zip` chala kar repo aur GitHub Pages automatically set karo (Termux mein sirf Python chahiye, external pip package nahi). Ya manually repo root mein files upload karo (`.github/workflows` folder zaroor saath rahe).
 2. GitHub **Settings → Secrets and variables → Actions** mein minimum secrets add karo:
-   - `GEMINI_API_KEY` (ya `GROQ_API_KEY`) — free
+   - `GEMINI_API_KEY`, `XAI_API_KEY` (Grok), ya `GROQ_API_KEY`
    - `TELEGRAM_BOT_TOKEN` — @BotFather se
    - `TELEGRAM_CHAT_ID` — @userinfobot se
    - Optional: `PEXELS_API_KEY` (stock videos)
@@ -41,7 +41,7 @@ Short version:
 |---|---|---|
 | `GEMINI_API_KEY` | Recommended (ya Groq) | Script, rewrite aur QC critic (free tier) |
 | `GEMINI_MODEL` (Variable) | Optional | Default `gemini-2.5-flash` with fallback to `gemini-2.0-flash` |
-| `GROQ_API_KEY` | Optional | Gemini quota khatam hone par backup LLM |
+| `XAI_API_KEY` | Optional | xAI Grok provider; Gemini ke baad aur Groq se pehle fallback |\n| `XAI_MODEL` (Variable) | Optional | Default `grok-3-mini`; xAI account mein available model set karein |\n| `GROQ_API_KEY` | Optional | Gemini aur Grok unavailable hone par backup LLM |
 | `TELEGRAM_BOT_TOKEN` | Optional (recommended) | Telegram par video aur alerts bhejta hai |
 | `TELEGRAM_CHAT_ID` | With bot token | Aapka personal chat ID (security filter bhi hai) |
 | `PEXELS_API_KEY` | Optional | Real stock background video clips |

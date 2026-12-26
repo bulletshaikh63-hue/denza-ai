@@ -57,6 +57,25 @@ class DenzaTests(unittest.TestCase):
         data = extract_json(raw)
         self.assertEqual(data["hook"], "Naya update")
 
+    def test_grok_provider_uses_xai_endpoint_and_parses_json(self):
+        from unittest import mock
+        from denza import llm
+        class Response:
+            def raise_for_status(self):
+                pass
+            def json(self):
+                return {"choices": [{"message": {"content": '{"ok": true}'}}]}
+        session = mock.Mock()
+        session.post.return_value = Response()
+        with mock.patch.dict(os.environ, {"XAI_API_KEY": "test-key", "XAI_MODEL": "grok-test"}), \
+             mock.patch.object(llm, "http_session", return_value=session):
+            result = llm.grok_json("system", "user")
+        self.assertEqual(result, {"ok": True})
+        args, kwargs = session.post.call_args
+        self.assertEqual(args[0], "https://api.x.ai/v1/chat/completions")
+        self.assertEqual(kwargs["headers"]["Authorization"], "Bearer test-key")
+        self.assertEqual(kwargs["json"]["model"], "grok-test")
+
     def test_qc_rejects_guaranteed_income(self):
         brain = {"target_duration_sec": 30, "qc_min_score": 70, "banned_words": ["free money"]}
         bad = {
