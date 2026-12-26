@@ -48,6 +48,18 @@ class PrivateMediaStoreTests(unittest.TestCase):
         account_dir = self.root / "private" / "acct_one"
         self.assertEqual({path.name for path in account_dir.iterdir()}, {item["id"], item["id"] + ".json"})
 
+    def test_open_verified_streams_and_rejects_tampered_blob(self):
+        item = self.store.put("acct_one", b"streamed-private-video")
+        handle, metadata = self.store.open_verified("acct_one", item["id"])
+        self.addCleanup(handle.close)
+        self.assertEqual(metadata["size"], len(b"streamed-private-video"))
+        self.assertEqual(handle.read(8), b"streamed")
+        self.assertEqual(handle.read(), b"-private-video")
+        blob = self.root / "private" / "acct_one" / item["id"]
+        blob.write_bytes(b"tampered")
+        with self.assertRaises(OSError):
+            self.store.open_verified("acct_one", item["id"])
+
     def test_detects_tampered_persisted_blob(self):
         item = self.store.put("acct_one", b"original")
         blob = self.root / "private" / "acct_one" / item["id"]
