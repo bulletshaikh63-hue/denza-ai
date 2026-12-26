@@ -229,10 +229,10 @@ class PrivateMediaStore:
         return dict(metadata, private=True, materialized_path=str(target))
 
     def open_verified(self, account_id: str, media_id: str):
-        """Open a private blob after streaming a full integrity check.
+        """Return an integrity-verified immutable snapshot of a private blob.
 
-        The returned binary handle is positioned at byte zero. Callers must
-        close it, including when a downstream client disconnects.
+        The snapshot is memory-bounded (1 MiB spool threshold) and must be
+        closed by the caller, including when a downstream client disconnects.
         """
         account = self._account(account_id)
         key = self._media_id(media_id)
@@ -242,27 +242,24 @@ class PrivateMediaStore:
             metadata = json.loads(meta_path.read_text(encoding="utf-8"))
         except FileNotFoundError as exc:
             raise KeyError("media not found for this account") from exc
+        if not isinstance(metadata, dict):
+            raise IOError("media metadata is invalid")
         if metadata.get("account_id") != account or metadata.get("id") != key:
             raise PermissionError("media ownership check failed")
         expected_size = metadata.get("size")
         expected_digest = metadata.get("sha256")
         content_type = metadata.get("content_type")
+        mime_pattern = r"[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+"
         if (isinstance(expected_size, bool) or not isinstance(expected_size, int)
                 or expected_size <= 0
                 or not isinstance(expected_digest, str)
                 or re.fullmatch(r"[0-9a-f]{64}", expected_digest) is None
                 or not isinstance(content_type, str)
-                or re.fullmatch(r"[a-z0-9!#        if metadata.get("account_id") != account or metadata.get("id") != key:
-            raise PermissionError("media ownership check failed")
-        # Deliver a verified snapshot, not the mutable vault inode. Hashing the
-^_.+-]+/[a-z0-9!#        if metadata.get("account_id") != account or metadata.get("id") != key:
-            raise PermissionError("media ownership check failed")
-        # Deliver a verified snapshot, not the mutable vault inode. Hashing the
-^_.+-]+", content_type) is None):
+                or re.fullmatch(mime_pattern, content_type) is None):
             raise IOError("media metadata is invalid")
-        # Deliver a verified snapshot, not the mutable vault inode. Hashing the
-        # source and then rewinding the same file leaves a TOCTOU window if the
-        # blob changes between verification and response iteration.
+
+        # Hash and copy before returning. Serving the original inode after
+        # verification would leave a time-of-check/time-of-use mutation window.
         verified = tempfile.SpooledTemporaryFile(max_size=1024 * 1024, mode="w+b")
         digest = hashlib.sha256()
         size = 0
@@ -275,7 +272,7 @@ class PrivateMediaStore:
                     size += len(chunk)
                     digest.update(chunk)
                     verified.write(chunk)
-            if size != metadata.get("size") or digest.hexdigest() != metadata.get("sha256"):
+            if size != expected_size or digest.hexdigest() != expected_digest:
                 raise IOError("media integrity check failed")
             verified.seek(0)
             return verified, dict(metadata, private=True)
