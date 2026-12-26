@@ -178,3 +178,35 @@ test('service worker applies private and no-store directives case-insensitively'
   assert.equal(await dispatchStaticFetch('PrIvAtE, max-age=60'), 0);
   assert.equal(await dispatchStaticFetch('max-age=0, No-StOrE'), 0);
 });
+
+
+test('service worker does not cache unsuccessful HTTP responses', async () => {
+  let handler;
+  let putCount = 0;
+  const response = {
+    ok: false,
+    type: 'basic',
+    headers: { get: () => 'public, max-age=60' },
+    clone() { return this; }
+  };
+  const context = {
+    self: { addEventListener(name, callback) { if (name === 'fetch') handler = callback; } },
+    location: { origin: 'https://denza.example' },
+    URL,
+    caches: {
+      match: async () => undefined,
+      open: async () => ({ put: async () => { putCount += 1; } })
+    },
+    fetch: async () => response,
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  let responsePromise;
+  handler({
+    request: { method: 'GET', url: 'https://denza.example/assets/failure.json', mode: 'cors' },
+    respondWith(promise) { responsePromise = promise; }
+  });
+  await responsePromise;
+  await Promise.resolve();
+  assert.equal(putCount, 0);
+});
