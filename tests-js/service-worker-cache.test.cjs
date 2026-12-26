@@ -128,3 +128,26 @@ test('service worker serves cached app shell when network navigation fails', asy
   });
   assert.equal(await responsePromise, cachedPage);
 });
+
+
+test('service worker refreshes live data before falling back to its cached snapshot', async () => {
+  let handler;
+  const cachedSnapshot = { cached: 'snapshot' };
+  let networkCalls = 0;
+  const context = {
+    self: { addEventListener(name, callback) { if (name === 'fetch') handler = callback; } },
+    location: { origin: 'https://denza.example' },
+    URL,
+    caches: { match: async () => cachedSnapshot },
+    fetch: async () => { networkCalls += 1; throw new Error('offline'); },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  let responsePromise;
+  handler({
+    request: { method: 'GET', url: 'https://denza.example/data/jobs.json', mode: 'cors' },
+    respondWith(promise) { responsePromise = promise; }
+  });
+  assert.equal(await responsePromise, cachedSnapshot);
+  assert.equal(networkCalls, 1);
+});
