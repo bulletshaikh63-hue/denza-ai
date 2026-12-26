@@ -1,4 +1,5 @@
 import tempfile
+import hmac
 import unittest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -31,7 +32,11 @@ class OAuthTokenServiceTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         root = Path(self.temp.name)
         transform = lambda value, aad: bytes(byte ^ 0x5A for byte in value) + b'|' + aad
-        untransform = lambda value, aad: bytes(byte ^ 0x5A for byte in value.split(b'|', 1)[0])
+        def untransform(value, aad):
+            encrypted, stored_aad = value.rsplit(b'|', 1)
+            if not hmac.compare_digest(stored_aad, aad):
+                raise ValueError("associated data mismatch")
+            return bytes(byte ^ 0x5A for byte in encrypted)
         self.store = OAuthCredentialStore(root / "credentials.db", encrypt=transform, decrypt=untransform)
         self.sessions = SessionRegistry(root / "sessions.db")
         self.adapter = Adapter()
