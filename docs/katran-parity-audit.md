@@ -45,3 +45,11 @@ This compares public SoloDac/Katran product and documentation claims against cod
 - Official terms: https://katran.solodac.com/terms — describes pilot status, age/authority requirement and account-holder responsibility.
 
 This is a public product-claim audit, not an independent test of Katran's private implementation. DENZA status remains determined by repository code, tests, CI and authorized live integration evidence.
+
+## Re-audit update (2026-12-27, official pages rechecked)
+
+The current official homepage describes reference-reel input, live-stream link clipping while the stream runs, topic-to-carousel generation, per-page style memory, and an approval-first publishing board. It also labels named-creator edit copying as coming soon. The Business feature matrix separately marks batch upload (up to 20), upload-first/page-later, own-footage auto-edit, per-page style settings, planned dates with approval, and long-video clipping as working today; Google Drive ingestion and automatic posting at planned times remain marked coming soon. The docs say Instagram autopilot is opt-in after 10 consecutive approvals and YouTube uploads always wait for approval. The terms still describe Katran as a pilot; therefore marketing capability claims and broad availability are distinct.
+
+Current DENZA OAuth work adds provider identity verification hooks, concrete Google JWKS and Meta debug-token verifiers, OIDC nonce binding, KMS associated-data context, and explicit account-link registry foundations. The account-link registry now has tests for consent, email non-linking, provider/account uniqueness, persistence, unlink scope, and concurrent link races. This does not close the publishing item: the live provider login, consent UX, authorized account linking in a deployed host, platform permission review, and real-account integration tests remain unverified.
+
+Sources rechecked: https://solodac.com/katran ; https://katran.solodac.com/docs ; https://katran.solodac.com/terms ; https://katran.solodac.com/privacy ; https://katran.solodac.com/ .
