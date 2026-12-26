@@ -62,6 +62,28 @@ class ClipRenderTests(unittest.TestCase):
                 )
         self.assertEqual(self.output.read_bytes(), b"keep existing")
 
+    def test_rejects_edit_ranges_outside_selected_clip(self):
+        with self.assertRaisesRegex(ValueError, "inside the selected clip"):
+            render_authorized_clip(
+                self.source, self.output, authorized=True,
+                start_seconds=10, end_seconds=25, remove_ranges=[(8, 12)],
+            )
+
+    def test_rejects_overlapping_edit_ranges(self):
+        with self.assertRaisesRegex(ValueError, "sorted and non-overlapping"):
+            render_authorized_clip(
+                self.source, self.output, authorized=True,
+                start_seconds=0, end_seconds=25,
+                remove_ranges=[(5, 10), (9, 12)],
+            )
+
+    def test_rejects_non_finite_edit_ranges(self):
+        with self.assertRaisesRegex(ValueError, "finite"):
+            render_authorized_clip(
+                self.source, self.output, authorized=True,
+                start_seconds=0, end_seconds=25,
+                remove_ranges=[(float("nan"), 10)],
+            )
     def test_requires_explicit_authorization(self):
         with self.assertRaises(PermissionError):
             render_authorized_clip(
