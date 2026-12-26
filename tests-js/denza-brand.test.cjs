@@ -143,3 +143,14 @@ test('dashboard labels local fallback when live GitHub data synchronization fail
   assert.match(app, /state\.liveDataError = liveError/);
   assert.match(app, /Live sync failed — showing local snapshot/);
 });
+
+
+test('GitHub request timeout remains active while parsing the response body', () => {
+  const start = app.indexOf('  async function ghRequest(path, options) {');
+  const end = app.indexOf('  function b64EncodeUnicode', start);
+  assert.ok(start >= 0 && end > start);
+  const request = app.slice(start, end);
+  assert.ok(request.indexOf('await resp.json()') < request.indexOf('finally'));
+  assert.match(request, /requestError\.name === 'AbortError'/);
+  assert.match(request, /if \(timeoutId !== null\) clearTimeout\(timeoutId\)/);
+});
