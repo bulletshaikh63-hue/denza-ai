@@ -36,6 +36,15 @@ class OAuthCredentialStoreTests(unittest.TestCase):
         )
         self.assertEqual(reopened.get("alice", "google", "subject-1"), self.record)
 
+    def test_kms_receives_account_provider_subject_as_associated_data(self):
+        seen = []
+        def encrypt(value, aad):
+            seen.append(aad)
+            return self.encrypt(value, aad)
+        store = OAuthCredentialStore(self.path, encrypt=encrypt, decrypt=self.decrypt)
+        store.put("alice", "google", "subject-1", self.record)
+        self.assertEqual(seen, [b'["alice","google","subject-1"]'])
+
     def test_account_provider_and_subject_are_isolated(self):
         self.store.put("alice", "google", "subject-1", self.record)
         self.assertIsNone(self.store.get("bob", "google", "subject-1"))
