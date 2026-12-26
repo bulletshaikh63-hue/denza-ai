@@ -210,3 +210,9 @@ test('service worker does not cache unsuccessful HTTP responses', async () => {
   await Promise.resolve();
   assert.equal(putCount, 0);
 });
+
+
+test('service worker does not cache responses requiring revalidation', async () => {
+  assert.equal(await dispatchStaticFetch('no-cache'), 0);
+  assert.equal(await dispatchStaticFetch('public, max-age=0'), 0);
+});
