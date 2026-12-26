@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from denza.reference_url import validate_reference_video_url
+
 
 @dataclass(frozen=True)
 class ReferenceObservation:
@@ -17,6 +19,7 @@ class ReferenceObservation:
     visual_style: str = ""
     pacing: str = ""
     call_to_action_type: str = ""
+    source_url: str = ""
 
 
 @dataclass(frozen=True)
@@ -28,6 +31,7 @@ class OriginalBrief:
     pacing_direction: str
     call_to_action: str
     originality_note: str
+    source_url: str = ""
 
 
 def _bounded_text(value: object, field: str, limit: int = 500) -> str:
@@ -57,6 +61,9 @@ def build_original_brief(
     if not audience:
         raise ValueError("audience is required")
 
+    source_url = _bounded_text(observation.source_url, "source_url", 2048)
+    if source_url:
+        source_url = validate_reference_video_url(source_url)
     opening = _bounded_text(observation.opening_pattern, "opening_pattern") or "direct explanatory opening"
     visual = _bounded_text(observation.visual_style, "visual_style") or "clean, legible short-form visuals"
     pacing = _bounded_text(observation.pacing, "pacing") or "tight, steady progression"
@@ -79,4 +86,5 @@ def build_original_brief(
         pacing_direction=f"Keep transitions purposeful and accessible; pacing reference: {pacing}.",
         call_to_action=f"Invite {audience} to try, discuss or save the useful takeaway; do not reuse the reference creator's wording.",
         originality_note="Only high-level format observations were used. Do not copy the source script, exact hook, sequence wording, distinctive graphics, or audio.",
+        source_url=source_url,
     )
