@@ -57,7 +57,7 @@ Short version:
 - **60-day schedule rule:** 60 din tak repository mein koi activity nahi hoti toh GitHub scheduled workflows pause kar deta hai. Manual run trigger karna ya repo re-enable karna padta hai.
 - **Approve-first recommended:** Naye page ko bina review ke full-auto mat rakho. Pehle 1–2 hafte QC scores aur Telegram previews dekhkar tone set karo, phir Auto-post on karo.
 
-## Local run (agar kabhi PC mil jaye)
+## Authorized clip rendering\n\n`denza.clip_render.render_authorized_clip()` trims an explicitly authorized local source file with FFmpeg, reframes it to vertical MP4 and returns a draft marked `draft_approval_required`. It validates the in/out range, source duration, FFmpeg availability and output duration. It does not upload or publish. Install FFmpeg on the worker and call this from a trusted backend after owner authorization.\n\n## Local run (agar kabhi PC mil jaye)
 ```bash
 pip install -r requirements.txt
 # Linux/macOS mein FFmpeg install hona chahiye
