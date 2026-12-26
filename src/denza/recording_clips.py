@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable
 
-from .clip_workflow import ClipDraftBatch, create_clip_drafts
+from .clip_workflow import ClipDraftBatch, create_clip_drafts, render_approved_candidate
 from .clipper import SemanticJudge
 from .transcription import Transcriber
 
@@ -21,6 +21,30 @@ class RecordingMetadata:
     status: str
     media_path: str
     authorized: bool
+
+
+def _validated_recording_path(
+    recording: RecordingMetadata, selected_account_id: str
+) -> Path:
+    if not isinstance(recording, RecordingMetadata):
+        raise ValueError("Recording metadata is required")
+    _required_text(recording.recording_id, "recording ID", max_length=128)
+    owner_id = _required_text(recording.owner_account_id, "owner account ID", max_length=256)
+    status = _required_text(recording.status, "recording status", max_length=32)
+    media_path = _required_text(recording.media_path, "local recording path")
+    account_id = _required_text(selected_account_id, "selected connected account", max_length=256)
+
+    if recording.authorized is not True:
+        raise PermissionError("Explicit recording-owner authorization is required")
+    if owner_id != account_id:
+        raise PermissionError("Recording belongs to a different account")
+    if status != "completed":
+        raise ValueError("Only completed recordings can be clipped")
+
+    path = Path(media_path).expanduser()
+    if not path.is_file():
+        raise FileNotFoundError("Completed local recording was not found")
+    return path
 
 
 def _required_text(value: object, field: str, *, max_length: int = 512) -> str:
@@ -46,25 +70,7 @@ def create_recording_clip_drafts(
     limit: int = 10,
 ) -> ClipDraftBatch:
     """Create approval-only clip drafts from a completed, authorized recording."""
-    if not isinstance(recording, RecordingMetadata):
-        raise ValueError("Recording metadata is required")
-    recording_id = _required_text(recording.recording_id, "recording ID", max_length=128)
-    owner_id = _required_text(recording.owner_account_id, "owner account ID", max_length=256)
-    status = _required_text(recording.status, "recording status", max_length=32)
-    media_path = _required_text(recording.media_path, "local recording path")
-    account_id = _required_text(selected_account_id, "selected connected account", max_length=256)
-
-    if recording.authorized is not True:
-        raise PermissionError("Explicit recording-owner authorization is required")
-    if owner_id != account_id:
-        raise PermissionError("Recording belongs to a different account")
-    if status != "completed":
-        raise ValueError("Only completed recordings can be clipped")
-
-    path = Path(media_path).expanduser()
-    if not path.is_file():
-        raise FileNotFoundError("Completed local recording was not found")
-
+    path = _validated_recording_path(recording, selected_account_id)
     return create_clip_drafts(
         path,
         authorized=True,
@@ -77,4 +83,32 @@ def create_recording_clip_drafts(
         min_duration=min_duration,
         max_duration=max_duration,
         limit=limit,
+    )
+
+
+def render_recording_clip_draft(
+    recording: RecordingMetadata,
+    batch: ClipDraftBatch,
+    candidate_index: int,
+    output_path: str | Path,
+    *,
+    selected_account_id: str,
+    approved: bool,
+    width: int = 1080,
+    height: int = 1920,
+) -> dict:
+    """Render one candidate from an owned completed recording after explicit approval."""
+    path = _validated_recording_path(recording, selected_account_id)
+    if approved is not True:
+        raise PermissionError("Clip must be explicitly approved before rendering")
+    if not isinstance(batch, ClipDraftBatch) or batch.status != "approval_required":
+        raise ValueError("An approval-required recording clip batch is required")
+    return render_approved_candidate(
+        path,
+        batch,
+        candidate_index,
+        output_path,
+        approved=True,
+        width=width,
+        height=height,
     )
