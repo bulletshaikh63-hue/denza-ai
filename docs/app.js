@@ -135,6 +135,7 @@
     verified: false,
     lastFocus: null,
     jobsUpdatedAt: null,
+    liveDataError: null,
   };
 
   function loadLS(key, fallback) {
@@ -513,7 +514,9 @@
           statusData = JSON.parse(b64DecodeUnicode(stRes.content));
           const bRes = await ghRequest('/repos/' + state.settings.repo + '/contents/docs/data/brain.json?ref=' + encodeURIComponent(state.settings.branch || 'main'));
           brainData = JSON.parse(b64DecodeUnicode(bRes.content));
-        } catch (_) {
+          state.liveDataError = null;
+        } catch (liveError) {
+          state.liveDataError = liveError && liveError.message ? liveError.message : 'Live GitHub sync failed';
           statusData = await fetchLocalJSON('data/status.json');
           brainData = await fetchLocalJSON('data/brain.json');
         }
@@ -615,7 +618,7 @@
     const scores = realJobs.map(function (j) { return j.qc && j.qc.score; }).filter(function (n) { return typeof n === 'number'; });
     $('stat-qc').textContent = scores.length ? Math.round(scores.reduce(function (a, b) { return a + b; }, 0) / scores.length) : (state.ui.hideSample ? '—' : '100*');
 
-    const synLabel = state.jobsUpdatedAt ? ('Last sync: ' + formatDate(state.jobsUpdatedAt)) : 'Sample preview active — live runs ka data yahan aayega.';
+    const synLabel = state.liveDataError ? 'Live sync failed — showing local snapshot. ' + state.liveDataError : (state.jobsUpdatedAt ? ('Last sync: ' + formatDate(state.jobsUpdatedAt)) : 'Sample preview active — live runs ka data yahan aayega.');
     $('sync-time-label').textContent = synLabel;
     $('sample-banner').hidden = state.ui.hideSample;
 
