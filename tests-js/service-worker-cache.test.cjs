@@ -429,3 +429,10 @@ test('service worker rejects cache-control no-cache and zero max-age variants', 
     assert.equal(await dispatchStaticFetch(header), 0, 'should not cache: ' + header);
   }
 });
+
+
+test('service worker avoids must-revalidate and proxy-revalidate responses', async () => {
+  assert.equal(await dispatchStaticFetch('public, must-revalidate'), 0);
+  assert.equal(await dispatchStaticFetch('public, proxy-revalidate'), 0);
+  assert.equal(await dispatchStaticFetch('PUBLIC, MUST-REVALIDATE'), 0);
+});
