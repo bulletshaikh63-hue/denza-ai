@@ -27,17 +27,31 @@ def token_is_expired(expires_at: str | None, *, now: datetime | None = None,
 
 def refresh_if_needed(token_record: Mapping[str, Any], refresh: Callable[[], Mapping[str, Any]],
                       *, now: datetime | None = None) -> dict:
-    """Return refresh status; caller owns secure persistence of returned tokens."""
-    if not token_record.get("access_token"):
+    """Return refresh status; caller owns secure persistence of returned tokens.
+
+    OAuth providers commonly omit refresh_token from a refresh response when the
+    existing refresh token remains valid. Merge the response over the stored
+    record so that rotation is honored when supplied, but an omitted refresh
+    token does not silently destroy the credential needed for the next refresh.
+    """
+    if not isinstance(token_record, Mapping):
+        return {"status": "reauthorization_required", "reason": "token_record_invalid"}
+    access_token = token_record.get("access_token")
+    if not isinstance(access_token, str) or not access_token.strip():
         return {"status": "reauthorization_required", "reason": "access_token_missing"}
     if not token_is_expired(token_record.get("expires_at"), now=now):
         return {"status": "valid", "expires_at": token_record.get("expires_at")}
     if not callable(refresh):
         return {"status": "reauthorization_required", "reason": "refresh_unavailable"}
     try:
-        updated = dict(refresh())
+        refreshed = refresh()
+        if not isinstance(refreshed, Mapping):
+            return {"status": "reauthorization_required", "reason": "refresh_response_invalid"}
+        updated = dict(token_record)
+        updated.update(refreshed)
     except Exception:
         return {"status": "reauthorization_required", "reason": "refresh_failed"}
-    if not updated.get("access_token"):
+    new_access_token = updated.get("access_token")
+    if not isinstance(new_access_token, str) or not new_access_token.strip():
         return {"status": "reauthorization_required", "reason": "refresh_returned_no_token"}
     return {"status": "refreshed", "token_record": updated}
