@@ -1,0 +1,83 @@
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from denza.oauth_credentials import OAuthCredentialStore
+from denza.oauth_token_service import OAuthTokenService, OAuthTokenServiceError
+from denza.session_registry import SessionRegistry
+
+
+class Adapter:
+    def __init__(self, provider="google", fail_revoke=False):
+        self.provider = provider
+        self.fail_revoke = fail_revoke
+        self.refresh_calls = 0
+        self.revoked = []
+    def refresh(self, record):
+        self.refresh_calls += 1
+        return dict(record, access_token="fresh-access",
+                    expires_at=(datetime.now(timezone.utc) + timedelta(hours=1)).isoformat())
+    def revoke(self, token):
+        if self.fail_revoke:
+            raise RuntimeError("provider unavailable")
+        self.revoked.append(token)
+        return True
+
+
+class OAuthTokenServiceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        root = Path(self.temp.name)
+        transform = lambda value: bytes(byte ^ 0x5A for byte in value)
+        self.store = OAuthCredentialStore(root / "credentials.db", encrypt=transform, decrypt=transform)
+        self.sessions = SessionRegistry(root / "sessions.db")
+        self.adapter = Adapter()
+        self.service = OAuthTokenService(self.store, self.sessions, {"google": self.adapter}, refresh_skew_seconds=60)
+        self.expired = {
+            "access_token": "old-access", "refresh_token": "refresh",
+            "expires_at": (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat(),
+            "scopes": ["openid"],
+        }
+        self.store.put("alice", "google", "sub-1", self.expired)
+
+    def test_expired_token_refreshes_and_persists_rotated_record(self):
+        token = self.service.get_valid_token("alice", "google", "sub-1")
+        self.assertEqual(token["access_token"], "fresh-access")
+        self.assertEqual(self.adapter.refresh_calls, 1)
+        self.assertEqual(self.store.get("alice", "google", "sub-1"), token)
+
+    def test_valid_token_does_not_refresh(self):
+        valid = dict(self.expired, expires_at=(datetime.now(timezone.utc) + timedelta(hours=2)).isoformat())
+        self.store.put("alice", "google", "sub-1", valid)
+        self.assertEqual(self.service.get_valid_token("alice", "google", "sub-1"), valid)
+        self.assertEqual(self.adapter.refresh_calls, 0)
+
+    def test_account_isolation(self):
+        with self.assertRaises(OAuthTokenServiceError):
+            self.service.get_valid_token("mallory", "google", "sub-1")
+
+    def test_disconnect_revokes_local_credential_and_all_account_sessions(self):
+        issued = self.sessions.issue("alice")
+        self.service.disconnect("alice", "google", "sub-1")
+        self.assertIsNone(self.store.get("alice", "google", "sub-1"))
+        self.assertIsNone(self.sessions.authenticate_token(issued.token))
+        self.assertEqual(self.adapter.revoked, ["old-access"])
+
+    def test_remote_revoke_failure_still_blocks_local_access(self):
+        broken = Adapter(fail_revoke=True)
+        service = OAuthTokenService(self.store, self.sessions, {"google": broken})
+        issued = self.sessions.issue("alice")
+        with self.assertRaisesRegex(OAuthTokenServiceError, "local credential and sessions revoked"):
+            service.disconnect("alice", "google", "sub-1")
+        self.assertIsNone(self.store.get("alice", "google", "sub-1"))
+        self.assertIsNone(self.sessions.authenticate_token(issued.token))
+
+    def test_missing_credential_requires_reconnect(self):
+        with self.assertRaises(OAuthTokenServiceError):
+            self.service.get_valid_token("bob", "google", "sub-1")
+
+
+if __name__ == "__main__":
+    unittest.main()
