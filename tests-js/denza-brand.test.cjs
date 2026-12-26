@@ -28,3 +28,11 @@ test('Reel previews stay in DENZA; Telegram is text-only', () => {
   assert.match(app, /Telegram par video nahi bheja jayega/);
   assert.doesNotMatch(app, /reel Telegram par aayegi/i);
 });
+
+
+test('GitHub access tokens are session-only and reduced-motion is respected', () => {
+  assert.match(app, /if \(key === LS_SETTINGS\) value\.token = ''/);
+  assert.match(app, /if \(key === LS_SETTINGS\) delete value\.token/);
+  assert.match(app, /prefers-reduced-motion: reduce/);
+  assert.match(app, /behavior: reduceMotion \? 'auto' : 'smooth'/);
+});
