@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 import hashlib
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterable
 
@@ -114,7 +115,7 @@ class RecordingReferenceRegistry:
             self.database_path.parent.chmod(0o700)
         except OSError:
             pass
-        with self._connect() as connection:
+        with self._connection() as connection:
             connection.execute(
                 """CREATE TABLE IF NOT EXISTS recording_references (
                     account_id TEXT NOT NULL,
@@ -136,6 +137,18 @@ class RecordingReferenceRegistry:
         connection.execute("PRAGMA journal_mode=WAL")
         connection.execute("PRAGMA synchronous=FULL")
         return connection
+
+    @contextmanager
+    def _connection(self):
+        connection = self._connect()
+        try:
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
 
     def put(self, reference: StoredRecordingReference, *, selected_account_id: str) -> None:
         if not isinstance(reference, StoredRecordingReference):
