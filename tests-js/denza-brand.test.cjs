@@ -722,7 +722,7 @@ function getHtmlEscaper() {
 }
 
 test('HTML escaping helper encodes all markup-sensitive characters', () => {
-  const input = "<tag attr=\\"x\\">" + String.fromCharCode(39) + "&";
+  const input = '<tag attr="x">' + String.fromCharCode(39) + "&";
   assert.equal(getHtmlEscaper()(input), '&lt;tag attr=&quot;x&quot;&gt;&#39;&amp;');
 });
 
