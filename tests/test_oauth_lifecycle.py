@@ -3,7 +3,7 @@ import unittest
 from datetime import datetime, timezone
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from denza.oauth_lifecycle import token_is_expired, refresh_if_needed
+from denza.oauth_lifecycle import (token_is_expired, refresh_if_needed, generate_oauth_state,\n                                   verify_oauth_state, create_pkce_pair, pkce_s256_challenge)
 
 
 class OAuthLifecycleTests(unittest.TestCase):
