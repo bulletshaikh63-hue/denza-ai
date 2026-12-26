@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Install FFmpeg for render integration tests
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - name: Install test dependency
         run: python -m pip install -r requirements.txt
       - name: Check dashboard JavaScript syntax
