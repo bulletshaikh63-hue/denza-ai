@@ -177,3 +177,20 @@ Debug APKs are for testing; a distributable signed release still requires a
 proper release signing configuration and secure signing secrets. Smoothness
 must be confirmed on physical Android devices; CI build success alone is not
 a real-device performance certification.
+
+
+## Authenticated private-media API foundation
+
+`src/denza/media_api.py` provides an embeddable WSGI route for
+`GET/HEAD /api/media/<job_id>`. It streams private MP4 data (including single
+HTTP byte ranges for browser video seeking), sends no-store/security headers,
+returns 401 when the host cannot authenticate a user, and conceals unauthorized
+or missing media behind 404 responses.
+
+This is **not a deployed API server** and does not invent an authentication
+system. The host must mount the WSGI app and inject trusted `authenticate`
+and `authorize` callbacks backed by its real session/OAuth identity and
+account-to-job ownership database. Until those callbacks, durable storage and
+an HTTPS backend are configured, the static GitHub Pages dashboard cannot
+preview private media. Do not expose the vault directly or use a shared
+hard-coded token.
