@@ -23,23 +23,42 @@ def _valid_timestamp(value: Any) -> bool:
 
 
 def successful_approval_count(queue: list[dict]) -> int:
-    """Count distinct jobs explicitly approved by a human and QC-passed."""
+    """Count the newest consecutive run of distinct human-approved QC-passed jobs.
+
+    Pending drafts are ignored. A rejected/failed decision or a QC failure
+    breaks the streak, matching the ten-approvals-in-a-row learning gate.
+    Queue order is newest first, as maintained by the pipeline.
+    """
     seen: set[str] = set()
+    count = 0
     for job in queue if isinstance(queue, list) else []:
         if not isinstance(job, Mapping):
             continue
+        status = job.get("status")
+        if status in ("awaiting_approval", "rendering", "scheduled"):
+            # A pending item has no decision yet and does not break the streak.
+            if job.get("approved_by") != "explicit_user_action":
+                continue
+        if status in ("rejected", "failed", "publish_failed"):
+            break
         job_id = job.get("id")
         qc = job.get("qc")
-        if (
+        approved = (
             isinstance(job_id, str) and job_id.strip()
             and job_id not in seen
             and job.get("approved_by") == "explicit_user_action"
             and _valid_timestamp(job.get("approved_at"))
             and isinstance(qc, Mapping) and qc.get("passed") is True
-            and job.get("status") in ("approved", "posted")
-        ):
+            and status in ("approved", "posted")
+        )
+        if approved:
             seen.add(job_id)
-    return len(seen)
+            count += 1
+            continue
+        if status in ("approved", "posted"):
+            # A completed but unapproved/QC-failed post breaks consecutiveness.
+            break
+    return count
 
 
 def instagram_autopilot_eligible(
