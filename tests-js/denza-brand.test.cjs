@@ -111,7 +111,7 @@ test('service worker never caches authenticated API or private no-store response
   assert.match(sw, /Cache-Control/);
   assert.match(sw, /no-store\\|no-cache\\|private/);
   assert.ok(sw.includes('max-age\\s*=\\s*0'));
-  assert.match(sw, /res\.ok && res\.type !== 'opaque'/);
+  assert.match(sw, /res\.ok && res\.status !== 206 && res\.type !== 'opaque'/);
 });
 
 
