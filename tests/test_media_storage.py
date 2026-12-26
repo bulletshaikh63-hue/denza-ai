@@ -58,8 +58,9 @@ class PrivateMediaStoreTests(unittest.TestCase):
     def test_put_file_streams_source_and_materializes_verified_copy(self):
         source = self.root / "source.mp4"
         source.write_bytes(b"video-content")
-        item = self.store.put_file("acct_one", source, content_type="video/mp4")
+        item = self.store.put_file("acct_one", source, filename=r"..\\clip.mp4", content_type="video/mp4")
         self.assertEqual(item["size"], len(b"video-content"))
+        self.assertEqual(item["filename"], "clip.mp4")
         destination = self.root / "work" / "restored.mp4"
         restored = self.store.materialize_to_path("acct_one", item["id"], destination)
         self.assertEqual(destination.read_bytes(), b"video-content")
