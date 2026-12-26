@@ -9,7 +9,6 @@ import json
 import os
 from pathlib import Path
 from urllib.parse import urlparse
-from typing import Callable, Iterable
 
 
 def readiness_report(environ=None):
@@ -21,12 +20,23 @@ def readiness_report(environ=None):
     checks["session_secret"] = len(secret) >= 32
 
     public_url = str(env.get("DENZA_PUBLIC_BASE_URL", "")).strip()
-    parsed = urlparse(public_url)
-    is_local = parsed.hostname in {"localhost", "127.0.0.1", "::1"}
-    checks["public_https_url"] = bool(
-        parsed.scheme == "https" and parsed.hostname
-        or is_local and parsed.scheme in {"http", "https"}
-    )
+    try:
+        parsed = urlparse(public_url)
+        hostname = parsed.hostname
+        port = parsed.port
+        has_credentials = parsed.username is not None or parsed.password is not None
+        is_local = hostname in {"localhost", "127.0.0.1", "::1"}
+        valid_https = (
+            parsed.scheme == "https" and bool(hostname)
+            and port in (None, 443) and not has_credentials
+        )
+        valid_local = (
+            is_local and parsed.scheme in {"http", "https"}
+            and port in (None, 80, 443) and not has_credentials
+        )
+        checks["public_https_url"] = bool(valid_https or valid_local)
+    except ValueError:
+        checks["public_https_url"] = False
 
     root = str(env.get("DENZA_MEDIA_STORAGE_ROOT", "")).strip()
     try:
