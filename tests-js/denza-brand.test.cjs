@@ -135,3 +135,11 @@ test('local dashboard JSON fetches are bounded, no-store, and content-type aware
   assert.match(loader, /application\\\//);
   assert.match(loader, /clearTimeout\(timeoutId\)/);
 });
+
+
+test('dashboard labels local fallback when live GitHub data synchronization fails', () => {
+  assert.match(app, /liveDataError: null/);
+  assert.match(app, /catch \(liveError\)/);
+  assert.match(app, /state\.liveDataError = liveError/);
+  assert.match(app, /Live sync failed — showing local snapshot/);
+});
