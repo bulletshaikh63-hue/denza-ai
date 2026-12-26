@@ -737,3 +737,19 @@ test('HTML escaping helper converts nullish values to empty text', () => {
 test('HTML escaping helper stringifies numbers safely', () => {
   assert.equal(getHtmlEscaper()(42), '42');
 });
+
+
+test('media URL helper rejects backslash-normalized protocol-relative URLs', () => {
+  const backslashUrl = String.fromCharCode(92, 92) + 'cdn.example' + String.fromCharCode(92) + 'video.mp4';
+  assert.equal(getSafeMediaUrl()(backslashUrl), '');
+});
+
+test('media URL helper trims harmless surrounding whitespace', () => {
+  assert.equal(getSafeMediaUrl()('  https://cdn.example/video.mp4  '), 'https://cdn.example/video.mp4');
+});
+
+test('media URL helper rejects non-web network protocols', () => {
+  const safeMediaUrl = getSafeMediaUrl();
+  assert.equal(safeMediaUrl('ftp://cdn.example/video.mp4'), '');
+  assert.equal(safeMediaUrl('blob:https://denza.example/id'), '');
+});
