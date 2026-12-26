@@ -31,7 +31,7 @@ test('Reel previews stay in DENZA; Telegram is text-only', () => {
 
 
 test('GitHub access tokens are session-only and reduced-motion is respected', () => {
-  assert.match(app, /if \(key === LS_SETTINGS\) value\.token = ''/);
+  assert.match(app, /if \(key === LS_SETTINGS && Object\.prototype\.hasOwnProperty\.call\(value, 'token'\)\)\s*\{\s*delete value\.token;/);
   assert.match(app, /if \(key === LS_SETTINGS\) delete value\.token/);
   assert.match(app, /prefers-reduced-motion: reduce/);
   assert.match(app, /behavior: reduceMotion \? 'auto' : 'smooth'/);
