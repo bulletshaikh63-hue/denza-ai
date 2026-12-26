@@ -30,7 +30,7 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     caches.match(e.request).then((cached) => cached || fetch(e.request).then((res) => {
       const cacheControl = res.headers.get('Cache-Control') || '';
-      const cacheable = res.ok && res.type !== 'opaque' && !/\b(?:no-store|no-cache|private)\b/i.test(cacheControl) && !/\bmax-age\s*=\s*0\b/i.test(cacheControl);
+      const cacheable = res.ok && res.type !== 'opaque' && !/\b(?:no-store|no-cache|private|must-revalidate|proxy-revalidate)\b/i.test(cacheControl) && !/\bmax-age\s*=\s*0\b/i.test(cacheControl);
       if (cacheable) {
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));
