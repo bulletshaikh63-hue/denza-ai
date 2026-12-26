@@ -1,0 +1,30 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const html = fs.readFileSync(path.join(__dirname, '../docs/index.html'), 'utf8');
+const css = fs.readFileSync(path.join(__dirname, '../docs/styles.css'), 'utf8');
+const app = fs.readFileSync(path.join(__dirname, '../docs/app.js'), 'utf8');
+
+test('master DENZA brand uses red-white play emblem and command-centre HUD', () => {
+  assert.match(html, /<symbol id="i-core"[^>]*>[\s\S]*?fill="#ff3038"[\s\S]*?fill="#fff"/);
+  assert.match(html, /class="denza-command-hero"/);
+  assert.match(html, /class="reactor-hud"/);
+  assert.match(css, /--bg:#090b0f/);
+  assert.match(css, /--accent:#ff3038/);
+  assert.match(css, /\.reactor-ring-outer/);
+  assert.doesNotMatch(css, /#8b35f5|#6d28d9|purple theme/i);
+});
+
+test('DENZA keeps five agents and two independent judges visible', () => {
+  assert.match(html, /Scout · Strategist · Creator · Editor · Publisher/);
+  assert.match(html, /Sentinel · Oracle/);
+});
+
+test('Reel previews stay in DENZA; Telegram is text-only', () => {
+  assert.match(html, /Telegram optional text-only/);
+  assert.match(html, /Telegram par video ya preview nahi bheja jayega/);
+  assert.match(app, /Telegram par video nahi bheja jayega/);
+  assert.doesNotMatch(app, /reel Telegram par aayegi/i);
+});
