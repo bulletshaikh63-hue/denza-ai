@@ -31,6 +31,8 @@ jobs:
         run: node --check docs/app.js
       - name: Check clip ranker JavaScript syntax
         run: node --check docs/clip-ranker.js
+      - name: Check service worker JavaScript syntax
+        run: node --check docs/sw.js
       - name: Run dashboard and brand regression tests
         run: node --test tests-js/*.test.cjs
       - name: Run unit tests
