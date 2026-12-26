@@ -172,6 +172,7 @@
     if (raw.indexOf('//') === 0) return '';
     try {
       const parsed = new URL(raw, location.href);
+      if (parsed.username || parsed.password) return '';
       if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && parsed.origin === location.origin)) return '';
       return parsed.href;
     } catch (_) {
