@@ -230,6 +230,27 @@ def restore_stored_recording(
     )
 
 
+
+def restore_registered_recording(
+    recording_id: str,
+    *,
+    selected_account_id: str,
+    media_store: PrivateMediaStore,
+    reference_registry: RecordingReferenceRegistry,
+    destination: str | Path,
+) -> RecordingMetadata:
+    """Look up a durable account-scoped reference and restore its verified media."""
+    reference = reference_registry.get(
+        recording_id, selected_account_id=selected_account_id
+    )
+    return restore_stored_recording(
+        reference,
+        selected_account_id=selected_account_id,
+        media_store=media_store,
+        destination=destination,
+    )
+
+
 def create_recording_clip_drafts(
     recording: RecordingMetadata,
     *,
