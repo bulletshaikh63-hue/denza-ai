@@ -57,6 +57,25 @@ jobs:
           node -e "const p=require('./package.json'); if(!p.dependencies['@capacitor/core'] || !p.dependencies['@capacitor/android']) process.exit(1)"
           node -e "const c=require('./capacitor.config.json'); if(c.webDir !== 'docs' || !c.appId) process.exit(1)"
 
+      - name: Enforce clean production release inputs
+        run: |
+          node --check docs/app.js
+          node <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('docs/index.html', 'utf8');
+          const js = fs.readFileSync('docs/app.js', 'utf8');
+          const status = JSON.parse(fs.readFileSync('docs/data/status.json', 'utf8'));
+          const brain = JSON.parse(fs.readFileSync('docs/data/brain.json', 'utf8'));
+          const failures = [];
+          if (/Sample Reel Preview|sample-banner|Demo mode/i.test(html)) failures.push('demo UI marker');
+          if (/SAMPLE_JOB|denza-sample-01|Sample preview active/i.test(js)) failures.push('sample job fixture');
+          if (status.queue.length !== 0) failures.push('preloaded queue records');
+          if (brain.page_handle || brain.auto_post_instagram || brain.auto_post_youtube || !brain.paused) failures.push('unsafe/unconfigured page brain');
+          if (fs.existsSync('docs/assets/sample.mp4') || fs.existsSync('docs/assets/sample-cover.jpg')) failures.push('sample media asset');
+          if (failures.length) { console.error('Release input validation failed:', failures.join(', ')); process.exit(1); }
+          console.log('Clean release inputs verified; no demo fixtures or autopost configuration.');
+          NODE
+
       - name: Install Capacitor dependencies
         run: npm install --no-audit --no-fund
 
