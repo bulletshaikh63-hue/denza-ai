@@ -23,10 +23,10 @@ class OAuthTokenService:
 
     def __init__(self, credentials: OAuthCredentialStore, sessions: SessionRegistry,
                  adapters: Mapping[str, object], *, refresh_skew_seconds: int = 300):
-        if not isinstance(credentials, OAuthCredentialStore):
-            raise TypeError("OAuthCredentialStore is required")
-        if not isinstance(sessions, SessionRegistry):
-            raise TypeError("SessionRegistry is required")
+        if not all(callable(getattr(credentials, name, None)) for name in ("get", "put", "revoke")):
+            raise TypeError("credential store must provide get, put, and revoke")
+        if not callable(getattr(sessions, "revoke_account", None)):
+            raise TypeError("session registry must provide revoke_account")
         if not isinstance(adapters, Mapping) or not adapters:
             raise TypeError("provider adapters are required")
         if isinstance(refresh_skew_seconds, bool) or not isinstance(refresh_skew_seconds, int) or not 0 <= refresh_skew_seconds <= 3600:
