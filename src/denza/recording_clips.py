@@ -97,12 +97,14 @@ def render_recording_clip_draft(
     width: int = 1080,
     height: int = 1920,
 ) -> dict:
-    """Render one candidate from an owned completed recording after explicit approval."""
+    """Render one candidate from its originating recording after explicit approval."""
     path = _validated_recording_path(recording, selected_account_id)
     if approved is not True:
         raise PermissionError("Clip must be explicitly approved before rendering")
     if not isinstance(batch, ClipDraftBatch) or batch.status != "approval_required":
         raise ValueError("An approval-required recording clip batch is required")
+    if batch.source_name != path.name:
+        raise ValueError("Clip draft batch does not belong to the selected recording file")
     return render_approved_candidate(
         path,
         batch,

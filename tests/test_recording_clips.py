@@ -106,6 +106,25 @@ class RecordingClipTests(unittest.TestCase):
                 )
             render.assert_not_called()
 
+
+    def test_recording_render_rejects_batch_from_another_source_file(self):
+        other_media = self.media.parent / "different-recording.mp4"
+        other_media.write_bytes(b"another authorized recording")
+        other_recording = self.metadata(media_path=str(other_media))
+        other_batch = create_recording_clip_drafts(
+            other_recording, selected_account_id="page-1",
+            transcriber=self.transcriber, provider_name="test-adapter",
+            media_duration=16, min_duration=15, max_duration=30,
+        )
+        with patch("denza.recording_clips.render_approved_candidate") as render:
+            with self.assertRaisesRegex(ValueError, "does not belong"):
+                render_recording_clip_draft(
+                    self.metadata(), other_batch, 0,
+                    self.media.parent / "wrong-source.mp4",
+                    selected_account_id="page-1", approved=True,
+                )
+            render.assert_not_called()
+
     def test_recording_render_delegates_only_after_approval(self):
         batch = self.make_batch()
         expected = {"status": "draft_approval_required", "published": False}
