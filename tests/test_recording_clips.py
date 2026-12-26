@@ -57,9 +57,24 @@ class RecordingClipTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             create_recording_clip_drafts(self.metadata(recording_id=" "), selected_account_id="page-1",
                 transcriber=self.transcriber, provider_name="test-adapter")
-        with self.assertRaises(PermissionError):
+        with self.assertRaises(ValueError):
             create_recording_clip_drafts(self.metadata(), selected_account_id=" ",
                 transcriber=self.transcriber, provider_name="test-adapter")
+
+    def test_rejects_non_string_or_control_character_metadata(self):
+        for field, value in (("recording_id", 123), ("owner_account_id", None),
+                             ("status", True), ("media_path", 5),
+                             ("recording_id", "rec\n1")):
+            with self.subTest(field=field, value=value), self.assertRaises(ValueError):
+                create_recording_clip_drafts(self.metadata(**{field:value}),
+                    selected_account_id="page-1", transcriber=self.transcriber,
+                    provider_name="test-adapter")
+
+    def test_rejects_oversized_metadata(self):
+        with self.assertRaises(ValueError):
+            create_recording_clip_drafts(self.metadata(recording_id="r" * 129),
+                selected_account_id="page-1", transcriber=self.transcriber,
+                provider_name="test-adapter")
 
 
 if __name__ == "__main__":
