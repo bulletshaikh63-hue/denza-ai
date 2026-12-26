@@ -1,15 +1,16 @@
 # Katran feature-parity audit
 
-Audit date: 2026-12-27
+Audit date: 2026-12-27 (rechecked)
 
 This compares public SoloDac/Katran product and documentation claims against code and tests visible in this repository. Public marketing statements are not treated as proof that a feature is generally available or technically verified.
 
 ## Publicly described capabilities and availability
 
-- Katran's product page describes niche research, reels in a page's style, approval before posting, reference-reel analysis, live-stream clipping, and topic-to-carousel creation. It describes the product as a private pilot opening in batches.
-- Katran's documentation describes Instagram Professional account setup, approval-first drafts, and autopilot as opt-in after a stated approval threshold; YouTube uploads still require approval.
-- Katran Business' public feature matrix labels batch uploads, upload-first/page-later, own-footage auto-edit, page style settings, planned dates with approval, and long-video clipping as working today. It labels Google Drive ingestion and automatic posting at planned times as coming soon.
-- Public claims and pilot availability are not independently verified by this repository.
+- The current Katran homepage describes a cloud-running workflow with six helper roles (research, writing, editing, checking, posting and messaging), page-specific style settings, trend research, reels, carousels, and an approval-first board. It labels named-creator edit copying as coming soon.
+- The current docs describe Instagram Professional account setup, approval-first drafts, and opt-in Instagram autopilot after 10 consecutive approvals; YouTube uploads still require per-video approval.
+- Katran Business' current public matrix labels batch uploads (up to 20), upload-first/page-later, own-footage auto-edit, page style settings, planned dates with approval, and long-video clipping as working today. It labels Google Drive ingestion and automatic posting at planned times as coming soon.
+- The current privacy page describes optional Auto DM/comment/message handling that is not yet open to every account. The terms say Katran is in pilot and require account managers to be at least 18.
+- Public claims, pilot availability, and implementation details are not independently verified by this repository. Do not copy competitor workflows that would require private-feed scraping or unapproved access; DENZA must use authorized APIs and explicit account-owner permissions.
 
 ## DENZA evidence snapshot
 
@@ -34,3 +35,13 @@ This compares public SoloDac/Katran product and documentation claims against cod
 3. Do not claim live OAuth, platform posting, private-feed access, live stream capture, or production deployment without credentials and observed successful tests.
 4. Keep all publishing approval-gated. Do not enable autopilot merely to match a competitor's marketing claim.
 5. Re-audit this matrix after meaningful feature batches; do not infer parity from PR count or code volume.
+
+
+## Re-audit references (2026-12-27)
+
+- Official homepage and Business feature matrix: https://katran.solodac.com/ — current page distinguishes working-today items from Google Drive ingestion and scheduled autoposting marked coming soon.
+- Official docs: https://katran.solodac.com/docs — Instagram approval-first workflow; opt-in autopilot after 10 consecutive approvals; YouTube remains manually approved.
+- Official privacy page: https://katran.solodac.com/privacy — describes token storage, platform data categories and limited Auto DM availability.
+- Official terms: https://katran.solodac.com/terms — describes pilot status, age/authority requirement and account-holder responsibility.
+
+This is a public product-claim audit, not an independent test of Katran's private implementation. DENZA status remains determined by repository code, tests, CI and authorized live integration evidence.
