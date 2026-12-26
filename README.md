@@ -66,7 +66,7 @@ PYTHONPATH=src python -m denza.cli sync
 # Unit tests
 python -m unittest discover -s tests
 ```
-Local run par MP4 `output/<job_id>/reel.mp4` mein save hoti hai aur dashboard ke liye `docs/assets/videos/` mein copy hoti hai.
+Local run par MP4 `output/<job_id>/reel.mp4` mein save hoti hai. GitHub Actions runner ka local disk ephemeral hota hai; durable private media storage aur authenticated dashboard preview abhi configured nahi hain. Public Pages/Release video storage disabled hai.
 
 ## Repo structure
 - `brain.json` — Denza Brain configuration (rules, memory settings, niche, voice, QC limits)
