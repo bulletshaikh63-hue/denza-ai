@@ -36,6 +36,17 @@ class ClipRenderTests(unittest.TestCase):
         self.assertEqual(result["duration_sec"], 15.0)
         self.assertIn("crop=1080:1920", run.call_args.args[0][run.call_args.args[0].index("-vf") + 1])
 
+    def test_refuses_to_overwrite_existing_output_by_default(self):
+        self.output.parent.mkdir(parents=True)
+        self.output.write_bytes(b"keep existing")
+        with patch("denza.clip_render.shutil.which", return_value="/usr/bin/ffmpeg"):
+            with self.assertRaises(FileExistsError):
+                render_authorized_clip(
+                    self.source, self.output, authorized=True,
+                    start_seconds=0, end_seconds=10,
+                )
+        self.assertEqual(self.output.read_bytes(), b"keep existing")
+
     def test_requires_explicit_authorization(self):
         with self.assertRaises(PermissionError):
             render_authorized_clip(
