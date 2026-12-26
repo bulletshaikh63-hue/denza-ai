@@ -255,3 +255,72 @@ test('service worker caches static assets but not JSON data by default', async (
   });
   assert.equal(respondWithCalled, false);
 });
+
+
+test('service worker activation deletes obsolete cache versions', async () => {
+  let handler;
+  const deleted = [];
+  const context = {
+    self: {
+      addEventListener(name, callback) { if (name === 'activate') handler = callback; },
+      clients: { claim: async () => {} }
+    },
+    caches: {
+      keys: async () => ['denza-shell-v5-live-shell', 'denza-shell-v6-static-only', 'other-cache'],
+      delete: async (key) => { deleted.push(key); return true; }
+    },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  let waitPromise;
+  handler({ waitUntil(promise) { waitPromise = promise; } });
+  await waitPromise;
+  assert.deepEqual(deleted.sort(), ['denza-shell-v5-live-shell', 'other-cache']);
+});
+
+test('service worker installation precaches the declared app shell', async () => {
+  let handler;
+  let precached = null;
+  const context = {
+    self: {
+      addEventListener(name, callback) { if (name === 'install') handler = callback; },
+      skipWaiting() {}
+    },
+    caches: {
+      open: async (name) => ({
+        addAll: async (assets) => { precached = { name, assets }; }
+      })
+    },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  let waitPromise;
+  handler({ waitUntil(promise) { waitPromise = promise; } });
+  await waitPromise;
+  assert.equal(precached.name, 'denza-shell-v6-static-only');
+  assert.ok(precached.assets.includes('./app.js'));
+  assert.ok(precached.assets.includes('./styles.css'));
+  assert.ok(precached.assets.includes('./'));
+});
+
+test('service worker claims clients after obsolete cache cleanup', async () => {
+  let handler;
+  let claimed = false;
+  let cleaned = false;
+  const context = {
+    self: {
+      addEventListener(name, callback) { if (name === 'activate') handler = callback; },
+      clients: { claim: async () => { assert.equal(cleaned, true); claimed = true; } }
+    },
+    caches: {
+      keys: async () => ['old-cache', 'denza-shell-v6-static-only'],
+      delete: async () => { cleaned = true; return true; }
+    },
+    Promise
+  };
+  vm.runInNewContext(source, context);
+  let waitPromise;
+  handler({ waitUntil(promise) { waitPromise = promise; } });
+  await waitPromise;
+  assert.equal(claimed, true);
+});
