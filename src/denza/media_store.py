@@ -104,3 +104,17 @@ def open_job_media(vault_root: str | Path, job_id: str, *,
     if root not in resolved.parents or not resolved.is_file():
         raise FileNotFoundError("Private media was not found")
     return resolved
+
+
+def job_media_path(default_root: str | Path, job_id: str) -> Path:
+    """Resolve one private job video under the configured vault, rejecting symlinks."""
+    key = _job_id(job_id)
+    root = media_vault_root(default_root)
+    job_dir = root / key
+    target = job_dir / "reel.mp4"
+    if job_dir.is_symlink() or target.is_symlink():
+        raise MediaAccessError("Symbolic-link media paths are not permitted")
+    resolved = target.resolve()
+    if root not in resolved.parents:
+        raise MediaAccessError("Job media escaped the private vault")
+    return target
