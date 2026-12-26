@@ -3,26 +3,17 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-
 from denza.reference_brief import ReferenceObservation, build_original_brief
 
 
 class ReferenceBriefTests(unittest.TestCase):
     def test_builds_original_brief_from_high_level_observations(self):
         observation = ReferenceObservation(
-            source_label="authorized reference",
-            topic="creator productivity",
-            opening_pattern="question-led",
-            story_beats=("problem", "explanation", "takeaway"),
-            visual_style="minimal captions",
-            pacing="quick but readable",
-        )
-        brief = build_original_brief(
-            observation,
-            own_topic="safe password habits",
-            audience="new creators",
-            brand_voice="friendly and factual",
-        )
+            source_label="authorized reference", topic="creator productivity",
+            opening_pattern="question-led", story_beats=("problem", "explanation", "takeaway"),
+            visual_style="minimal captions", pacing="quick but readable")
+        brief = build_original_brief(observation, own_topic="safe password habits",
+            audience="new creators", brand_voice="friendly and factual")
         self.assertIn("safe password habits", brief.working_title)
         self.assertEqual(len(brief.beat_outline), 4)
         self.assertIn("Do not copy", brief.originality_note)
@@ -34,6 +25,22 @@ class ReferenceBriefTests(unittest.TestCase):
             build_original_brief(observation, own_topic="", audience="creators")
         with self.assertRaises(ValueError):
             build_original_brief(observation, own_topic="topic", audience=" ")
+
+    def test_rejects_malformed_observation_fields(self):
+        bad = ReferenceObservation("ref", "topic", None, None)
+        with self.assertRaises(ValueError):
+            build_original_brief(bad, own_topic="topic", audience="audience")
+        bad_beats = ReferenceObservation("ref", "topic", "question", ("ok", 123))
+        with self.assertRaises(ValueError):
+            build_original_brief(bad_beats, own_topic="topic", audience="audience")
+
+    def test_rejects_oversized_observation_text_and_beat_lists(self):
+        too_long = ReferenceObservation("ref", "topic", "x" * 501, ())
+        with self.assertRaises(ValueError):
+            build_original_brief(too_long, own_topic="topic", audience="audience")
+        too_many = ReferenceObservation("ref", "topic", "question", tuple("beat" for _ in range(13)))
+        with self.assertRaises(ValueError):
+            build_original_brief(too_many, own_topic="topic", audience="audience")
 
 
 if __name__ == "__main__":
