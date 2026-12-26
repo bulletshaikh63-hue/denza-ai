@@ -79,6 +79,8 @@ class OAuthProviderAdapterTests(unittest.TestCase):
             {"iss": "https://accounts.google.com", "aud": "other-client", "exp": time.time() + 3600, "sub": "google-subject-123"},
             {"iss": "https://accounts.google.com", "aud": "client", "exp": time.time() - 1, "sub": "google-subject-123"},
             {"iss": "https://accounts.google.com", "aud": "client", "exp": time.time() + 3600, "sub": "attacker-subject", "nonce": "test-nonce"},
+            {"iss": "https://accounts.google.com", "aud": ["client", "other"], "exp": time.time() + 3600, "sub": "google-subject-123", "nonce": "test-nonce"},
+            {"iss": "https://accounts.google.com", "aud": "client", "azp": "other-client", "exp": time.time() + 3600, "sub": "google-subject-123", "nonce": "test-nonce"},
         ]
         for claims in invalid_claims:
             adapter = OAuthProviderAdapter(
@@ -89,6 +91,19 @@ class OAuthProviderAdapterTests(unittest.TestCase):
             )
             with self.assertRaises(OAuthProviderError):
                 adapter.exchange_and_resolve_account("code", "v" * 50)
+
+    def test_google_accepts_multiple_audiences_only_with_matching_azp(self):
+        adapter = OAuthProviderAdapter(
+            "google", client_id="client", client_secret="secret",
+            redirect_uri="https://app.example.test/oauth/callback",
+            account_mapper=lambda *args: "denza-account-7", http_session=FakeHTTP(),
+            identity_verifier=lambda token, client: {
+                "iss": "https://accounts.google.com", "aud": [client, "other-client"],
+                "azp": client, "exp": time.time() + 3600,
+                "sub": "google-subject-123", "nonce": "expected-nonce",
+            },
+        )
+        self.assertEqual(adapter.exchange_and_resolve_account("code", "v" * 50, "expected-nonce"), "denza-account-7")
 
     def test_google_rejects_missing_or_mismatched_oidc_nonce(self):
         for expected_nonce, returned_nonce in ((None, "test-nonce"), ("expected", "wrong")):
