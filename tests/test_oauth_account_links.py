@@ -92,6 +92,12 @@ class OAuthAccountLinkRegistryTests(unittest.TestCase):
         self.assertEqual(results.count("linked"), 1)
         self.assertEqual(results.count("rejected"), 7)
 
+    def test_resolve_rejects_malformed_lookup_inputs(self):
+        for provider, subject in (([], "subject"), ("unknown", "subject"),
+                                  ("google", "bad\nsubject"), ("google", "")):
+            with self.subTest(provider=provider, subject=subject):
+                with self.assertRaises(ValueError):
+                    self.links.resolve(provider, subject)
     def test_rejects_invalid_account_provider_and_subject(self):
         invalid = (
             ("../account", "google", "subject"),
