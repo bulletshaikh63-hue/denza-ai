@@ -27,11 +27,11 @@ _SUBJECT = re.compile(r"^[A-Za-z0-9._:-]{1,256}$")
 class OAuthCredentialStore:
     """Single-host index for KMS-encrypted provider token records.
 
-    encrypt(plaintext: bytes) -> ciphertext: bytes
-    decrypt(ciphertext: bytes) -> plaintext: bytes
+    encrypt(plaintext: bytes, associated_data: bytes) -> ciphertext: bytes
+    decrypt(ciphertext: bytes, associated_data: bytes) -> plaintext: bytes
 
-    The injected encryptor must use authenticated encryption and bind the
-    account/provider/subject tuple as associated data where its KMS supports it.
+    Associated data is the canonical account/provider/subject tuple and must
+    be authenticated by the injected KMS/envelope-encryption adapter.
     """
 
     def __init__(self, database_path, *, encrypt: Callable[[bytes], bytes],
@@ -114,12 +114,18 @@ class OAuthCredentialStore:
             raise OAuthCredentialError("token record too large")
         return encoded
 
+    @staticmethod
+    def _associated_data(account_id: str, provider: str, provider_subject: str) -> bytes:
+        return json.dumps(
+            [account_id, provider, provider_subject], separators=(",", ":")
+        ).encode("utf-8")
+
     def put(self, account_id: str, provider: str, provider_subject: str,
             token_record: Mapping) -> None:
         self._identity(account_id, provider, provider_subject)
         plaintext = self._validate_record(token_record)
         try:
-            ciphertext = self.encrypt(plaintext)
+            ciphertext = self.encrypt(plaintext, self._associated_data(account_id, provider, provider_subject))
         except Exception as exc:
             raise OAuthCredentialError("KMS encryption failed") from exc
         if not isinstance(ciphertext, bytes) or not ciphertext:
@@ -143,7 +149,7 @@ class OAuthCredentialStore:
         if row is None:
             return None
         try:
-            plaintext = self.decrypt(bytes(row[0]))
+            plaintext = self.decrypt(bytes(row[0]), self._associated_data(account_id, provider, provider_subject))
             record = json.loads(plaintext.decode("utf-8"))
         except Exception as exc:
             raise OAuthCredentialError("KMS decryption or credential decoding failed") from exc
