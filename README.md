@@ -53,11 +53,17 @@ Short version:
 - **Zero cost possible hai, par cloud "unlimited" nahi hota.** Free Gemini/Groq tiers ki daily rate limits aur GitHub Actions fair-use limits hain. Practical zero-cost speed **2–5 quality reels/day** rakho.
 - **Platform daily upload limits hamesha rehti hain.** Instagram/YouTube API quotas aur anti-spam rules apply hote hain. Har account par din mein 2–4 original quality posts safe zone hai.
 - **YouTube unverified app note:** Naye Google Cloud OAuth projects (audit na kiye hue) ke API se upload ki gayi videos **private** rehti hain jab tak Google app verification/audit clear na kare. Isliye default `youtube_privacy: "private"` rakha hai. Telegram sirf text notifications deta hai; video DENZA backend/dashboard mein rehti hai.
-- **Private video handling:** Generated MP4s must stay in private backend storage. Public GitHub Release/Pages video uploads are disabled. Instagram publishing remains blocked until a secure, access-controlled media-delivery adapter is configured; never make private user videos public just to satisfy `video_url`.
+- **Private video handling:** Generated MP4s stay in a private worker-local vault. Public GitHub Release/Pages video uploads are disabled. GitHub Actions storage is ephemeral, and authenticated dashboard preview/durable storage are not deployed yet. Instagram publishing remains blocked until a secure, access-controlled media-delivery adapter is configured.
 - **60-day schedule rule:** 60 din tak repository mein koi activity nahi hoti toh GitHub scheduled workflows pause kar deta hai. Manual run trigger karna ya repo re-enable karna padta hai.
 - **Approval required:** Every external publish needs a recorded explicit user approval. Autopilot settings alone cannot bypass the approval gate.
 
-## Authorized clip rendering\n\n`denza.clip_render.render_authorized_clip()` trims an explicitly authorized local source file with FFmpeg, reframes it to vertical MP4 and returns a draft marked `draft_approval_required`. It validates the in/out range, source duration, FFmpeg availability and output duration. It does not upload or publish. Install FFmpeg on the worker and call this from a trusted backend after owner authorization.\n\n## Local run (agar kabhi PC mil jaye)
+## Authorized clip rendering\n\n`denza.clip_render.render_authorized_clip()` trims an explicitly authorized local source file with FFmpeg, reframes it to vertical MP4 and returns a draft marked `draft_approval_required`. It validates the in/out range, source duration, FFmpeg availability and output duration. It does not upload or publish. Install FFmpeg on the worker and call this from a trusted backend after owner authorization.\n\n## Private media vault
+
+Rendered reels are copied to `private_media/<job_id>/reel.mp4` with restrictive filesystem permissions and an opaque `media_key`. The access helper requires an account authorization callback and rejects path traversal. No public video URL is generated. The dashboard now clearly marks private jobs as unavailable for preview rather than showing a broken or public download link.
+
+**Deployment limitation:** GitHub Actions runner disks are ephemeral. This local vault is not durable across separate workflow runs and is not yet connected to an authenticated HTTP preview/download endpoint. Production requires a persistent private volume or a configured private object-storage adapter plus authenticated API routes and account-level authorization. Until those are deployed, approval/publishing on a later runner cannot retrieve the private file. Do not enable autopublishing expecting cross-run media persistence.
+
+## Local run (agar kabhi PC mil jaye)
 ```bash
 pip install -r requirements.txt
 # Linux/macOS mein FFmpeg install hona chahiye
