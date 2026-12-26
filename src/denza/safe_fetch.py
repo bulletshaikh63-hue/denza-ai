@@ -54,8 +54,11 @@ def validate_public_url(url: str, *, allowed_hosts: Iterable[str] | None = None)
                 addresses = [ipaddress.ip_address(item[4][0]) for item in records]
             except (OSError, ValueError):
                 raise UnsafeSourceURL("Source host could not be resolved") from None
-        if not addresses or any(not address.is_global for address in addresses):
-            raise UnsafeSourceURL("Source host must resolve only to public IP addresses")
+        if not addresses or any(
+            not address.is_global or address.is_multicast or address.is_unspecified
+            for address in addresses
+        ):
+            raise UnsafeSourceURL("Source host must resolve only to public unicast IP addresses")
         netloc = f"[{host}]" if ":" in host else host
         if parts.port:
             netloc += f":{parts.port}"
