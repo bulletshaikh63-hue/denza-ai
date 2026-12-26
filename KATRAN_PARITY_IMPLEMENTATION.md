@@ -41,3 +41,16 @@ All ingestion must be limited to user-owned or explicitly authorized media/accou
 
 ## Definition of done
 Each workstream requires code integrated with the canonical DENZA source, automated tests, documented provider configuration, and explicit separation of mocked versus live verification. Android and web must consume the same source. Parity estimates only change after the feature matrix is verified end-to-end.
+
+
+## 5-agent + 2-judge foundation status
+
+A provider-neutral orchestration module now defines Scout, Strategist, Creator,
+Editor and Publisher, followed by independent Sentinel and Oracle reviews.
+Judge revisions are bounded (default two rounds); rejection or agent blocking
+fails closed. Both approvals only unlock a human approval step, never direct
+publishing. Mocked unit tests cover ordering, feedback retries, rejection,
+missing providers and retry bounds.
+
+Not yet complete: live provider configuration, wiring this orchestrator into
+the production generation pipeline, and end-to-end platform verification.
