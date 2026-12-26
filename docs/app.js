@@ -327,37 +327,38 @@
     if (options.body) headers['Content-Type'] = 'application/json';
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timeoutId = controller ? setTimeout(function () { controller.abort(); }, 30000) : null;
-    let resp;
     try {
-      resp = await fetch('https://api.github.com' + path, {
+      const resp = await fetch('https://api.github.com' + path, {
         method: method,
         headers: headers,
         body: options.body ? JSON.stringify(options.body) : undefined,
         cache: 'no-store',
         signal: controller ? controller.signal : undefined,
       });
-    } catch (fetchError) {
-      if (fetchError && fetchError.name === 'AbortError') throw new Error('GitHub request timed out after 30 seconds. Network check karke retry karo.');
-      throw fetchError;
+      let data = {};
+      try { data = await resp.json(); } catch (_) {}
+      if (!resp.ok) {
+        let msg = data && data.message ? data.message : ('HTTP ' + resp.status);
+        if (resp.status === 403 && resp.headers.get('X-RateLimit-Remaining') === '0') {
+          msg = 'GitHub API rate limit reached. Kuch der baad retry karo.';
+        } else if (resp.status === 403) {
+          msg = 'GitHub ne request deny ki. Repository Contents/Actions permissions aur branch access check karo.';
+        } else if (resp.status === 404) {
+          msg = 'GitHub resource nahi mila. Repository, branch, workflow path aur token access check karo.';
+        }
+        const err = new Error(msg);
+        err.status = resp.status;
+        throw err;
+      }
+      return data;
+    } catch (requestError) {
+      if (requestError && requestError.name === 'AbortError') {
+        throw new Error('GitHub request timed out after 30 seconds. Network check karke retry karo.');
+      }
+      throw requestError;
     } finally {
       if (timeoutId !== null) clearTimeout(timeoutId);
     }
-    let data = {};
-    try { data = await resp.json(); } catch (_) {}
-    if (!resp.ok) {
-      let msg = data && data.message ? data.message : ('HTTP ' + resp.status);
-      if (resp.status === 403 && resp.headers.get('X-RateLimit-Remaining') === '0') {
-        msg = 'GitHub API rate limit reached. Kuch der baad retry karo.';
-      } else if (resp.status === 403) {
-        msg = 'GitHub ne request deny ki. Repository Contents/Actions permissions aur branch access check karo.';
-      } else if (resp.status === 404) {
-        msg = 'GitHub resource nahi mila. Repository, branch, workflow path aur token access check karo.';
-      }
-      const err = new Error(msg);
-      err.status = resp.status;
-      throw err;
-    }
-    return data;
   }
 
   function b64EncodeUnicode(str) {
