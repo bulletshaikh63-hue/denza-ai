@@ -1,6 +1,14 @@
 name: DENZA parity foundation tests
 
 on:
+  push:
+    branches: ['feat/**']
+    paths:
+      - 'docs/**'
+      - 'src/**'
+      - 'tests/**'
+      - 'tests-js/**'
+      - '.github/workflows/parity-tests.yml'
   pull_request:
     branches: [main]
 
@@ -21,7 +29,7 @@ jobs:
         run: python -m pip install -r requirements.txt
       - name: Check dashboard JavaScript syntax
         run: node --check docs/app.js
-      - name: Run dashboard ranker tests
+      - name: Run dashboard and brand regression tests
         run: node --test tests-js/*.test.cjs
       - name: Run unit tests
         run: python -m unittest discover -s tests -p "test_*.py" -v
