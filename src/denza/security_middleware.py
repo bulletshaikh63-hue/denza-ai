@@ -14,6 +14,8 @@ class SecurityMiddleware:
     their trusted ingress to set that value rather than trusting client headers.
     """
 
+    BODY_METHODS = frozenset({"POST", "PUT", "PATCH"})
+
     def __init__(
         self,
         app,
@@ -24,7 +26,7 @@ class SecurityMiddleware:
         require_https=True,
         private_prefix="/api/private-media",
     ):
-        if not isinstance(max_body_bytes, int) or max_body_bytes < 1:
+        if isinstance(max_body_bytes, bool) or not isinstance(max_body_bytes, int) or max_body_bytes < 1:
             raise ValueError("max_body_bytes must be a positive integer")
         self.app = app
         self.max_body_bytes = max_body_bytes
@@ -74,6 +76,10 @@ class SecurityMiddleware:
                 return self._response(start_response, "400 Bad Request", {"error": "invalid_content_length"})
             if length > self.max_body_bytes:
                 return self._response(start_response, "413 Payload Too Large", {"error": "request_too_large"})
+        elif method in self.BODY_METHODS:
+            # WSGI servers should provide a length after transfer decoding. Refuse
+            # ambiguous body-bearing requests rather than pass an unbounded stream.
+            return self._response(start_response, "411 Length Required", {"error": "content_length_required"})
 
         request_id = uuid.uuid4().hex
         environ["denza.request_id"] = request_id
