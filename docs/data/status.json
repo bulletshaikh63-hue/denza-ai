@@ -1,15 +1,114 @@
 {
-  "updated_at": "2026-12-26T03:28:57.791148+00:00",
+  "updated_at": "2026-12-26T04:03:09.340658+00:00",
   "stats": {
-    "total": 5,
-    "awaiting_approval": 4,
+    "total": 6,
+    "awaiting_approval": 5,
     "approved": 0,
     "posted": 0,
     "rejected": 1,
-    "avg_qc": 79
+    "avg_qc": 78
   },
   "paused": false,
   "queue": [
+    {
+      "id": "12260402-b953d3",
+      "created_at": "2026-12-26T04:02:46.264073+00:00",
+      "status": "awaiting_approval",
+      "mode": "approve",
+      "llm_provider": "fallback",
+      "attempts": 3,
+      "source_title": "4 British AI firms to partner with Indian tech companies as UK AI minister kicks off India visit - ET Telecom",
+      "topic_kind": "news",
+      "video_url": "https://github.com/bulletshaikh63-hue/denza-ai/releases/download/denza-reels/12260402-b953d3.mp4",
+      "thumbnail": "assets/covers/12260402-b953d3.jpg",
+      "publish_results": [],
+      "script": {
+        "topic": "4 British AI firms to partner with Indian tech companies as UK AI minister kicks off India visit - ET Telecom",
+        "headline": "4 British AI firms to partner with Indian",
+        "hook": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+        "language": "hinglish",
+        "scenes": [
+          {
+            "narration": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+            "visual_query": "technology innovation abstract",
+            "on_screen": "NEW UPDATE"
+          },
+          {
+            "narration": "Samaachar ye hai: 4 British AI firms to partner with Indian tech companies as UK AI minister kicks off India visit - ET Telecom.",
+            "visual_query": "4 British AI firms to partner with Indian tech companies as ",
+            "on_screen": "KHABAR"
+          },
+          {
+            "narration": "ET Telecom ke report ke mutabik, 4 British AI firms to partner with Indian tech companies as UK AI minister kicks off India visit &nbsp;&nbsp; ET Telecom.",
+            "visual_query": "newsroom data screen",
+            "on_screen": "DETAILS"
+          },
+          {
+            "narration": "Practical baat simple hai — hype par bharosa karne se pehle cheez ko khud test karo aur source verify karo.",
+            "visual_query": "creator workspace laptop",
+            "on_screen": "TAKEAWAY"
+          },
+          {
+            "narration": "Aisi seedhi aur verified tech updates ke liye follow karo aur reel save kar lo.",
+            "visual_query": "smartphone social media",
+            "on_screen": "SAVE & FOLLOW"
+          }
+        ],
+        "caption": "4 British AI firms to partner with Indian tech companies as UK AI minister kicks off India visit - ET Telecom\n\nET Telecom ke aadhar par quick breakdown. Decision se pehle original source bhi check kar lena.",
+        "hashtags": [
+          "tech",
+          "ai",
+          "technews",
+          "creators"
+        ],
+        "sources": [
+          "https://news.google.com/rss/articles/CBMi-AFBVV95cUxOdXJGS1I4cWFleEF0OHpBWHBkekxmYnlaWmRCVlVWTTY0RnhLaXBGa1R4VlBIWElfQXk2TVVDNW5TXzIxY21FU3M1QWU2OVZGQ1k5REFRTVlZNElvQTk1X21ZSUMzT1BIdlFKMkxiT2gzYUwzMXZNb0YwOXZfM2FyX3o0NGFRWHRUbE9nZXhhZVluelNXYlp1RG1mMFBLY2FLNXhNZEFiUFFtWERWdnA1UFI0NzdJVVB0aTBkMVRjN1dYRzJhejFrTXJmYkVNUnc1TXYwNmU2M3VtNHRDOFdpTjBhaTZyYjZHa0NDaEp0S0ZlUkVmZTduMw?oc=5"
+        ]
+      },
+      "qc": {
+        "score": 75,
+        "passed": true,
+        "critical": false,
+        "estimated_seconds": 40.8,
+        "word_count": 100,
+        "checks": [
+          {
+            "name": "Hook strength & length",
+            "passed": true,
+            "detail": "14 words — scroll-stopping window mein hai"
+          },
+          {
+            "name": "Scene pacing structure",
+            "passed": true,
+            "detail": "5 scenes — fast visual switching"
+          },
+          {
+            "name": "Duration fit",
+            "passed": true,
+            "detail": "Est. 40.8s (target ~38s)"
+          },
+          {
+            "name": "Policy & false-claim filter",
+            "passed": true,
+            "detail": "Koi banned phrase ya guarantee claim nahi"
+          },
+          {
+            "name": "Originality / anti-repeat",
+            "passed": false,
+            "detail": "Purane hook se 100% milta hai"
+          },
+          {
+            "name": "Source grounding",
+            "passed": true,
+            "detail": "1 source link attached"
+          }
+        ]
+      },
+      "duration_sec": 42.4,
+      "resolution": "720x1280",
+      "size_mb": 1.38,
+      "local_cover_path": "/home/runner/work/denza-ai/denza-ai/output/12260402-b953d3/cover.jpg"
+    },
     {
       "id": "12251406-56093d",
       "created_at": "2026-12-25T14:07:02.036256+00:00",
@@ -502,6 +601,11 @@
     }
   ],
   "recent_runs": [
+    {
+      "time": "2026-12-26T04:03:09.337626+00:00",
+      "count": 1,
+      "result": "ok"
+    },
     {
       "time": "2026-12-25T14:07:20.617868+00:00",
       "count": 1,
