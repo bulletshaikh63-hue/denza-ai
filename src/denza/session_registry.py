@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from contextlib import contextmanager
 import re
 import secrets
 import sqlite3
@@ -54,11 +55,19 @@ class SessionRegistry:
         except OSError:
             pass
 
+    @contextmanager
     def _connection(self):
         connection = sqlite3.connect(self.database_path, timeout=10)
-        connection.execute("PRAGMA journal_mode=WAL")
-        connection.execute("PRAGMA synchronous=FULL")
-        return connection
+        try:
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("PRAGMA synchronous=FULL")
+            yield connection
+            connection.commit()
+        except Exception:
+            connection.rollback()
+            raise
+        finally:
+            connection.close()
 
     @staticmethod
     def _account(account_id: str) -> str:
