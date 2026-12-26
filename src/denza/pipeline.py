@@ -105,6 +105,13 @@ def process_due_scheduled_jobs(limit: int = 10) -> list:
         if not media_file.is_file():
             job["publish_error"] = "Private media unavailable; persistent storage mount is required."
             save_queue(queue)
+            try:
+                telegram.send_message(
+                    f"DENZA scheduled job {job.get('id')} blocked: private media missing. "
+                    "Worker storage must be persistent; no upload was attempted."
+                )
+            except Exception:
+                pass
             processed.append(job)
             continue
         # Persist an attempt marker before external side effects to avoid
