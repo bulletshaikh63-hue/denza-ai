@@ -16,6 +16,8 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  // Never cache authenticated API/media responses: they may contain account-private content.
+  if (url.pathname.startsWith('/api/')) return;
   // Network-first for the app shell and live JSON so updates are not hidden by stale cached code.
   const isAppShell = /\/(?:app\.js|styles\.css)$/.test(url.pathname);
   if (e.request.mode === 'navigate' || url.pathname.includes('/data/') || isAppShell) {
@@ -24,8 +26,12 @@ self.addEventListener('fetch', (e) => {
   }
   e.respondWith(
     caches.match(e.request).then((cached) => cached || fetch(e.request).then((res) => {
-      const copy = res.clone();
-      caches.open(CACHE).then((c) => c.put(e.request, copy));
+      const cacheControl = res.headers.get('Cache-Control') || '';
+      const cacheable = res.ok && res.type !== 'opaque' && !/\\b(?:no-store|private)\\b/i.test(cacheControl);
+      if (cacheable) {
+        const copy = res.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copy));
+      }
       return res;
     }))
   );
