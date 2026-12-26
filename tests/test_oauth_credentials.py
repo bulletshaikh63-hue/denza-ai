@@ -1,4 +1,5 @@
 import json
+import hmac
 import sqlite3
 import tempfile
 import unittest
@@ -14,7 +15,12 @@ class OAuthCredentialStoreTests(unittest.TestCase):
         self.path = Path(self.temp.name) / "credentials.sqlite3"
         # Deterministic test-only byte transform; production must inject KMS.
         self.encrypt = lambda value, aad: bytes(byte ^ 0x5A for byte in value) + b'|' + aad
-        self.decrypt = lambda value, aad: bytes(byte ^ 0x5A for byte in value.split(b'|', 1)[0])
+        def authenticated_test_decrypt(value, aad):
+            encrypted, stored_aad = value.rsplit(b'|', 1)
+            if not hmac.compare_digest(stored_aad, aad):
+                raise ValueError("associated data mismatch")
+            return bytes(byte ^ 0x5A for byte in encrypted)
+        self.decrypt = authenticated_test_decrypt
         self.store = OAuthCredentialStore(
             self.path, encrypt=self.encrypt, decrypt=self.decrypt,
         )
@@ -50,6 +56,16 @@ class OAuthCredentialStoreTests(unittest.TestCase):
         self.assertIsNone(self.store.get("bob", "google", "subject-1"))
         self.assertIsNone(self.store.get("alice", "meta", "subject-1"))
         self.assertIsNone(self.store.get("alice", "google", "subject-2"))
+
+    def test_ciphertext_cannot_be_moved_to_another_identity_context(self):
+        self.store.put("alice", "google", "subject-1", self.record)
+        with sqlite3.connect(self.path) as db:
+            db.execute(
+                "UPDATE oauth_credentials SET provider_subject=? WHERE account_id=? AND provider=?",
+                ("subject-2", "alice", "google"),
+            )
+        with self.assertRaises(OAuthCredentialError):
+            self.store.get("alice", "google", "subject-2")
 
     def test_upsert_supports_refresh_token_rotation(self):
         self.store.put("alice", "google", "subject-1", self.record)
