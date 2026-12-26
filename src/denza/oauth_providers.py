@@ -64,7 +64,7 @@ class OAuthProviderAdapter:
         self.timeout = timeout_seconds
         self.config = _PROVIDER_CONFIG[provider]
 
-    def exchange_and_resolve_account(self, code: str, code_verifier: str) -> str:
+    def exchange_and_resolve_account(self, code: str, code_verifier: str, expected_nonce: str | None = None) -> str:
         if not isinstance(code, str) or not code or len(code) > 4096:
             raise OAuthProviderError("authorization code invalid")
         if not isinstance(code_verifier, str) or not 43 <= len(code_verifier) <= 128:
@@ -125,6 +125,10 @@ class OAuthProviderAdapter:
                     raise OAuthProviderError("Google ID token expired or invalid")
                 if claims.get("sub") != identity.get("sub"):
                     raise OAuthProviderError("Google ID token subject mismatch")
+                if not isinstance(expected_nonce, str) or not expected_nonce:
+                    raise OAuthProviderError("Google OIDC nonce missing")
+                if claims.get("nonce") != expected_nonce:
+                    raise OAuthProviderError("Google OIDC nonce mismatch")
             else:
                 token_info = self.identity_verifier(access_token, identity, self.client_id)
                 if not isinstance(token_info, Mapping) or token_info.get("is_valid") is not True:
