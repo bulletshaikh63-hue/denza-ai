@@ -5,6 +5,8 @@ This does not publish, upload, or bypass platform access controls.
 """
 from __future__ import annotations
 
+import json
+import math
 import shutil
 import subprocess
 from pathlib import Path
@@ -29,6 +31,7 @@ def render_authorized_clip(
     timeout_seconds: int = 600,
     overwrite: bool = False,
     normalize_audio: bool = False,
+    remove_ranges=None,
 ) -> dict:
     """Trim and encode a vertical MP4 draft from an authorized local video."""
     if not authorized:
@@ -47,6 +50,19 @@ def render_authorized_clip(
         raise ValueError("Output dimensions must be even and at least 360x640")
     if timeout_seconds <= 0:
         raise ValueError("timeout_seconds must be positive")
+    cuts = []
+    for item in remove_ranges or []:
+        if not isinstance(item, (tuple, list)) or len(item) != 2:
+            raise ValueError("Each edit range must contain start and end")
+        try:
+            a, b = float(item[0]), float(item[1])
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("Edit range timestamps must be numeric") from exc
+        if not math.isfinite(a) or not math.isfinite(b) or not (start_seconds <= a < b <= end_seconds):
+            raise ValueError("Edit range must be finite and inside the selected clip")
+        if cuts and a < cuts[-1][1]:
+            raise ValueError("Edit ranges must be sorted and non-overlapping")
+        cuts.append((a, b))
     binary = shutil.which(ffmpeg_bin)
     if not binary:
         raise ClipRenderError("FFmpeg is not installed or not available on PATH")
@@ -65,11 +81,35 @@ def render_authorized_clip(
         binary, "-y" if overwrite else "-n", "-v", "error",
         "-ss", f"{start_seconds:.3f}", "-i", str(source),
         "-t", f"{duration:.3f}",
-        "-map", "0:v:0", "-map", "0:a:0?",
-        "-vf", vf,
     ]
-    if normalize_audio:
-        command.extend(["-af", "loudnorm=I=-16:TP=-1.5:LRA=11"])
+    if cuts:
+        probe = shutil.which("ffprobe")
+        if not probe:
+            raise ClipRenderError("FFprobe is required for transcript-guided edits")
+        probe_result = subprocess.run(
+            [probe, "-v", "error", "-show_entries", "stream=codec_type", "-of", "json", str(source)],
+            check=True, timeout=timeout_seconds, capture_output=True, text=True,
+        )
+        try:
+            streams = json.loads(probe_result.stdout).get("streams", [])
+        except (TypeError, ValueError) as exc:
+            raise ClipRenderError("FFprobe returned invalid stream metadata") from exc
+        has_audio = any(stream.get("codec_type") == "audio" for stream in streams)
+        relative = [(a - start_seconds, b - start_seconds) for a, b in cuts]
+        expr = "+".join(f"between(t,{a:.3f},{b:.3f})" for a, b in relative)
+        filters = [f"[0:v:0]setpts=PTS-STARTPTS,select=not({expr}),{vf},setpts=N/(30*TB)[vout]"]
+        if has_audio:
+            audio = f"[0:a:0]asetpts=PTS-STARTPTS,aselect=not({expr}),asetpts=N/SR/TB"
+            if normalize_audio:
+                audio += ",loudnorm=I=-16:TP=-1.5:LRA=11"
+            filters.append(audio + "[aout]")
+        command.extend(["-filter_complex", ";".join(filters), "-map", "[vout]"])
+        if has_audio:
+            command.extend(["-map", "[aout]"])
+    else:
+        command.extend(["-map", "0:v:0", "-map", "0:a:0?", "-vf", vf])
+        if normalize_audio:
+            command.extend(["-af", "loudnorm=I=-16:TP=-1.5:LRA=11"])
     command.extend([
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
         "-r", "30", "-c:a", "aac", "-b:a", "128k",
@@ -93,4 +133,5 @@ def render_authorized_clip(
         "status": "draft_approval_required",
         "published": False,
         "audio_normalization_requested": bool(normalize_audio),
+        "edit_ranges_applied": len(cuts),
     }
