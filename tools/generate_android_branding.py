@@ -37,7 +37,7 @@ def save_icon(path, size, transparent=False):
 def main():
     densities = {"mdpi":48,"hdpi":72,"xhdpi":96,"xxhdpi":144,"xxxhdpi":192}
     for density, size in densities.items():
-        folder = ROOT / f"mipmap-{density}-v4"
+        folder = ROOT / f"mipmap-{density}"
         save_icon(folder/"ic_launcher.png", size)
         save_icon(folder/"ic_launcher_round.png", size)
         save_icon(folder/"ic_launcher_foreground.png", int(size*2.25), True)
@@ -63,16 +63,16 @@ def main():
     # Native splash assets at the exact existing Capacitor resource dimensions.
     splash_sizes = {
       "drawable/splash.png": (480,320),
-      "drawable-port-mdpi-v4/splash.png": (320,480),
-      "drawable-port-hdpi-v4/splash.png": (480,800),
-      "drawable-port-xhdpi-v4/splash.png": (720,1280),
-      "drawable-port-xxhdpi-v4/splash.png": (960,1600),
-      "drawable-port-xxxhdpi-v4/splash.png": (1280,1920),
-      "drawable-land-mdpi-v4/splash.png": (480,320),
-      "drawable-land-hdpi-v4/splash.png": (800,480),
-      "drawable-land-xhdpi-v4/splash.png": (1280,720),
-      "drawable-land-xxhdpi-v4/splash.png": (1600,960),
-      "drawable-land-xxxhdpi-v4/splash.png": (1920,1280),
+      "drawable-port-mdpi/splash.png": (320,480),
+      "drawable-port-hdpi/splash.png": (480,800),
+      "drawable-port-xhdpi/splash.png": (720,1280),
+      "drawable-port-xxhdpi/splash.png": (960,1600),
+      "drawable-port-xxxhdpi/splash.png": (1280,1920),
+      "drawable-land-mdpi/splash.png": (480,320),
+      "drawable-land-hdpi/splash.png": (800,480),
+      "drawable-land-xhdpi/splash.png": (1280,720),
+      "drawable-land-xxhdpi/splash.png": (1600,960),
+      "drawable-land-xxxhdpi/splash.png": (1920,1280),
     }
     for rel, (w,h) in splash_sizes.items():
         canvas = Image.new("RGB",(w,h),BG)
