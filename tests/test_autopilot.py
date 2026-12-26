@@ -49,6 +49,14 @@ class AutopilotPolicyTests(unittest.TestCase):
         queue = self.queue + [dict(self.queue[0])]
         self.assertEqual(successful_approval_count(queue), 10)
 
+    def test_rejection_breaks_the_consecutive_approval_streak(self):
+        queue = [{"id": "rejected", "status": "rejected"}] + self.queue
+        self.assertEqual(successful_approval_count(queue), 0)
+
+    def test_pending_draft_does_not_break_streak(self):
+        queue = [{"id": "pending", "status": "awaiting_approval"}] + self.queue
+        self.assertEqual(successful_approval_count(queue), 10)
+
     def test_pause_switch_blocks(self):
         self.brain["paused"] = True
         ok, _ = instagram_autopilot_eligible(self.job, self.brain, self.queue)
