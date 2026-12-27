@@ -18,6 +18,7 @@ class CarouselTests(unittest.TestCase):
         )
         self.assertEqual(len(result["slides"]), 6)
         self.assertEqual(result["slides"][0]["heading"], "Topic")
+        self.assertNotIn("Source summary", " ".join(slide["body"] for slide in result["slides"]))
 
     def test_normalizes_model_slide_text_and_limits(self):
         raw = {
