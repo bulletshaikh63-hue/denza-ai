@@ -2,7 +2,7 @@
 
 ## Source-video privacy gate
 
-The Clips Library requires an explicit, unchecked-by-default confirmation before any source URL is queued or a local file is uploaded. Source assets are stored as GitHub Release assets, so access follows repository visibility: assets in public repositories are publicly accessible; assets in private repositories require repository access. The worker now resolves private release assets through the GitHub API using its short-lived workflow GITHUB_TOKEN, then validates redirect hosts and enforces the 500 MB limit. Use a private repository for non-public source footage; this is access control provided by GitHub, not end-to-end encryption or a dedicated private object-storage service.
+The Clips Library requires an explicit, unchecked-by-default confirmation before any source URL is queued or a local file is uploaded. Source assets are stored as GitHub Release assets, so access follows repository visibility: assets in public repositories are publicly accessible; assets in private repositories require repository access. The worker now resolves private release assets through the GitHub API using its short-lived workflow GITHUB_TOKEN, verifies the asset belongs to the workflow repository, then validates redirect hosts and enforces the 500 MB limit. Use a private repository for non-public source footage; this is access control provided by GitHub, not end-to-end encryption or a dedicated private object-storage service.
 
 ## Run
 
