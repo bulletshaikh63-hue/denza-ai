@@ -25,6 +25,7 @@
     auto_post_youtube: false,
     youtube_privacy: 'private',
     auto_post_instagram: false,
+    team_mode_enabled: false,
   };
 
   const SAMPLE_JOB = {
@@ -725,6 +726,7 @@
     $('b-auto_post_youtube').checked = Boolean(b.auto_post_youtube);
     $('b-youtube_privacy').value = b.youtube_privacy || 'private';
     $('b-auto_post_instagram').checked = Boolean(b.auto_post_instagram);
+    $('b-team_mode_enabled').checked = Boolean(b.team_mode_enabled);
     $('b-paused').checked = Boolean(b.paused);
     state.bannedList = Array.isArray(b.banned_words) ? b.banned_words.slice() : [];
     renderBannedChips();
@@ -795,6 +797,7 @@
       auto_post_youtube: $('b-auto_post_youtube').checked,
       youtube_privacy: $('b-youtube_privacy').value,
       auto_post_instagram: $('b-auto_post_instagram').checked,
+      team_mode_enabled: $('b-team_mode_enabled').checked,
       paused: $('b-paused').checked,
     });
     return { brain: merged };
