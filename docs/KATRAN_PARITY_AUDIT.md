@@ -9,6 +9,16 @@ Official references:
 - https://katran.solodac.com/docs
 - https://katran.solodac.com/?src=ig-dm
 
+## Official-site refresh — 27 December 2026
+
+The current official creator page still describes Katran as a private pilot opening in batches. It advertises niche research, page-specific style memory, approval-first publishing, voiceover-to-video, reference-reel editing, live-stream clipping and topic-to-carousel. The documentation page says Katran is not open to everyone yet and confirms that YouTube uploads remain approval-gated even when Instagram autopilot is enabled. The creator page also says long-form YouTube videos and Instagram carousels are coming next to that pilot.
+
+The current main marketing page adds an important status distinction: its "Copy the edit of a creator you name" reference-reel section is labelled "Coming soon", while the creator product page still describes reference-reel editing as a workflow. Treat reference-reel editing as advertised but not independently verified or unambiguously generally available. Likewise, live-stream clipping is a creator-page claim, not proof of arbitrary-source compatibility.
+
+Katran Business has a separate "Works today" table. It currently marks multi-video upload (up to 20), upload-first/page-later, automatic talking-footage editing, per-page style settings with feedback saved into the style, planned dates followed by human approval, and long-video clips as available. Google Drive import and automatic posting at planned times remain marked "Coming soon". Do not conflate Business availability with Creator pilot access.
+
+Sources checked: https://solodac.com/katran, https://katran.solodac.com/docs, https://katran.solodac.com/.
+
 ## Katran status observed on the official pages
 
 ### Creator pilot
