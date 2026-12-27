@@ -41,9 +41,6 @@ class LiveCaptureTests(unittest.TestCase):
         response.headers = {}
         response.status_code = 200
         response.headers = {"Content-Length": str(2 * 1024 * 1024 + 1)}
-        response.__enter__.return_value = response
-        response.encoding = "utf-8"
-        response.headers = {}
         get.return_value = response
         with self.assertRaises(LiveCaptureError):
             validate_hls_playlist("https://media.example/live/index.m3u8", {"media.example"})
@@ -58,9 +55,6 @@ class LiveCaptureTests(unittest.TestCase):
         response.status_code = 200
         response.headers = {}
         response.iter_content.return_value = [b"#EXTM3U", b"x" * (2 * 1024 * 1024 + 1)]
-        response.__enter__.return_value = response
-        response.encoding = "utf-8"
-        response.headers = {}
         get.return_value = response
         with self.assertRaises(LiveCaptureError):
             validate_hls_playlist("https://media.example/live/index.m3u8", {"media.example"})
@@ -86,8 +80,7 @@ class LiveCaptureTests(unittest.TestCase):
         response.encoding = "utf-8"
         response.headers = {}
         response.status_code = 200
-        response.content = PLAYLIST.encode()
-        response.text = PLAYLIST.replace("segment-001.ts", "https://evil.example/segment.ts")
+        response.iter_content.return_value = [PLAYLIST.replace("segment-001.ts", "https://evil.example/segment.ts").encode()]
         get.return_value = response
         with self.assertRaises(LiveCaptureError):
             validate_hls_playlist("https://media.example/live/index.m3u8", {"media.example"})
@@ -124,8 +117,7 @@ class LiveCaptureTests(unittest.TestCase):
         response.encoding = "utf-8"
         response.headers = {}
         response.status_code = 200
-        response.content = PLAYLIST.encode()
-        response.text = PLAYLIST
+        response.iter_content.return_value = [PLAYLIST.encode()]
         get.return_value = response
 
         def fake_run(command, **kwargs):
@@ -152,8 +144,7 @@ class LiveCaptureTests(unittest.TestCase):
         response.encoding = "utf-8"
         response.headers = {}
         response.status_code = 200
-        response.content = PLAYLIST.encode()
-        response.text = PLAYLIST
+        response.iter_content.return_value = [PLAYLIST.encode()]
         get.return_value = response
         process = MagicMock()
         process.poll.side_effect = [None, None, 0]
@@ -188,8 +179,7 @@ class LiveCaptureTests(unittest.TestCase):
         response.encoding = "utf-8"
         response.headers = {}
         response.status_code = 200
-        response.content = PLAYLIST.encode()
-        response.text = PLAYLIST
+        response.iter_content.return_value = [PLAYLIST.encode()]
         get.return_value = response
 
         def fake_run(command, **kwargs):
@@ -217,8 +207,7 @@ class LiveCaptureTests(unittest.TestCase):
         response.encoding = "utf-8"
         response.headers = {}
         response.status_code = 200
-        response.content = PLAYLIST.encode()
-        response.text = PLAYLIST
+        response.iter_content.return_value = [PLAYLIST.encode()]
         get.return_value = response
 
         def fake_run(command, **kwargs):
@@ -244,8 +233,7 @@ class LiveCaptureTests(unittest.TestCase):
         response.encoding = "utf-8"
         response.headers = {}
         response.status_code = 200
-        response.content = PLAYLIST.encode()
-        response.text = PLAYLIST
+        response.iter_content.return_value = [PLAYLIST.encode()]
         get.return_value = response
 
         def fake_run(command, **kwargs):
@@ -271,8 +259,7 @@ class LiveCaptureTests(unittest.TestCase):
         response.encoding = "utf-8"
         response.headers = {}
         response.status_code = 200
-        response.content = PLAYLIST.encode()
-        response.text = PLAYLIST
+        response.iter_content.return_value = [PLAYLIST.encode()]
         get.return_value = response
 
         def fake_run(command, **kwargs):
