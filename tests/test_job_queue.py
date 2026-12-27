@@ -229,6 +229,7 @@ class JobQueueTests(unittest.TestCase):
         original = {
             "job_id": "live-source-1",
             "status": "running",
+            "source_type": "authorized_hls_live",
             "stream_url": "https://media.example/live/index.m3u8",
         }
         response = MagicMock()
