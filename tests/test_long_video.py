@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from denza.long_video import (
     ClipWindow, LongVideoError, TranscriptSegment, _srt_time,
-    create_long_video_clips, select_clip_windows, write_clip_srt,
+    _build_crop_x_expression, create_long_video_clips, select_clip_windows, write_clip_srt,
 )
 
 
@@ -38,6 +38,17 @@ class LongVideoTests(unittest.TestCase):
             content = path.read_text(encoding="utf-8")
             self.assertIn("00:00:00,000 --> 00:00:03,000", content)
             self.assertIn("00:00:03,000 --> 00:00:13,000", content)
+
+    def test_face_crop_expression_interpolates_between_samples(self):
+        expression = _build_crop_x_expression([(0, 100), (2, 300), (4, 200)], 500)
+        self.assertIn("if(lt(t\\,2.000)", expression)
+        self.assertIn("if(lt(t\\,4.000)", expression)
+        self.assertIn("200.000", expression)
+
+    def test_face_crop_expression_clamps_positions(self):
+        expression = _build_crop_x_expression([(0, -50), (2, 900)], 400)
+        self.assertIn("0.000", expression)
+        self.assertTrue(expression.endswith("400.000"))
 
     def test_timestamp_format(self):
         self.assertEqual(_srt_time(61.25), "00:01:01,250")
