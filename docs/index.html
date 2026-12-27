@@ -395,18 +395,30 @@
           <article class="panel carousel-launch-panel">
             <span class="hero-kicker">APPROVAL-REQUIRED DRAFT WORKFLOW</span>
             <h3 class="block-title">Generate a carousel from your topic</h3>
-            <p>GitHub Actions form mein topic, 3–10 slides, language aur visual theme select karo. DENZA original copy banayega, quality checks chaleyga, phir PNG slides aur ZIP artifact dega.</p>
+            <p>Yahin se topic, slide count, language aur theme submit karo. DENZA original copy generate karega, quality gate run karega aur PNG/ZIP draft artifact banayega.</p>
             <ul class="clean-list">
               <li>Gemini first, Groq fallback — repository secrets required.</li>
               <li>Failed quality check par image export ruk jaata hai.</li>
-              <li>Output local draft artifact hai; Instagram, YouTube ya Telegram par kuch publish nahi hota.</li>
+              <li>Output sirf downloadable draft artifact hai; auto-publishing nahi hoti.</li>
               <li>Final fact-check aur approval manually required hai.</li>
             </ul>
-            <a class="btn btn-primary btn-lg" href="https://github.com/bulletshaikh63-hue/denza-ai/actions/workflows/carousel.yml" target="_blank" rel="noopener noreferrer">
-              <svg class="ico"><use href="#i-external"></use></svg><span>Open Carousel Studio in GitHub Actions</span>
-            </a>
-            <p class="form-feedback">Availability note: this workflow is still in draft PR #38. The Actions link becomes runnable after the workflow is merged into the repository's default branch. GitHub sign-in and repository access are required.</p>
-            <a href="https://github.com/bulletshaikh63-hue/denza-ai/pull/38" target="_blank" rel="noopener noreferrer">View workflow implementation and CI status</a>
+            <form id="carousel-form" class="carousel-form">
+              <fieldset id="carousel-fields" disabled>
+                <label for="carousel-topic">Carousel topic</label>
+                <textarea id="carousel-topic" name="topic" rows="3" maxlength="500" required placeholder="Example: 5 practical ways to improve study focus"></textarea>
+                <div class="carousel-form-grid">
+                  <div><label for="carousel-slides">Slides</label><select id="carousel-slides" name="slides"><option>3</option><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></div>
+                  <div><label for="carousel-language">Language</label><select id="carousel-language" name="language"><option value="hinglish" selected>Hinglish</option><option value="hindi">Hindi</option><option value="english">English</option></select></div>
+                  <div><label for="carousel-theme">Theme</label><select id="carousel-theme" name="theme"><option value="midnight" selected>Midnight</option><option value="paper">Paper</option><option value="mint">Mint</option></select></div>
+                </div>
+                <button class="btn btn-primary btn-lg" id="carousel-submit" type="submit">Generate draft carousel</button>
+              </fieldset>
+              <p class="form-feedback" id="carousel-feedback" role="status" aria-live="polite">Connect GitHub to check whether Carousel Studio is available.</p>
+            </form>
+            <div class="carousel-runs-head"><h3 class="block-title">Recent carousel runs</h3><button type="button" class="btn btn-ghost btn-sm" id="carousel-refresh-btn">Refresh</button></div>
+            <div id="carousel-runs-list" class="runs-list"><p class="job-meta">No carousel runs loaded yet.</p></div>
+            <p class="job-meta">GitHub Actions permission is required on your connected token. The workflow must exist on the selected branch before dispatch is enabled.</p>
+            <a href="https://github.com/bulletshaikh63-hue/denza-ai/actions/workflows/carousel.yml" target="_blank" rel="noopener noreferrer">Open workflow runs on GitHub</a>
           </article>
         </section>
 

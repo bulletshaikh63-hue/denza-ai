@@ -835,3 +835,7 @@ body.modal-open { overflow: hidden; }
 .carousel-launch-panel .clean-list{margin:0;padding-left:20px}
 .carousel-launch-panel .clean-list li{margin:6px 0}
 @media(max-width:380px){.bnav-btn{font-size:10px}.bnav-btn .ico{width:16px;height:16px}}
+
+
+/* Interactive Carousel Studio form and run history */
+.carousel-form{display:grid;gap:12px}.carousel-form fieldset{border:0;padding:0;margin:0;display:grid;gap:10px;min-width:0}.carousel-form fieldset:disabled{opacity:.65}.carousel-form label{font-size:13px;font-weight:650;color:var(--text)}.carousel-form textarea,.carousel-form select{width:100%;min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);padding:11px;font:inherit}.carousel-form textarea{resize:vertical}.carousel-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.carousel-form-grid>div{display:grid;gap:6px}.carousel-form button:disabled{cursor:not-allowed;opacity:.55}.carousel-runs-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px}.carousel-runs-head h3{margin:0}.carousel-run-actions{display:flex;align-items:center;gap:10px}.carousel-run-actions a{font-size:12px;font-weight:650;color:var(--accent);white-space:nowrap}@media(max-width:480px){.carousel-form-grid{grid-template-columns:1fr}.carousel-runs-head{align-items:flex-start}}
