@@ -903,6 +903,40 @@
     $('clips-release-link').href = repo ? 'https://github.com/' + repo + '/releases/new' : 'https://github.com';
   }
 
+  async function downloadClipArtifact(artifactId, fileName) {
+    if (!state.settings.token || !state.settings.repo) return requireConnection('Artifact download ke liye GitHub connection chahiye.');
+    try {
+      toast('Clip artifact download start ho raha hai…');
+      const response = await fetch('https://api.github.com/repos/' + state.settings.repo + '/actions/artifacts/' + encodeURIComponent(artifactId) + '/zip', {
+        headers: ghHeaders(), cache: 'no-store'
+      });
+      if (!response.ok) {
+        let detail = '';
+        try { const body = await response.json(); detail = body.message || ''; } catch (_) {}
+        throw new Error(detail || 'GitHub artifact download failed (HTTP ' + response.status + ').');
+      }
+      const blob = await response.blob();
+      if (!blob.size) throw new Error('Artifact ZIP empty hai.');
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = fileName || 'denza-clips.zip';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 60000);
+      toast('Clip review ZIP download ho gaya.');
+    } catch (err) {
+      toast('Artifact download nahi hua: ' + err.message);
+    }
+  }
+
+  $('clips-jobs-list').addEventListener('click', function (event) {
+    const button = event.target.closest('[data-download-artifact]');
+    if (!button) return;
+    downloadClipArtifact(button.getAttribute('data-download-artifact'), button.getAttribute('data-download-name'));
+  });
+
   async function loadClipJobs() {
     const box = $('clips-jobs-list');
     if (!state.settings.token || !state.settings.repo) {
@@ -917,12 +951,25 @@
         box.innerHTML = '<p class="job-meta">Abhi koi long-video job nahi. Upar source URL paste karke processing start karo.</p>';
         return;
       }
-      box.innerHTML = runs.map(function (run) {
+      const rows = await Promise.all(runs.map(async function (run) {
+        let artifact = null;
+        if (run.status === 'completed' && run.conclusion === 'success') {
+          try {
+            const result = await ghRequest('/repos/' + state.settings.repo + '/actions/runs/' + run.id + '/artifacts?per_page=10');
+            artifact = (result.artifacts || []).find(function (item) {
+              return item.name && item.name.indexOf('denza-clips-') === 0 && !item.expired;
+            }) || null;
+          } catch (_) { artifact = null; }
+        }
         const status = run.status === 'completed' ? (run.conclusion || 'completed') : run.status;
         const cls = run.conclusion === 'success' ? 'pill-posted' : (run.status === 'queued' || run.status === 'in_progress' ? 'pill-review' : 'pill-sample');
-        const artifactHint = run.conclusion === 'success' ? ' · Review artifact available in this run' : '';
-        return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(run.name || 'Long video processing') + '</div><div class="run-row-sub">' + esc(formatDate(run.created_at)) + esc(artifactHint) + '</div></div><div style="display:flex;align-items:center;gap:8px"><span class="pill ' + cls + '">' + esc(status) + '</span><a href="' + esc(run.html_url) + '" target="_blank" rel="noopener" aria-label="Open clip artifact">' + icon('external') + '</a></div></div>';
-      }).join('');
+        const artifactAction = artifact
+          ? '<button type="button" class="btn btn-ghost btn-sm" data-download-artifact="' + esc(artifact.id) + '" data-download-name="' + esc(artifact.name + '.zip') + '">Download ZIP</button>'
+          : '';
+        const artifactHint = artifact ? ' · ' + Math.max(1, Math.round((artifact.size_in_bytes || 0) / 1024 / 1024)) + ' MB · expires ' + esc(formatDate(artifact.expires_at)) : (run.conclusion === 'success' ? ' · Artifact unavailable or expired' : '');
+        return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(run.name || 'Long video processing') + '</div><div class="run-row-sub">' + esc(formatDate(run.created_at)) + artifactHint + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ' + cls + '">' + esc(status) + '</span>' + artifactAction + '<a href="' + esc(run.html_url) + '" target="_blank" rel="noopener" aria-label="Open workflow run">' + icon('external') + '</a></div></div>';
+      }));
+      box.innerHTML = rows.join('');
     } catch (err) {
       box.innerHTML = '<p class="form-feedback err">Clip jobs load nahi hue: ' + esc(err.message) + '</p>';
     }
