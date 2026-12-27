@@ -21,6 +21,14 @@ def main(argv=None):
     p_ctl.add_argument("--payload", type=str, default="")
 
     sub.add_parser("listen", help="Process pending Telegram commands/callbacks")
+    p_video = sub.add_parser("process-video", help="Process a local long video into review clips")
+    p_video.add_argument("--input", required=True)
+    p_video.add_argument("--output", default="output/clips")
+    p_video.add_argument("--max-clips", type=int, default=5)
+    p_video.add_argument("--min-seconds", type=float, default=20)
+    p_video.add_argument("--max-seconds", type=float, default=60)
+    p_video.add_argument("--language", default="")
+
     sub.add_parser("sync", help="Rebuild dashboard JSON data")
 
     args = parser.parse_args(argv)
@@ -46,6 +54,12 @@ def main(argv=None):
         listen_telegram()
         sync_dashboard()
         print("Telegram listener sync complete.")
+    elif args.cmd == "process-video":
+        from .long_video import create_long_video_clips
+        result = create_long_video_clips(args.input, args.output, max_clips=args.max_clips,
+            min_clip_seconds=args.min_seconds, max_clip_seconds=args.max_seconds,
+            language=args.language or None)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     elif args.cmd == "sync":
         sync_dashboard()
         print(f"Synced {len(load_queue())} jobs to dashboard data.")
