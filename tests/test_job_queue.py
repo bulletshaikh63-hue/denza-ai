@@ -61,6 +61,36 @@ class JobQueueTests(unittest.TestCase):
                 "acme/denza-ai", "token")
             self.assertEqual(updated["status"], state)
 
+    @patch("denza.job_queue.requests.put")
+    @patch("denza.job_queue.requests.get")
+    def test_retries_concurrent_job_record_update_conflict(self, get, put):
+        first = {"job_id": "job-race", "status": "queued"}
+        second = {"job_id": "job-race", "status": "capturing"}
+        def response_for(record, sha):
+            response = MagicMock()
+            response.status_code = 200
+            response.json.return_value = {
+                "content": base64.b64encode(json.dumps(record).encode()).decode(),
+                "sha": sha,
+            }
+            return response
+        get.side_effect = [response_for(first, "sha-one"), response_for(second, "sha-two")]
+        conflict = MagicMock()
+        conflict.status_code = 409
+        success = MagicMock()
+        success.status_code = 200
+        put.side_effect = [conflict, success]
+
+        updated = update_job_record("job-race", "processing", "acme/denza-ai", "token")
+
+        self.assertEqual(updated["status"], "processing")
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(put.call_count, 2)
+        second_body = put.call_args_list[1].kwargs["json"]
+        self.assertEqual(second_body["sha"], "sha-two")
+        saved = json.loads(base64.b64decode(second_body["content"]).decode())
+        self.assertEqual(saved["status"], "processing")
+
     @patch("denza.job_queue.requests.get")
     def test_rejects_invalid_job_id_before_network_access(self, get):
         with self.assertRaises(VideoJobRecordError):
