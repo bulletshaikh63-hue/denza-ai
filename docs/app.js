@@ -1333,7 +1333,7 @@
     let url = $('clips-video-url').value.trim();
     const file = $('clips-video-file').files && $('clips-video-file').files[0];
     if (!$('clips-public-consent').checked) {
-      setFeedback('clips-feedback', 'Aage badhne se pehle confirm karo: source video public GitHub Release par sabko accessible hogi.', 'err');
+      setFeedback('clips-feedback', 'Aage badhne se pehle confirm karo: source video GitHub Release asset hogi; access repository ki public/private visibility ke mutabik hoga.', 'err');
       return;
     }
     const allowed = /\.(mp4|mov|mkv|webm)$/i;
