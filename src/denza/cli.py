@@ -77,6 +77,11 @@ def main(argv=None):
     p_status.add_argument("--status", required=True, choices=["running", "capturing", "processing", "completed", "failed"])
     p_status.add_argument("--details", default="{}")
 
+    p_validate_source = sub.add_parser("validate-job-source", help="Verify worker source matches the persistent queue record")
+    p_validate_source.add_argument("--job-id", required=True)
+    p_validate_source.add_argument("--source-url", required=True)
+    p_validate_source.add_argument("--source-field", choices=["source_url", "stream_url"], default="source_url")
+
     sub.add_parser("sync", help="Rebuild dashboard JSON data")
 
     args = parser.parse_args(argv)
@@ -239,6 +244,16 @@ def main(argv=None):
             print(f"Could not update video job status: {exc}", file=sys.stderr)
             sys.exit(1)
         print(json.dumps(record, ensure_ascii=False, indent=2))
+    elif args.cmd == "validate-job-source":
+        from .job_queue import validate_job_source
+        try:
+            record = validate_job_source(args.job_id, args.source_url,
+                os.environ.get("GITHUB_REPOSITORY", ""), os.environ.get("GITHUB_TOKEN", ""),
+                os.environ.get("GITHUB_REF_NAME", "main"), args.source_field)
+        except Exception as exc:
+            print(f"Could not validate video job source: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(json.dumps({"job_id": record["job_id"], "source_valid": True}, ensure_ascii=False))
     elif args.cmd == "sync":
         sync_dashboard()
         print(f"Synced {len(load_queue())} jobs to dashboard data.")
