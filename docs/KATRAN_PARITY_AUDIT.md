@@ -58,10 +58,11 @@ The prior repository audit recorded **0/12 capabilities as strictly complete on 
 
 ## Clips Library source-video privacy checkpoint
 
-- Dashboard source upload and pasted Release URL now require an unchecked-by-default explicit confirmation that the source will be publicly accessible through a public GitHub Release and that the uploader has permission to share it.
+- Dashboard source upload and pasted Release URL require an unchecked-by-default explicit confirmation explaining that asset access follows repository visibility and that the uploader has permission to upload it.
+- The long-video worker now resolves private repository release assets through the GitHub API with its short-lived workflow GITHUB_TOKEN; public assets remain publicly accessible. Redirect-host and 500 MB checks remain enforced.
 - The submit handler blocks before any GitHub write unless the confirmation is checked; the browser integration test asserts that an unchecked submission creates no GitHub writes.
 - Documentation explicitly states this is an accidental-disclosure safeguard, not private storage. Confidential or personal footage must not be uploaded through this public-release workflow.
-- A genuinely private source-video path remains open work: private object storage plus authenticated worker retrieval (or an equivalent access-controlled backend) has not yet been implemented. Do not describe the current workflow as private.
+- GitHub private-repository asset access is now supported, but private object storage, encryption-at-rest controls beyond GitHub's platform, and automated asset deletion/retention cleanup remain future hardening work. Do not describe this as end-to-end encrypted storage.
 
 ## Verified additions on PR #53
 
