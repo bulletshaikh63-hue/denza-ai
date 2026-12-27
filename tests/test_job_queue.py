@@ -42,6 +42,25 @@ class JobQueueTests(unittest.TestCase):
         self.assertEqual(saved["status"], "completed")
         self.assertEqual(body["sha"], "old-sha")
 
+    @patch("denza.job_queue.requests.put")
+    @patch("denza.job_queue.requests.get")
+    def test_accepts_live_capture_progress_states(self, get, put):
+        original = {"job_id": "live-123", "status": "queued"}
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {
+            "content": base64.b64encode(json.dumps(original).encode()).decode(),
+            "sha": "old-sha",
+        }
+        get.return_value = response
+        saved = MagicMock()
+        saved.status_code = 200
+        put.return_value = saved
+        for state in ("capturing", "processing"):
+            updated = update_job_record(state.replace("ing", "") + "-123", state,
+                "acme/denza-ai", "token")
+            self.assertEqual(updated["status"], state)
+
     @patch("denza.job_queue.requests.get")
     def test_rejects_invalid_job_id_before_network_access(self, get):
         with self.assertRaises(VideoJobRecordError):
