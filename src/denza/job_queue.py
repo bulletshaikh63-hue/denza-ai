@@ -14,6 +14,16 @@ class VideoJobRecordError(RuntimeError):
     """Raised when a persistent video job record cannot be updated."""
 
 
+_ALLOWED_TRANSITIONS = {
+    "queued": {"queued", "running", "capturing", "failed"},
+    "running": {"running", "capturing", "processing", "completed", "failed"},
+    "capturing": {"capturing", "processing", "completed", "failed"},
+    "processing": {"processing", "completed", "failed"},
+    "completed": {"completed"},
+    "failed": {"failed"},
+}
+
+
 def update_job_record(job_id: str, status: str, repository: str, token: str,
                       branch: str = "main", details: dict | None = None) -> dict:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", job_id or ""):
@@ -41,6 +51,9 @@ def update_job_record(job_id: str, status: str, repository: str, token: str,
             record = json.loads(raw.decode("utf-8"))
             if record.get("job_id") != job_id:
                 raise VideoJobRecordError("Job record ID does not match.")
+            current_status = record.get("status", "queued")
+            if status not in _ALLOWED_TRANSITIONS.get(current_status, set()):
+                raise VideoJobRecordError(f"Invalid video job status transition: {current_status} -> {status}.")
             record["status"] = status
             record["updated_at"] = datetime.now(timezone.utc).isoformat()
             if details:
