@@ -692,7 +692,8 @@
       const manifestBytes = files['manifest.json'];
       if (manifestBytes) {
         const manifest = JSON.parse(new TextDecoder().decode(manifestBytes));
-        const titles = Array.isArray(manifest.slide_titles) ? manifest.slide_titles : [];
+        const slides = Array.isArray(manifest.slides) ? manifest.slides : [];
+        const titles = slides.map(function (slide) { return slide && slide.title ? slide.title : 'Untitled slide'; });
         titles.forEach(function (title, index) {
           const item = document.createElement('li');
           item.textContent = 'Slide ' + (index + 1) + ': ' + String(title);
