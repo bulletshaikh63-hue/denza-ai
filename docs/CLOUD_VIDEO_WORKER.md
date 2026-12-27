@@ -6,8 +6,7 @@ Open the dashboard's **Clips Library** tab. Select a local MP4/MOV/MKV/WebM
 file up to 500 MB, or paste an HTTPS GitHub Release asset URL. Direct upload
 creates a public prerelease in the connected public repository, uploads the
 source asset, and dispatches the worker. Files uploaded to a public repository
-release are publicly accessible. Alternatively, trigger **Denza Long Video
-Worker** manually from GitHub Actions with a release asset URL. The downloader
+release are publicly accessible. For a manual Actions dispatch, first create the job record through the dashboard; then supply that same job ID and release asset URL to **Denza Long Video Worker**. The downloader
 checks the release URL and redirect host and enforces the same 500 MB limit.
 
 The worker installs FFmpeg and faster-whisper, transcribes locally on the
