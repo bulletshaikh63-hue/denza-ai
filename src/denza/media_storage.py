@@ -18,7 +18,16 @@ from typing import Any
 
 _ACCOUNT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{1,47}$")
 _MEDIA_ID = re.compile(r"^[0-9a-f]{32}$")
-_MAX_BYTES = int(os.getenv("DENZA_MEDIA_MAX_BYTES", str(250 * 1024 * 1024)))
+
+
+def _parse_max_bytes(value: str) -> int:
+    """Parse a positive decimal byte limit without accepting coercive values."""
+    if not isinstance(value, str) or re.fullmatch(r"[1-9][0-9]*", value) is None:
+        raise ValueError("DENZA_MEDIA_MAX_BYTES must be a positive decimal integer")
+    return int(value)
+
+
+_MAX_BYTES = _parse_max_bytes(os.getenv("DENZA_MEDIA_MAX_BYTES", str(250 * 1024 * 1024)))
 
 
 def _fsync_directory(directory: Path) -> None:
@@ -43,9 +52,12 @@ class PrivateMediaStore:
     def __init__(self, root: str | Path | None = None, max_bytes: int | None = None):
         configured = root if root is not None else os.getenv("DENZA_MEDIA_ROOT", "data/private-media")
         self.root = Path(configured).expanduser().resolve()
-        self.max_bytes = _MAX_BYTES if max_bytes is None else int(max_bytes)
-        if self.max_bytes <= 0:
-            raise ValueError("max_bytes must be positive")
+        if max_bytes is None:
+            self.max_bytes = _MAX_BYTES
+        elif isinstance(max_bytes, bool) or not isinstance(max_bytes, int) or max_bytes <= 0:
+            raise ValueError("max_bytes must be a positive integer")
+        else:
+            self.max_bytes = max_bytes
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
         try:
             self.root.chmod(0o700)
