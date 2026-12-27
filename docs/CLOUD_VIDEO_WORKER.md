@@ -74,3 +74,8 @@ If the live source disconnects or FFmpeg exits non-zero after writing one or mor
 ### Job progress states and retries
 
 The persistent queue exposes `queued`, `running`, `capturing`, `processing`, `completed` and `failed`. The dashboard shows queued records before a workflow run appears, then the current capture or processing state. FFmpeg capture retries up to two times with bounded exponential backoff when a transient failure occurs before any usable segment is written. If the source disconnects after producing valid segments, those segments are retained and processed rather than discarded.
+
+
+### Incremental live processing
+
+The live worker now runs capture and segment processing together. FFmpeg writes rolling MP4 chunks; once a newer chunk appears, the previous closed chunk is handed immediately to transcription and clip extraction while capture continues. Only the newest file is held back until it is closed. Segment work runs sequentially in the bounded capture process (no unbounded task queue), and the final step ranks all segment candidates into one human-review manifest. The persistent job changes from `capturing` to `processing` when the first finalized segment is ready. If a segment-processing callback fails unexpectedly, the FFmpeg child is terminated and reaped.
