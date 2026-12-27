@@ -269,6 +269,7 @@ def create_recording_clip_drafts(
     min_duration: float = 15.0,
     max_duration: float = 60.0,
     limit: int = 10,
+    cut_style: str | None = None,
 ) -> ClipDraftBatch:
     """Create approval-only clip drafts from a completed, authorized recording."""
     path = _validated_recording_path(recording, selected_account_id)
@@ -276,7 +277,7 @@ def create_recording_clip_drafts(
         path, authorized=True, transcriber=transcriber, provider_name=provider_name,
         language=language, media_duration=media_duration, target_terms=target_terms,
         semantic_judge=semantic_judge, min_duration=min_duration,
-        max_duration=max_duration, limit=limit,
+        max_duration=max_duration, limit=limit, cut_style=cut_style,
     )
     return replace(batch, source_sha256=_recording_sha256(path))
 
