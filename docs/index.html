@@ -61,6 +61,7 @@
           <button type="button" class="tab-btn active" data-tab="studio">Studio</button>
           <button type="button" class="tab-btn" data-tab="brain">Brain</button>
           <button type="button" class="tab-btn" data-tab="run">New Run</button>
+          <button type="button" class="tab-btn" data-tab="clips">Clips Library</button>
           <button type="button" class="tab-btn" data-tab="guide">Setup Guide</button>
         </nav>
 
@@ -413,6 +414,36 @@
             </article>
           </div>
         </section>
+
+        <section class="view" id="view-clips" aria-labelledby="clips-heading">
+          <div class="section-head">
+            <div>
+              <h2 id="clips-heading" class="page-title">Clips Library</h2>
+              <p class="page-sub">Long videos ko Shorts mein process karo; har clip pehle review ke liye aayegi.</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="clips-refresh-btn">Refresh</button>
+          </div>
+          <article class="guide-block">
+            <h3 class="block-title">1. Source video upload</h3>
+            <p>Video ko GitHub repository ke Releases mein upload karo. Supported: MP4, MOV, MKV, WebM. Maximum 500 MB. Public release asset URL paste karo.</p>
+            <a class="btn btn-ghost btn-sm" id="clips-release-link" href="https://github.com" target="_blank" rel="noopener">Open GitHub Releases</a>
+          </article>
+          <article class="guide-block">
+            <h3 class="block-title">2. Start cloud processing</h3>
+            <form id="clips-run-form">
+              <label class="field"><span>GitHub Release video URL</span><input class="input" id="clips-video-url" type="url" required placeholder="https://github.com/owner/repo/releases/download/..." /></label>
+              <label class="field"><span>Transcription language (optional)</span><input class="input" id="clips-language" class="input" placeholder="hi, en, bn — blank for auto-detect" /></label>
+              <label class="field"><span>Maximum clips</span><select class="input" id="clips-max"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option></select></label>
+              <button type="submit" class="btn btn-primary" id="clips-run-btn">Start Video Processing</button>
+              <p class="form-feedback" id="clips-feedback" role="status"></p>
+            </form>
+          </article>
+          <article class="guide-block">
+            <div class="section-head"><h3 class="block-title">Recent clip jobs</h3><button type="button" class="btn btn-ghost btn-sm" id="clips-jobs-refresh">Refresh</button></div>
+            <p class="hint-text">Har successful job ka artifact GitHub Actions run ke Artifacts section mein milega. Clips human review ke bina publish nahi hoti.</p>
+            <div id="clips-jobs-list" class="runs-list"></div>
+          </article>
+        </section>
       </div>
 
       <!-- STICKY SIDEBAR (reference asymmetric layout) -->
@@ -462,6 +493,7 @@
     <button type="button" class="bnav-btn active" data-tab="studio"><svg class="ico"><use href="#i-grid"></use></svg><span>Studio</span></button>
     <button type="button" class="bnav-btn" data-tab="brain"><svg class="ico"><use href="#i-brain"></use></svg><span>Brain</span></button>
     <button type="button" class="bnav-btn" data-tab="run"><svg class="ico"><use href="#i-zap"></use></svg><span>Run</span></button>
+    <button type="button" class="bnav-btn" data-tab="clips"><svg class="ico"><use href="#i-video"></use></svg><span>Clips</span></button>
     <button type="button" class="bnav-btn" data-tab="guide"><svg class="ico"><use href="#i-book"></use></svg><span>Guide</span></button>
   </nav>
 
