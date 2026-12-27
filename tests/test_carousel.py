@@ -47,12 +47,17 @@ class CarouselTests(unittest.TestCase):
             self.assertEqual(result["slide_count"], 6)
             self.assertTrue(result["approval_required"])
             self.assertFalse(result["published"])
+            pdf_path = Path(result["pdf_path"])
+            self.assertTrue(pdf_path.is_file())
+            self.assertTrue(pdf_path.read_bytes().startswith(b"%PDF-"))
             manifest = json.loads(Path(result["manifest_path"]).read_text(encoding="utf-8"))
+            self.assertEqual(manifest["pdf_file"], "denza-carousel.pdf")
             self.assertEqual(len(manifest["slides"]), 6)
             self.assertEqual(manifest["source_url"], "https://example.com/source")
             with zipfile.ZipFile(result["zip_path"]) as archive:
                 names = archive.namelist()
                 self.assertIn("manifest.json", names)
+                self.assertIn("denza-carousel.pdf", names)
                 self.assertEqual(len([name for name in names if name.endswith(".png")]), 6)
             first_slide = Path(result["manifest_path"]).parent / "slides" / "slide-01.png"
             with Image.open(first_slide) as image:
