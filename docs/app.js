@@ -1042,13 +1042,18 @@
     }
     button.disabled = true;
     const originalLabel = button.textContent;
-    button.textContent = 'Retrying…';
+    const expectedStatus = button.getAttribute('data-retry-status') || 'failed';
+    if (!['failed', 'queued'].includes(expectedStatus)) {
+      toast('Unsupported queue action.');
+      return;
+    }
+    button.textContent = 'Dispatching…';
     try {
       const path = 'data/video-jobs/' + jobId + '.json';
       const raw = await ghRequest('/repos/' + state.settings.repo + '/contents/' + path + '?ref=' + encodeURIComponent(state.settings.branch || 'main'));
       const record = JSON.parse(b64DecodeUnicode(raw.content || ''));
-      if (record.job_id !== jobId || record.status !== 'failed') {
-        throw new Error('Sirf matching failed job ko retry kiya ja sakta hai. Refresh karke status check karo.');
+      if (record.job_id !== jobId || record.status !== expectedStatus) {
+        throw new Error('Job status badal gaya hai. Refresh karke queue status check karo.');
       }
       const isLive = record.source_type === 'authorized_hls_live';
       const source = isLive ? record.stream_url : record.source_url;
@@ -1217,7 +1222,14 @@
         pendingQueueHtml = records.filter(function (record) {
           return record && ['queued', 'running', 'capturing', 'processing'].includes(record.status) && !activeIds.has(record.job_id);
         }).map(function (record) {
-          return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(record.job_id || 'Video job') + '</div><div class="run-row-sub">' + esc(record.source_type === 'authorized_hls_live' ? 'Authorized live stream' : 'Long video') + ' · ' + esc(formatDate(record.created_at)) + '</div></div><span class="pill pill-review">' + esc(record.status) + '</span></div>';
+          const ageMs = Date.now() - new Date(record.created_at || 0).getTime();
+          const staleQueued = record.status === 'queued' && Number.isFinite(ageMs) && ageMs > 5 * 60 * 1000;
+          const sourceReady = record.source_type === 'authorized_hls_live' ? record.stream_url : record.source_url;
+          const dispatchAction = staleQueued && sourceReady
+            ? '<button type="button" class="btn btn-ghost btn-sm" data-retry-video-job="' + esc(record.job_id) + '" data-retry-status="queued">Dispatch queued job</button>'
+            : '';
+          const updated = record.updated_at ? ' · updated ' + formatDate(record.updated_at) : '';
+          return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(record.job_id || 'Video job') + '</div><div class="run-row-sub">' + esc(record.source_type === 'authorized_hls_live' ? 'Authorized live stream' : 'Long video') + ' · ' + esc(formatDate(record.created_at)) + esc(updated) + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill pill-review">' + esc(record.status) + '</span>' + dispatchAction + '</div></div>';
         }).join('');
       } catch (_) {}
       box.innerHTML = rows.map(function (row) { return row.html; }).join('') + pendingQueueHtml;
