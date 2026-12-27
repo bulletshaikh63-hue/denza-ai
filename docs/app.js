@@ -1530,7 +1530,7 @@
         if (link.length > 2048) throw new Error('Link is too long.');
         const parsed = new URL(link);
         if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) throw new Error('Only credential-free HTTPS links are accepted.');
-        currentDmText = message + '\\n\\n' + link;
+        currentDmText = message + '\n\n' + link;
         $('dm-preview-text').textContent = currentDmText;
         $('dm-preview-meta').textContent = 'Account: ' + account + ' · Recipient: ' + recipient + ' · Local draft only; account permissions are not verified.';
         $('dm-preview').hidden = false;
