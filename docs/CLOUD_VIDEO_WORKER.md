@@ -44,3 +44,8 @@ After a successful worker run, the Clips Library downloads the authenticated Act
 ## Smart face reframing
 
 Vertical export samples frames across each selected clip with OpenCV's bundled Haar face detector, follows the largest detected face with a time-interpolated FFmpeg crop, and keeps the subject near the center of the 9:16 frame. If OpenCV is unavailable, no face is detected, or the source is already too narrow for a horizontal crop, export falls back to the existing center-crop pipeline. This is lightweight face detection, not identity recognition or multi-person tracking.
+
+
+## Quiet-edge trimming
+
+Before captioning/export, each selected clip trims quiet leading/trailing margins using the transcription/VAD segment boundaries, retaining a short 250 ms speech lead/tail. Very short results are left unchanged. This avoids changing timestamps inside the clip, so SRT captions remain synchronized. Internal pauses are not removed in this version.
