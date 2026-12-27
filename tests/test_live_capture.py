@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import MagicMock, patch
 
-from denza.live_capture import LiveCaptureError, capture_hls_stream, validate_hls_playlist
+from denza.live_capture import LiveCaptureError, capture_hls_segments, capture_hls_stream, validate_hls_playlist
 
 
 PLAYLIST = """#EXTM3U
@@ -91,6 +91,31 @@ class LiveCaptureTests(unittest.TestCase):
         command = run.call_args.args[0]
         self.assertEqual(command[command.index("-t") + 1], "60")
         self.assertIn("https,tls,tcp,crypto", command)
+
+    @patch("denza.live_capture.subprocess.run")
+    @patch("denza.live_capture.requests.get")
+    def test_captures_rolling_mp4_segments(self, get, run):
+        response = MagicMock()
+        response.status_code = 200
+        response.content = PLAYLIST.encode()
+        response.text = PLAYLIST
+        get.return_value = response
+
+        def fake_run(command, **kwargs):
+            pattern = command[-1]
+            Path(pattern.replace("%03d", "000")).write_bytes(b"segment-one")
+            Path(pattern.replace("%03d", "001")).write_bytes(b"segment-two")
+            return MagicMock(returncode=0, stderr="")
+        run.side_effect = fake_run
+        with TemporaryDirectory() as tmp:
+            files = capture_hls_segments(
+                "https://media.example/live/index.m3u8", Path(tmp) / "segments",
+                duration_seconds=120, segment_seconds=60, allowed_hosts={"media.example"})
+            self.assertEqual(len(files), 2)
+            self.assertEqual(files[0].name, "live_segment_000.mp4")
+        command = run.call_args.args[0]
+        self.assertEqual(command[command.index("-segment_time") + 1], "60")
+        self.assertIn("segment", command)
 
     def test_rejects_unbounded_duration_and_non_mp4_output(self):
         with self.assertRaises(LiveCaptureError):
