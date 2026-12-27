@@ -35,7 +35,7 @@ The prior repository audit recorded **0/12 capabilities as strictly complete on 
 | 2 | Reel scripting and editing | Existing pipeline foundation; full quality and publishing acceptance still needs audit. |
 | 3 | Semantic highlight selection | Implemented on the PR #51/#52 feature branches: transcript-centered ranking and non-overlapping clip windows. Not merged to main. |
 | 4 | Reference-reel editing | Not implemented/verified. |
-| 5 | Live-stream clipping while the stream runs | Implemented on PR #52 branch: authorized HLS allowlist, rolling MP4 segments, incremental processing while capture continues, ranked review manifest, checkpointed retry and optional cross-run artifact resume. Not merged to main; real-source end-to-end acceptance remains pending. |
+| 5 | Live-stream clipping while the stream runs | Implemented on PR #52 branch: authorized HLS allowlist, bounded 2 MiB streaming playlist reads, same-host segment/key validation, rolling MP4 segments, incremental processing while capture continues, ranked review manifest, checkpointed retry and optional cross-run artifact resume. Not merged to main; real-source end-to-end acceptance remains pending. |
 | 6 | Voiceover-to-video | Partial foundation; not verified as Katran-equivalent end-to-end. |
 | 7 | Per-page style brain | Partial settings/configuration foundation; multi-page persistence and learning loop remain incomplete. |
 | 8 | Instagram/YouTube OAuth | Partial/manual integration foundation; complete user-facing OAuth and token lifecycle not verified. |
@@ -43,6 +43,13 @@ The prior repository audit recorded **0/12 capabilities as strictly complete on 
 | 10 | Comment-to-DM | Partial/unverified; no complete platform integration acceptance test. |
 | 11 | Topic-to-carousel | Not implemented/verified. |
 | 12 | Connected analytics and trend feedback | Partial/unverified; no complete connected feedback loop. |
+
+## Live HLS playlist resource-bound checkpoint
+
+- HLS media playlists are streamed with redirects disabled and bounded connect/read timeouts.
+- Oversized declared Content-Length is rejected before reading; chunked bodies are capped at 2 MiB during streaming, so the response is never buffered without a limit.
+- Playlist parsing validates the HLS signature, rejects master playlists, and requires every segment/key URI to remain on the same explicitly allow-listed HTTPS host.
+- Unit coverage includes declared-size rejection, chunked-size rejection, redirects, cross-host references and the bounded capture pipeline. Real-source end-to-end live acceptance remains pending and must use a stream the project owner is authorized to capture.
 
 ## Verified additions on PR #51/#52 feature branches
 
