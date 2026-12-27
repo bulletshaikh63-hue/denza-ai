@@ -501,9 +501,7 @@
   }
 
   function getDisplayJobs() {
-    const all = state.jobs.slice();
-    if (!state.ui.hideSample) all.push(SAMPLE_JOB);
-    return all;
+    return state.jobs.slice();
   }
 
   function renderInsights(jobs) {
@@ -532,15 +530,15 @@
     renderInsights(state.jobs);
     const jobs = getDisplayJobs();
     const realJobs = state.jobs;
-    $('stat-total').textContent = realJobs.length || (state.ui.hideSample ? '0' : '1 (sample)');
+    $('stat-total').textContent = String(realJobs.length);
     $('stat-review').textContent = realJobs.filter(function (j) { return j.status === 'awaiting_approval'; }).length;
     $('stat-done').textContent = realJobs.filter(function (j) { return j.status === 'approved' || j.status === 'posted'; }).length;
     const scores = realJobs.map(function (j) { return j.qc && j.qc.score; }).filter(function (n) { return typeof n === 'number'; });
-    $('stat-qc').textContent = scores.length ? Math.round(scores.reduce(function (a, b) { return a + b; }, 0) / scores.length) : (state.ui.hideSample ? '—' : '100*');
+    $('stat-qc').textContent = scores.length ? Math.round(scores.reduce(function (a, b) { return a + b; }, 0) / scores.length) : '—';
 
-    const synLabel = state.jobsUpdatedAt ? ('Last sync: ' + formatDate(state.jobsUpdatedAt)) : 'Sample preview active — live runs ka data yahan aayega.';
+    const synLabel = state.jobsUpdatedAt ? ('Last sync: ' + formatDate(state.jobsUpdatedAt)) : 'No live sync yet — connect repository and run Denza.';
     $('sync-time-label').textContent = synLabel;
-    $('sample-banner').hidden = state.ui.hideSample;
+    $('sample-banner').hidden = true;
 
     const filtered = jobs.filter(function (j) {
       if (state.filter === 'review' && j.status !== 'awaiting_approval') return false;
@@ -565,12 +563,12 @@
       const sc = j.script || {};
       const qc = j.qc || { score: 0, checks: [] };
       const qcClass = qc.score >= 80 ? 'pill-posted' : (qc.score >= 65 ? 'pill-review' : 'pill-rejected');
-      const thumb = j.thumbnail || 'assets/sample-cover.jpg';
+      const thumb = j.thumbnail || '';
       const dur = j.duration_sec ? Math.round(j.duration_sec) + 's' : '';
       const checksHtml = (qc.checks || []).map(function (c) {
         return '<li class="' + (c.passed ? 'ok' : 'bad') + '"><strong>' + esc(c.name) + ':</strong> ' + esc(c.detail) + '</li>';
       }).join('');
-      const canApprove = j.status === 'awaiting_approval' || j.status === 'approved' || j.is_sample;
+      const canApprove = j.status === 'awaiting_approval' || j.status === 'approved';
       return '<article class="job-card" data-jobcard="' + esc(j.id) + '">' +
         '<button type="button" class="job-thumb-btn" data-play="' + esc(j.id) + '" aria-label="Watch reel preview: ' + esc(sc.headline || sc.topic || '') + '">' +
           (thumb ? '<img src="' + esc(thumb) + '" alt="Reel cover" loading="lazy" onerror="this.style.display=\'none\'" />' : '') +
@@ -578,7 +576,7 @@
         '</button>' +
         '<div class="job-info">' +
           '<div class="badge-row">' +
-            '<span class="pill ' + pillClass(j.status) + '">' + esc(j.is_sample ? 'Sample Preview' : statusLabel(j.status)) + '</span>' +
+            '<span class="pill ' + pillClass(j.status) + '">' + esc(statusLabel(j.status)) + '</span>' +
             '<span class="pill ' + qcClass + '">QC ' + esc(qc.score) + '/100</span>' +
             (dur ? '<span class="job-meta">' + esc(dur) + '</span>' : '') +
           '</div>' +
@@ -609,16 +607,10 @@
   });
   $('job-search').addEventListener('input', function (e) { state.search = e.target.value || ''; renderJobs(); });
   $('hide-sample-btn').addEventListener('click', function () {
-    state.ui.hideSample = true;
-    saveLS(LS_UI, state.ui);
-    renderJobs();
-    toast('Sample card hide ho gaya.', 'Show again', function () {
-      state.ui.hideSample = false; saveLS(LS_UI, state.ui); renderJobs();
-    });
+    $('sample-banner').hidden = true;
   });
 
   function findJob(id) {
-    if (id === SAMPLE_JOB.id) return SAMPLE_JOB;
     return state.jobs.find(function (j) { return j.id === id; });
   }
 
