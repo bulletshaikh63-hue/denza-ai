@@ -28,7 +28,7 @@ Denza's Clips Library/review artifact flow and are never sent through Telegram.
 The dashboard can upload a selected source video to a public GitHub Release,
 trigger the worker, and list recent worker runs. Clips Library lists each run's artifact size and expiry and provides an authenticated
 **Download ZIP** action. The ZIP contains MP4 clips, SRT caption sidecars and
-manifest.json. Inline MP4 preview and per-clip SRT downloads are available in supported browsers; Download ZIP remains the fallback. Artifact links expire with GitHub's configured retention. Smart face-aware reframing, synchronized silence removal, persistent cloud queue and live-stream capture are implemented on the feature branch; automatic artifact-to-dashboard indexing remains future work. GitHub Actions runtime, storage and artifact retention
+manifest.json. Inline MP4 preview and per-clip SRT downloads are available in supported browsers; Download ZIP remains the fallback. Artifact links expire with GitHub's configured retention. The dashboard also keeps a recent persistent queue-history view for jobs outside the latest eight workflow runs, including completed/failed status, the recorded workflow link, and an authenticated artifact ZIP action when the saved run still has a retained artifact. Smart face-aware reframing, synchronized silence removal, persistent cloud queue and live-stream capture are implemented on the feature branch; automatic artifact-to-dashboard indexing remains future work. GitHub Actions runtime, storage and artifact retention
 limits apply.
 
 
