@@ -12,7 +12,7 @@ Profiles can override brand name, language, niche, target duration, brand voice,
 When no page ID is supplied, generation continues to use the existing root `brain.json` unchanged. With a page ID, Denza overlays that page's validated profile on a copy of the legacy brain. The shared brain file is never modified by the overlay. Existing pages without a saved profile receive validated defaults.
 
 ## CLI
-Use `denza run --page-id <page_id>` to generate with a page profile. Profile authoring and dashboard controls are being added as the next integration step; until then, profiles can be created by the Python API `save_page_profile(root, page_id, profile)`.
+Use `denza run --page-id <page_id>` to generate with a page profile. Profiles can be created through the Brain dashboard's Multi-page Style Profiles editor or the Python API `save_page_profile(root, page_id, profile)`.
 
 ## Safety
 A style profile only affects draft generation/render preferences. It does not grant publishing permissions or bypass existing approval gates.
