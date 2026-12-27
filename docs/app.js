@@ -1328,6 +1328,9 @@
             if (slides.length) {
               const slideFiles = Array.isArray(manifest.slide_files) ? manifest.slide_files : [];
               const carouselJobId = queueRecord && queueRecord.job_id ? queueRecord.job_id : (jobMatch ? jobMatch[1] : '');
+              const pdfName = Object.keys(files).find(function (name) { return name === 'denza-carousel.pdf' || name.endsWith('/denza-carousel.pdf'); });
+              const pdfUrl = pdfName ? URL.createObjectURL(files[pdfName]) : '';
+              if (pdfUrl) clipPreviewUrls.push(pdfUrl);
               previews = (await Promise.all(slides.map(async function (slide, index) {
                 const filename = slideFiles[index] || ('slide-' + String(index + 1).padStart(2, '0') + '.png');
                 const imageName = Object.keys(files).find(function (name) { return name.endsWith('/' + filename) || name === filename; });
@@ -1342,7 +1345,9 @@
                   if (review.job_id === carouselJobId && review.slide_id === slideId && ['approved', 'rejected'].includes(review.decision)) savedDecision = review.decision;
                 } catch (_) {}
                 const statusText = savedDecision || 'awaiting_human_review';
-                const card = '<article class="clip-review-card" data-carousel-slide><div class="clip-review-player"><img src="' + imageUrl + '" alt="' + esc(slide.heading || ('Slide ' + (index + 1))) + '" style="width:100%;height:auto;display:block" /></div><div class="clip-review-info"><strong>' + esc(slide.label || ('Slide ' + (index + 1))) + ' · ' + esc(slide.heading || '') + '</strong><span class="job-meta">' + esc(slide.body || '') + '</span><span class="pill pill-review" data-carousel-status>' + esc(statusText) + '</span><div class="clip-review-actions"><button type="button" class="btn btn-primary btn-sm" data-carousel-review-job="' + esc(carouselJobId) + '" data-carousel-review-slide="' + esc(slideId) + '" data-carousel-review-decision="approved">Approve</button><button type="button" class="btn btn-ghost btn-sm" data-carousel-review-job="' + esc(carouselJobId) + '" data-carousel-review-slide="' + esc(slideId) + '" data-carousel-review-decision="rejected">Reject</button></div></div></article>';
+                const pdfAction = index === 0 && pdfUrl ? '<a class="btn btn-ghost btn-sm" href="' + pdfUrl + '" download="denza-carousel.pdf">Download PDF</a>' : '';
+                const slideAction = '<a class="btn btn-ghost btn-sm" href="' + imageUrl + '" download="' + esc(filename) + '">PNG</a>';
+                const card = '<article class="clip-review-card" data-carousel-slide><div class="clip-review-player"><img src="' + imageUrl + '" alt="' + esc(slide.heading || ('Slide ' + (index + 1))) + '" style="width:100%;height:auto;display:block" /></div><div class="clip-review-info"><strong>' + esc(slide.label || ('Slide ' + (index + 1))) + ' · ' + esc(slide.heading || '') + '</strong><span class="job-meta">' + esc(slide.body || '') + '</span><span class="pill pill-review" data-carousel-status>' + esc(statusText) + '</span><div class="clip-review-actions">' + pdfAction + slideAction + '<button type="button" class="btn btn-primary btn-sm" data-carousel-review-job="' + esc(carouselJobId) + '" data-carousel-review-slide="' + esc(slideId) + '" data-carousel-review-decision="approved">Approve</button><button type="button" class="btn btn-ghost btn-sm" data-carousel-review-job="' + esc(carouselJobId) + '" data-carousel-review-slide="' + esc(slideId) + '" data-carousel-review-decision="rejected">Reject</button></div></div></article>';
                 return card;
               }))).join('');
             } else {
