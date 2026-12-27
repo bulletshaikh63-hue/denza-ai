@@ -814,6 +814,8 @@
 
   function pageProfileFields(profile) {
     const p = Object.assign({}, PAGE_PROFILE_DEFAULTS, profile || {});
+    if (!Array.isArray(p.content_pillars)) p.content_pillars = [];
+    if (!Array.isArray(p.banned_words)) p.banned_words = [];
     $('pp-brand-name').value = p.brand_name;
     $('pp-brand-voice').value = p.brand_voice;
     $('pp-language').value = p.language;
@@ -922,6 +924,7 @@
   $('page-profile-new').addEventListener('click', function () {
     state.activePageId = '';
     $('page-profile-select').value = '';
+    $('run-page-id').value = '';
     $('page-profile-id').value = '';
     pageProfileFields(PAGE_PROFILE_DEFAULTS);
     setFeedback('page-profile-feedback', 'Naya profile ready. Unique Page ID daalo.', '');
