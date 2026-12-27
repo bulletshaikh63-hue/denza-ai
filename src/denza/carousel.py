@@ -36,23 +36,36 @@ def _clean(value, limit):
 
 
 def fallback_carousel(topic, summary, language):
+    has_context = bool(_clean(summary, 1800))
     if language == "english":
+        if has_context:
+            context_body = "Use the supplied source summary as context, then verify exact scope and details on the original page."
+            evidence_body = "Separate statements supported by the supplied summary from details that remain uncertain."
+        else:
+            context_body = "No verified source summary was supplied, so this draft cannot make topic-specific factual claims."
+            evidence_body = "Treat this as a structure-only draft; add and verify source evidence before using factual details."
         lines = [
-            ("THE IDEA", topic, "A quick, source-aware overview of the topic.", "Start with the core idea."),
-            ("CONTEXT", "What is happening?", "The source provides context for this topic. Check the original page for exact scope and details.", "Context matters."),
-            ("POINT 01", "The first key point", "Separate what the source states from what remains uncertain.", "Check the evidence."),
-            ("POINT 02", "What to consider", "Look for the conditions, limits and audience this information applies to.", "Avoid overgeneralising."),
-            ("PRACTICAL", "How to assess it", "Compare the claim with primary documentation before making a decision.", "Verify before acting."),
-            ("TAKEAWAY", "Keep the useful part", "Use the source as a starting point, then confirm details that matter.", "Save the source, not just the headline."),
+            ("THE IDEA", topic, "A quick overview structure for reviewing this topic.", "Start with the core idea."),
+            ("CONTEXT", "What is happening?", context_body, "Context matters."),
+            ("POINT 01", "The first key point", evidence_body, "Check the evidence."),
+            ("POINT 02", "What to consider", "Identify the conditions, limits and audience the information applies to.", "Avoid overgeneralising."),
+            ("PRACTICAL", "How to assess it", "Compare important claims with primary documentation before making a decision.", "Verify before acting."),
+            ("TAKEAWAY", "Keep the useful part", "Use this draft as a starting structure, then confirm every detail that matters.", "Save the source, not just the headline."),
         ]
     else:
+        if has_context:
+            context_body = "Di gayi source summary ko context ki tarah use karo aur exact details original page par verify karo."
+            evidence_body = "Summary se supported baaton aur abhi uncertain details ko alag rakho."
+        else:
+            context_body = "Verified source summary nahi di gayi, isliye yeh draft topic-specific factual claims nahi karta."
+            evidence_body = "Ise sirf structure draft samjho; factual details use karne se pehle source evidence add aur verify karo."
         lines = [
-            ("CORE IDEA", topic, "Is topic ko simple aur source-aware tareeke se samajhte hain.", "Pehle main idea samjho."),
-            ("CONTEXT", "Kya samajhna zaroori hai?", "Source mein is topic ka context diya gaya hai. Exact scope aur details original page par verify karo.", "Context important hai."),
-            ("POINT 01", "Pehli important baat", "Source kya kehta hai aur kya abhi confirm nahi hai, dono alag rakho.", "Evidence check karo."),
-            ("POINT 02", "Kin baaton par dhyan dein?", "Is information ki conditions, limits aur audience samajhna zaroori hai.", "Har claim sab par apply nahi hota."),
-            ("PRACTICAL", "Kaise verify karein?", "Decision se pehle primary documentation aur original source compare karo.", "Verify karke hi aage badho."),
-            ("TAKEAWAY", "Asli takeaway", "Headline se aage jaakar source aur uski limitations samjho.", "Source ko save karo."),
+            ("CORE IDEA", topic, "Is topic ko samajhne ke liye ek simple overview structure.", "Pehle main idea samjho."),
+            ("CONTEXT", "Kya samajhna zaroori hai?", context_body, "Context important hai."),
+            ("POINT 01", "Pehli important baat", evidence_body, "Evidence check karo."),
+            ("POINT 02", "Kin baaton par dhyan dein?", "Information ki conditions, limits aur audience samajhna zaroori hai.", "Har claim sab par apply nahi hota."),
+            ("PRACTICAL", "Kaise verify karein?", "Decision se pehle important claims ko primary documentation se compare karo.", "Verify karke hi aage badho."),
+            ("TAKEAWAY", "Asli takeaway", "Is draft ko starting structure samjho aur zaroori details verify karo.", "Source ko save karo."),
         ]
     return {"title": _clean(topic, 90), "slides": [
         {"label": a, "heading": b, "body": c, "takeaway": d} for a, b, c, d in lines
