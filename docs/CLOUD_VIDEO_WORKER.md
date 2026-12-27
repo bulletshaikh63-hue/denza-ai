@@ -11,7 +11,7 @@ checks the release URL and redirect host and enforces the same 500 MB limit.
 
 The worker installs FFmpeg and faster-whisper, transcribes locally on the
 GitHub Actions runner, selects up to five transcript-centered excerpts, creates
-SRT captions, and exports vertical 1080×1920 MP4 clips.
+SRT captions, and exports vertical 1080×1920 MP4 clips. After the validated source download, the persistent queue moves to `processing` before transcription and clip generation, so the dashboard distinguishes download/setup from the compute-heavy stage.
 
 ## Review handoff
 
