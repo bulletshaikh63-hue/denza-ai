@@ -1001,7 +1001,7 @@
         ? '<div class="caption-box"><strong>AI Team Review</strong>' +
           '<p>' + esc(teamReview.team_status || 'Team review complete') + ' · ' +
           esc(teamReview.revision_rounds || 0) + ' revision rounds</p>' +
-          '<p>Agents: ' + esc((teamReview.agents || []).join(', ')) + '</p>' +
+          '<p>Agents: ' + esc((Array.isArray(teamReview.agents) ? teamReview.agents : []).join(', ')) + '</p>' +
           '<ul>' + judgeHtml + '</ul><p>' +
           (teamReview.human_approval_required ? 'Human approval required.' : 'Approval state unavailable.') +
           (teamReview.published ? ' Published.' : ' Not published by the AI team.') + '</p></div>'
