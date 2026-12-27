@@ -55,6 +55,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           JOB_ID: ${{ inputs.job_id }}
         run: python -m denza.cli job-status --job-id "$JOB_ID" --status running
+      - name: Mark job as capturing
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: python -m denza.cli job-status --job-id "$JOB_ID" --status capturing
       - name: Capture authorized HLS stream
         env:
           PYTHONPATH: src
@@ -63,6 +69,12 @@ jobs:
           CAPTURE_SECONDS: ${{ inputs.capture_seconds }}
         run: |
           python -m denza.cli capture-live-segments --url "$STREAM_URL" --output worker-input/live-segments --seconds "$CAPTURE_SECONDS" --segment-seconds 60
+      - name: Mark job as processing
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: python -m denza.cli job-status --job-id "$JOB_ID" --status processing
       - name: Generate transcript, clips and captions
         env:
           PYTHONPATH: src
