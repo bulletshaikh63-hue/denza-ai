@@ -20,13 +20,36 @@ class LiveCaptureTests(unittest.TestCase):
     def test_accepts_media_playlist_on_explicit_allowlist(self, get):
         response = MagicMock()
         response.status_code = 200
-        response.content = PLAYLIST.encode()
-        response.text = PLAYLIST
+        response.headers = {"Content-Length": str(len(PLAYLIST.encode()))}
+        response.encoding = "utf-8"
+        response.iter_content.return_value = [PLAYLIST.encode()]
         get.return_value = response
         url, host = validate_hls_playlist("https://media.example/live/index.m3u8", {"media.example"})
         self.assertEqual(url, "https://media.example/live/index.m3u8")
         self.assertEqual(host, "media.example")
         get.assert_called_once()
+
+    @patch("denza.live_capture.requests.get")
+    def test_rejects_oversized_playlist_from_content_length_before_reading(self, get):
+        response = MagicMock()
+        response.status_code = 200
+        response.headers = {"Content-Length": str(2 * 1024 * 1024 + 1)}
+        response.__enter__.return_value = response
+        get.return_value = response
+        with self.assertRaises(LiveCaptureError):
+            validate_hls_playlist("https://media.example/live/index.m3u8", {"media.example"})
+        response.iter_content.assert_not_called()
+
+    @patch("denza.live_capture.requests.get")
+    def test_rejects_chunked_playlist_that_exceeds_size_limit(self, get):
+        response = MagicMock()
+        response.status_code = 200
+        response.headers = {}
+        response.iter_content.return_value = [b"#EXTM3U", b"x" * (2 * 1024 * 1024 + 1)]
+        response.__enter__.return_value = response
+        get.return_value = response
+        with self.assertRaises(LiveCaptureError):
+            validate_hls_playlist("https://media.example/live/index.m3u8", {"media.example"})
 
     @patch("denza.live_capture.requests.get")
     def test_rejects_unlisted_host_before_network_access(self, get):
