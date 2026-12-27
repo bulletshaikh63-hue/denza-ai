@@ -52,7 +52,7 @@ class CarouselTests(unittest.TestCase):
             self.assertTrue(pdf_path.is_file())
             pdf_bytes = pdf_path.read_bytes()
             self.assertTrue(pdf_bytes.startswith(b"%PDF-"))
-            self.assertEqual(len(re.findall(rb"/Type\\s*/Page\\b", pdf_bytes)), 6)
+            self.assertEqual(len(re.findall(rb"/Type\s*/Page\b", pdf_bytes)), 6)
             manifest = json.loads(Path(result["manifest_path"]).read_text(encoding="utf-8"))
             self.assertEqual(manifest["pdf_file"], "denza-carousel.pdf")
             self.assertEqual(len(manifest["slides"]), 6)
