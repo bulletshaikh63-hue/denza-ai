@@ -103,15 +103,16 @@ def apply_page_profile(brain: dict, profile: dict) -> dict:
     for source, target in mapping.items():
         if profile.get(source):
             effective[target] = profile[source]
+    instruction_lines = [str(effective.get("custom_instructions", "")).strip()]
     if profile.get("brand_voice"):
-        effective["custom_instructions"] = (str(effective.get("custom_instructions", "")).strip()
-            + "\\nPage brand voice: " + profile["brand_voice"]).strip()
+        instruction_lines.append("Page brand voice: " + profile["brand_voice"])
     if profile.get("audience"):
-        effective["custom_instructions"] += "\\nTarget audience: " + profile["audience"]
+        instruction_lines.append("Target audience: " + profile["audience"])
     if profile.get("caption_style"):
-        effective["custom_instructions"] += "\\nCaption style: " + profile["caption_style"]
+        instruction_lines.append("Caption style: " + profile["caption_style"])
     if profile.get("content_pillars"):
-        effective["custom_instructions"] += "\\nContent pillars: " + ", ".join(profile["content_pillars"])
+        instruction_lines.append("Content pillars: " + ", ".join(profile["content_pillars"]))
+    effective["custom_instructions"] = "\n".join(line for line in instruction_lines if line)
     if profile.get("banned_words"):
         existing = list(effective.get("banned_words", []))
         effective["banned_words"] = list(dict.fromkeys(existing + profile["banned_words"]))
