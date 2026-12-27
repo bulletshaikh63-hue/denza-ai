@@ -91,6 +91,40 @@ class JobQueueTests(unittest.TestCase):
         saved = json.loads(base64.b64decode(second_body["content"]).decode())
         self.assertEqual(saved["status"], "processing")
 
+    @patch("denza.job_queue.requests.put")
+    @patch("denza.job_queue.requests.get")
+    def test_prevents_terminal_job_status_from_regressing(self, get, put):
+        original = {"job_id": "job-final", "status": "completed"}
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {
+            "content": base64.b64encode(json.dumps(original).encode()).decode(),
+            "sha": "final-sha",
+        }
+        get.return_value = response
+
+        with self.assertRaisesRegex(VideoJobRecordError, "completed -> running"):
+            update_job_record("job-final", "running", "acme/denza-ai", "token")
+
+        put.assert_not_called()
+
+    @patch("denza.job_queue.requests.put")
+    @patch("denza.job_queue.requests.get")
+    def test_rejects_skipped_job_status_transition(self, get, put):
+        original = {"job_id": "job-skip", "status": "queued"}
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {
+            "content": base64.b64encode(json.dumps(original).encode()).decode(),
+            "sha": "queued-sha",
+        }
+        get.return_value = response
+
+        with self.assertRaisesRegex(VideoJobRecordError, "queued -> completed"):
+            update_job_record("job-skip", "completed", "acme/denza-ai", "token")
+
+        put.assert_not_called()
+
     @patch("denza.job_queue.requests.get")
     def test_rejects_invalid_job_id_before_network_access(self, get):
         with self.assertRaises(VideoJobRecordError):
