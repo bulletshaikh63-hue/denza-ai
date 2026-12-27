@@ -41,15 +41,32 @@ def validate_hls_playlist(url: str, allowed_hosts: set[str] | None = None) -> tu
     if parsed.port not in (None, 443):
         raise LiveCaptureError("Custom stream ports are not supported.")
     try:
-        response = requests.get(url, timeout=(10, 20), allow_redirects=False,
-                                headers={"Accept": "application/vnd.apple.mpegurl, application/x-mpegURL, */*"})
-        if response.status_code in (301, 302, 303, 307, 308):
-            raise LiveCaptureError("HLS playlist redirects are not accepted; use the final authorized HTTPS playlist URL.")
-        response.raise_for_status()
-        if len(response.content) > MAX_PLAYLIST_BYTES:
-            raise LiveCaptureError("HLS playlist exceeds the size limit.")
-        playlist = response.text
-    except requests.RequestException as exc:
+        with requests.get(
+            url,
+            timeout=(10, 20),
+            allow_redirects=False,
+            stream=True,
+            headers={"Accept": "application/vnd.apple.mpegurl, application/x-mpegURL, */*"},
+        ) as response:
+            if response.status_code in (301, 302, 303, 307, 308):
+                raise LiveCaptureError("HLS playlist redirects are not accepted; use the final authorized HTTPS playlist URL.")
+            response.raise_for_status()
+            content_length = response.headers.get("Content-Length")
+            if content_length and int(content_length) > MAX_PLAYLIST_BYTES:
+                raise LiveCaptureError("HLS playlist exceeds the size limit.")
+            chunks = []
+            total_bytes = 0
+            for chunk in response.iter_content(chunk_size=64 * 1024):
+                if not chunk:
+                    continue
+                total_bytes += len(chunk)
+                if total_bytes > MAX_PLAYLIST_BYTES:
+                    raise LiveCaptureError("HLS playlist exceeds the size limit.")
+                chunks.append(chunk)
+            playlist = b"".join(chunks).decode(response.encoding or "utf-8-sig", errors="replace")
+    except LiveCaptureError:
+        raise
+    except (requests.RequestException, ValueError) as exc:
         raise LiveCaptureError(f"Could not read HLS playlist: {exc}") from exc
     if not playlist.lstrip().startswith("#EXTM3U"):
         raise LiveCaptureError("The URL did not return an HLS playlist.")
