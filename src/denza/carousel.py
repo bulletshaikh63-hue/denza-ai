@@ -176,7 +176,10 @@ def create_carousel(topic, brain, output_dir, source_url="", source_summary=""):
         "brand_rules": _clean(brain.get("custom_instructions"), 500),
         "banned_words": brain.get("banned_words", [])[:30],
     }
-    raw, provider = complete_json(SYSTEM_PROMPT, json.dumps(user_payload, ensure_ascii=False), temperature=0.35, max_tokens=2200)
+    if _clean(source_summary, 1800):
+        raw, provider = complete_json(SYSTEM_PROMPT, json.dumps(user_payload, ensure_ascii=False), temperature=0.35, max_tokens=2200)
+    else:
+        raw, provider = None, "fallback_no_source_context"
     carousel = normalize_carousel(raw, topic, source_summary, language)
     slide_text = " ".join(
         str(slide.get(key, "")) for slide in carousel["slides"]
