@@ -156,6 +156,10 @@ def create_carousel(topic, brain, output_dir, source_url="", source_summary=""):
     topic = _clean(topic, 180)
     if not topic:
         raise ValueError("Carousel topic is required.")
+    topic_lower = topic.lower()
+    banned_topic_words = [str(word).strip().lower() for word in (brain.get("banned_words") or []) if str(word).strip()]
+    if any(word in topic_lower for word in banned_topic_words) or any(re.search(pattern, topic, re.I) for pattern in HYPE_PATTERNS):
+        raise ValueError("Carousel topic contains a banned or misleading claim.")
     source_url = _clean(source_url, 500)
     if source_url:
         parsed = urlparse(source_url)
