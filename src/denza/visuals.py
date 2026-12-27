@@ -187,7 +187,7 @@ def resolve_scene_visual(scene: dict, scene_index: int, topic_info: dict, brain:
     query = scene.get("visual_query") or scene.get("on_screen") or brain.get("niche", "technology")
     vid_path = work_dir / f"stock_{scene_index}_{slugify(query, 18)}.mp4"
     if fetch_pexels_video(query, vid_path):
-        return vid_path, "video"
+        return vid_path, "video", {"provider": "Pexels", "query": query}
 
     # Search scene-specific real photography before using a graphic fallback.
     img_path = work_dir / f"commons_{scene_index}.jpg"
