@@ -633,6 +633,8 @@
     setCarouselEnabled(false);
     feedback.textContent = 'Default branch par Carousel workflow availability check ho rahi hai…';
     try {
+      const branch = state.settings.branch || 'main';
+      await ghRequest('/repos/' + state.settings.repo + '/contents/.github/workflows/carousel.yml?ref=' + encodeURIComponent(branch));
       const workflow = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/carousel.yml');
       if (workflow.state !== 'active') {
         feedback.textContent = 'Carousel workflow disabled hai. GitHub Actions mein enable karo.';
