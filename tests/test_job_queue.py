@@ -110,6 +110,26 @@ class JobQueueTests(unittest.TestCase):
 
     @patch("denza.job_queue.requests.put")
     @patch("denza.job_queue.requests.get")
+    def test_allows_explicit_failed_job_retry_to_running(self, get, put):
+        original = {"job_id": "job-retry", "status": "failed"}
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {
+            "content": base64.b64encode(json.dumps(original).encode()).decode(),
+            "sha": "failed-sha",
+        }
+        get.return_value = response
+        saved = MagicMock()
+        saved.status_code = 200
+        put.return_value = saved
+
+        updated = update_job_record("job-retry", "running", "acme/denza-ai", "token")
+
+        self.assertEqual(updated["status"], "running")
+        put.assert_called_once()
+
+    @patch("denza.job_queue.requests.put")
+    @patch("denza.job_queue.requests.get")
     def test_rejects_skipped_job_status_transition(self, get, put):
         original = {"job_id": "job-skip", "status": "queued"}
         response = MagicMock()
