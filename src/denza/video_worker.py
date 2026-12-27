@@ -72,8 +72,9 @@ def download_release_video(
     try:
         with _asset_response(url, parsed, token) as response:
             response.raise_for_status()
-            if urlparse(response.url).hostname not in ALLOWED_HOSTS:
-                raise VideoDownloadError("Download redirected to an untrusted host.")
+            final_url = urlparse(response.url)
+            if final_url.scheme != "https" or final_url.hostname not in ALLOWED_HOSTS:
+                raise VideoDownloadError("Download redirected to an untrusted host or insecure URL.")
             length = response.headers.get("Content-Length")
             if length and int(length) > max_bytes:
                 raise VideoDownloadError("Video exceeds the 500 MB limit.")
