@@ -439,6 +439,63 @@ def create_long_video_clips(video_path: str | Path, output_dir: str | Path,
     (output / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     return manifest
 
+def process_live_segment_incremental(source: str | Path, output_dir: str | Path,
+                                        segment_index: int, language: str | None = None,
+                                        model_size: str = "small") -> dict:
+    """Transcribe and render one finalized live segment while capture continues."""
+    source = Path(source)
+    segment_output = Path(output_dir) / f"segment_{segment_index:03d}"
+    segment_output.mkdir(parents=True, exist_ok=True)
+    manifest = create_long_video_clips(source, segment_output, max_clips=1,
+                                       language=language, model_size=model_size)
+    clips = []
+    for clip in manifest.get("clips", []):
+        item = dict(clip)
+        item["id"] = f"segment_{segment_index:03d}_{clip.get('id', 'clip')}"
+        item["video"] = f"segment_{segment_index:03d}/{clip['video']}"
+        item["captions"] = f"segment_{segment_index:03d}/{clip['captions']}"
+        item["source_segment"] = source.name
+        clips.append(item)
+    (segment_output / "manifest.json").unlink(missing_ok=True)
+    return {
+        "source_segment": source.name,
+        "source_duration_sec": float(manifest.get("source_duration_sec", 0)),
+        "transcription_segments": int(manifest.get("transcription_segments", 0)),
+        "clips": clips,
+    }
+
+
+def finalize_incremental_live_manifest(segment_results: Iterable[dict],
+                                       output_dir: str | Path, max_clips: int = 5) -> dict:
+    """Rank incrementally processed segment results into one review manifest."""
+    if not 1 <= int(max_clips) <= 5:
+        raise LongVideoError("max_clips must be between 1 and 5.")
+    results = list(segment_results)
+    candidates = [clip for result in results for clip in result.get("clips", [])]
+    candidates.sort(key=lambda item: float(item.get("score", 0)), reverse=True)
+    selected = candidates[:int(max_clips)]
+    output = Path(output_dir)
+    selected_paths = {item["video"] for item in selected} | {item["captions"] for item in selected}
+    for item in output.glob("segment_*/*"):
+        relative = item.relative_to(output).as_posix()
+        if item.is_file() and item.name != "manifest.json" and relative not in selected_paths:
+            item.unlink(missing_ok=True)
+    if not selected:
+        raise LongVideoError("No speech clips could be selected from the captured live segments.")
+    result = {
+        "source_name": "authorized-live-hls",
+        "source_segments": [item["source_segment"] for item in results],
+        "source_duration_sec": round(sum(float(item.get("source_duration_sec", 0)) for item in results), 3),
+        "transcription_segments": sum(int(item.get("transcription_segments", 0)) for item in results),
+        "clip_count": len(selected),
+        "approval_required": True,
+        "published": False,
+        "clips": selected,
+    }
+    (output / "manifest.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+    return result
+
+
 def create_live_segment_clips(segment_paths: Iterable[str | Path], output_dir: str | Path,
                               max_clips: int = 5, language: str | None = None,
                               model_size: str = "small") -> dict:
