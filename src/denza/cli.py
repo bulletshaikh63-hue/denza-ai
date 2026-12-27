@@ -50,7 +50,7 @@ def main(argv=None):
 
     p_status = sub.add_parser("job-status", help="Update a persistent cloud video job record")
     p_status.add_argument("--job-id", required=True)
-    p_status.add_argument("--status", required=True, choices=["running", "completed", "failed"])
+    p_status.add_argument("--status", required=True, choices=["running", "capturing", "processing", "completed", "failed"])
     p_status.add_argument("--details", default="{}")
 
     sub.add_parser("sync", help="Rebuild dashboard JSON data")
