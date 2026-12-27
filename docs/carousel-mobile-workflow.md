@@ -9,7 +9,7 @@ The `Denza Carousel Studio` GitHub Actions workflow can be started from the repo
 
 The workflow uses the configured Gemini-first/Groq-fallback provider, runs the carousel quality gate, and uploads the PNG/ZIP files as a seven-day GitHub Actions artifact. A failed quality gate stops before export. No content is posted to Instagram, YouTube or Telegram.
 
-Required repository secrets: `GEMINI_API_KEY` or `GROQ_API_KEY`. The dashboard does not yet invoke this workflow directly; this is the phone-accessible GitHub Actions path.
+Required repository secrets: `GEMINI_API_KEY` or `GROQ_API_KEY`. The mobile dashboard now submits workflow_dispatch directly after verifying the workflow is available on the selected branch. It uses the user's existing GitHub connection and requires Actions: write permission. Recent runs are listed in the Carousel tab with links to their run pages and downloadable artifacts.
 
 
 ## Input boundary
@@ -19,4 +19,4 @@ The CLI validates and trims the topic before making any provider request. Topics
 
 ## Dashboard shortcut
 
-The mobile dashboard now includes a Carousel tab linking to the manual GitHub Actions workflow and its implementation PR. The dashboard explicitly warns that PR #38 is still a draft and the workflow-dispatch page becomes runnable only after the workflow file is merged into the repository's default branch. No GitHub token is embedded in browser code.
+The mobile dashboard includes a Carousel tab with topic, slide-count, language and theme inputs. It checks the workflow endpoint before enabling generation, dispatches the workflow through the existing GitHub connection, and lists recent carousel runs. If the workflow is not yet available on the configured branch, generation remains disabled with an explanatory message. The token is not embedded in page markup or committed to the repository; the dashboard reuses the existing connection settings.
