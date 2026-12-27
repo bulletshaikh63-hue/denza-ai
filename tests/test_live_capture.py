@@ -92,6 +92,40 @@ class LiveCaptureTests(unittest.TestCase):
         self.assertEqual(command[command.index("-t") + 1], "60")
         self.assertIn("https,tls,tcp,crypto", command)
 
+    @patch("denza.live_capture.time.sleep")
+    @patch("denza.live_capture.subprocess.Popen")
+    @patch("denza.live_capture.requests.get")
+    def test_incremental_capture_processes_closed_segments_before_exit(self, get, popen, sleep):
+        from io import StringIO
+        from denza.live_capture import capture_hls_segments_incremental
+        response = MagicMock()
+        response.status_code = 200
+        response.content = PLAYLIST.encode()
+        response.text = PLAYLIST
+        get.return_value = response
+        process = MagicMock()
+        process.poll.side_effect = [None, None, 0]
+        process.returncode = 0
+        process.stderr = StringIO("")
+        popen.return_value = process
+        callbacks = []
+        with TemporaryDirectory() as tmp:
+            def create_files():
+                pattern = popen.call_args.args[0][-1]
+                Path(pattern.replace("%03d", "000")).write_bytes(b"segment-one")
+                Path(pattern.replace("%03d", "001")).write_bytes(b"segment-two")
+            def poll():
+                if process.poll.call_count == 1:
+                    create_files()
+                return process.poll.side_effect[process.poll.call_count - 1]
+            process.poll.side_effect = poll
+            files = capture_hls_segments_incremental(
+                "https://media.example/live/index.m3u8", Path(tmp) / "segments",
+                duration_seconds=120, segment_seconds=60, allowed_hosts={"media.example"},
+                on_segment=lambda path: callbacks.append(path.name))
+            self.assertEqual(len(files), 2)
+            self.assertEqual(callbacks, ["live_segment_000.mp4", "live_segment_001.mp4"])
+
     @patch("denza.live_capture.subprocess.run")
     @patch("denza.live_capture.requests.get")
     def test_captures_rolling_mp4_segments(self, get, run):
