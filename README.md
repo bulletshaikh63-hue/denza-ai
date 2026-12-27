@@ -9,7 +9,7 @@ Denza ek **₹0/month subscription-free** AI short-video (Instagram Reels / YouT
 4. **Voice + Subtitles (`tts.py`):** Edge-TTS se free neural voiceover aur word-level timing boundaries se synced `.ass` captions (top headline banner + bottom subtitles + brand watermark).
 5. **Video Render (`visuals.py` + `render.py`):** Pexels API key ho toh real vertical stock footage, warna source images (`og:image`) ya clean motion-graphic brand cards + slow zoom effect. FFmpeg concat + ASS subtitles burn + `loudnorm` audio normalization.
 6. **Delivery & Remote (`telegram.py`, `pipeline.py`, Dashboard):**
-   - Rendered reel seedha aapke **Telegram** par QC score aur Approve / Reject / New Angle buttons ke saath aati hai.
+   - Telegram par sirf operational text alerts aur dashboard links aate hain. Video delivery Denza Clips Library/review artifacts ke through hoti hai.
    - **Mobile Web Dashboard** (GitHub Pages par `/docs` folder) — Pipeline board, Brain editor, Cloud Run trigger, workflow runs monitor aur instant Approve/Reject buttons.
 
 ## Dashboard features
