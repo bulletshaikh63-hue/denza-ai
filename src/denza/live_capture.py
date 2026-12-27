@@ -174,7 +174,16 @@ def capture_hls_segments_incremental(url: str, destination_dir: str | Path,
     for attempt in range(3):
         try:
             process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
+            deadline = time.monotonic() + duration_seconds + 120
             while process.poll() is None:
+                if time.monotonic() > deadline:
+                    process.terminate()
+                    try:
+                        process.wait(timeout=10)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                    last_error = "FFmpeg live capture exceeded its bounded runtime."
+                    break
                 files = sorted(target.glob("live_segment_*.mp4"))
                 # The newest file may still be written by FFmpeg; only process earlier closed files.
                 ready = [item for item in files[:-1] if item not in processed and item.is_file() and item.stat().st_size > 0]
@@ -199,7 +208,8 @@ def capture_hls_segments_incremental(url: str, destination_dir: str | Path,
                     if on_segment:
                         on_segment(item)
                     processed.add(item)
-            if files:
+            valid_files = [item for item in files if item.is_file() and item.stat().st_size > 0]
+            if valid_files:
                 break
             if attempt < 2:
                 time.sleep(2 ** attempt)
