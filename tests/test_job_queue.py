@@ -12,7 +12,7 @@ class JobQueueTests(unittest.TestCase):
     def test_updates_persistent_job_status(self, get, put):
         original = {
             "job_id": "job-123",
-            "status": "queued",
+            "status": "running",
             "source_url": "https://github.com/acme/demo/releases/download/v1/source.mp4",
             "created_at": "2026-12-27T00:00:00+00:00",
         }
@@ -45,7 +45,7 @@ class JobQueueTests(unittest.TestCase):
     @patch("denza.job_queue.requests.put")
     @patch("denza.job_queue.requests.get")
     def test_accepts_live_capture_progress_states(self, get, put):
-        original = {"job_id": "live-123", "status": "queued"}
+        original = {"job_id": "live-123", "status": "capturing"}
         response = MagicMock()
         response.status_code = 200
         response.json.return_value = {
@@ -64,8 +64,8 @@ class JobQueueTests(unittest.TestCase):
     @patch("denza.job_queue.requests.put")
     @patch("denza.job_queue.requests.get")
     def test_retries_concurrent_job_record_update_conflict(self, get, put):
-        first = {"job_id": "job-race", "status": "queued"}
-        second = {"job_id": "job-race", "status": "capturing"}
+        first = {"job_id": "job-race", "status": "capturing"}
+        second = {"job_id": "job-race", "status": "processing"}
         def response_for(record, sha):
             response = MagicMock()
             response.status_code = 200
