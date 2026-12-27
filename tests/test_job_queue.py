@@ -3,7 +3,7 @@ import json
 import unittest
 from unittest.mock import MagicMock, patch
 
-from denza.job_queue import VideoJobRecordError, update_job_record
+from denza.job_queue import VideoJobRecordError, update_job_record, validate_job_source
 
 
 class JobQueueTests(unittest.TestCase):
@@ -179,6 +179,73 @@ class JobQueueTests(unittest.TestCase):
         with self.assertRaises(VideoJobRecordError):
             update_job_record("job-123", "running", "acme/denza-ai", "")
         get.assert_not_called()
+
+    @patch("denza.job_queue.requests.get")
+    def test_validates_long_video_source_against_running_job(self, get):
+        original = {
+            "job_id": "job-source-1",
+            "status": "running",
+            "source_url": "https://github.com/acme/demo/releases/download/v1/source.mp4",
+        }
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {
+            "content": base64.b64encode(json.dumps(original).encode()).decode(),
+            "sha": "source-sha",
+        }
+        get.return_value = response
+
+        record = validate_job_source(
+            "job-source-1", original["source_url"], "acme/denza-ai", "token"
+        )
+
+        self.assertEqual(record["job_id"], "job-source-1")
+        self.assertEqual(record["status"], "running")
+        get.assert_called_once()
+
+    @patch("denza.job_queue.requests.get")
+    def test_rejects_dispatched_source_mismatch(self, get):
+        original = {
+            "job_id": "job-source-2",
+            "status": "running",
+            "source_url": "https://github.com/acme/demo/releases/download/v1/source.mp4",
+        }
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {
+            "content": base64.b64encode(json.dumps(original).encode()).decode(),
+            "sha": "source-sha",
+        }
+        get.return_value = response
+
+        with self.assertRaisesRegex(VideoJobRecordError, "does not match"):
+            validate_job_source(
+                "job-source-2", "https://github.com/acme/demo/releases/download/v2/other.mp4",
+                "acme/denza-ai", "token"
+            )
+
+    @patch("denza.job_queue.requests.get")
+    def test_validates_live_stream_source_field(self, get):
+        original = {
+            "job_id": "live-source-1",
+            "status": "running",
+            "stream_url": "https://media.example/live/index.m3u8",
+        }
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {
+            "content": base64.b64encode(json.dumps(original).encode()).decode(),
+            "sha": "live-sha",
+        }
+        get.return_value = response
+
+        record = validate_job_source(
+            "live-source-1", original["stream_url"], "acme/denza-ai", "token",
+            source_field="stream_url"
+        )
+
+        self.assertEqual(record["stream_url"], original["stream_url"])
+
 
 
 if __name__ == "__main__":
