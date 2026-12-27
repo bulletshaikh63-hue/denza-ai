@@ -244,6 +244,7 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
             "video_url": "",
             "thumbnail": "",
             "publish_results": [],
+            "team_review": team_meta,
         }
 
         if not qc["passed"]:
