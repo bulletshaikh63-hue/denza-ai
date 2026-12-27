@@ -45,6 +45,7 @@ class ReferenceReelAnalysisTests(unittest.TestCase):
             dict(self.reference, duration_seconds=float("nan")),
             dict(self.reference, duration_seconds=1801),
             dict(self.reference, format="private-feed"),
+            dict(self.reference, format=["vertical"]),
             dict(self.reference, transcript_excerpt="x" * 5001),
         ]
         for reference in cases:
