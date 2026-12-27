@@ -61,6 +61,7 @@
           <button type="button" class="tab-btn active" data-tab="studio">Board</button>
           <button type="button" class="tab-btn" data-tab="brain">Brain</button>
           <button type="button" class="tab-btn" data-tab="run">Create</button>
+          <button type="button" class="tab-btn" data-tab="carousel">Carousel</button>
           <button type="button" class="tab-btn" data-tab="dm">DM Drafts</button>
         </nav>
 
@@ -336,6 +337,51 @@
               </button>
             </div>
             <div id="runs-list" class="runs-list"></div>
+          </div>
+        </section>
+
+        <!-- CAROUSEL STUDIO VIEW -->
+        <section class="view" id="view-carousel" aria-labelledby="carousel-heading">
+          <div class="section-head">
+            <div>
+              <h2 id="carousel-heading" class="page-title">Carousel Studio</h2>
+              <p class="page-sub">Topic se branded 1080×1350 carousel drafts, PNG slides aur ZIP export.</p>
+            </div>
+          </div>
+          <form id="carousel-form" class="panel form-panel" novalidate>
+            <label class="field">
+              <span>Carousel topic</span>
+              <input type="text" id="carousel-topic" class="input" maxlength="200" required placeholder="e.g. 5 AI tools for students" />
+            </label>
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Slides</span>
+                <select id="carousel-slides" class="input">
+                  <option value="4">4 slides</option><option value="5">5 slides</option><option value="6" selected>6 slides</option><option value="7">7 slides</option><option value="8">8 slides</option><option value="9">9 slides</option><option value="10">10 slides</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Language</span>
+                <select id="carousel-language" class="input">
+                  <option value="hinglish">Hinglish</option><option value="hindi">Hindi</option><option value="english">English</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Visual theme</span>
+                <select id="carousel-theme" class="input">
+                  <option value="midnight">Midnight</option><option value="paper">Paper</option><option value="mint">Mint</option>
+                </select>
+              </label>
+            </div>
+            <button type="submit" class="btn btn-primary btn-lg" id="carousel-submit-btn">
+              <svg class="ico"><use href="#i-zap"></use></svg><span>Generate Carousel</span>
+            </button>
+            <p class="form-feedback" id="carousel-feedback" role="status"></p>
+          </form>
+          <div class="panel">
+            <h3 class="block-title">Export workflow</h3>
+            <p class="job-meta">Denza cloud par copy generate, quality-check aur PNG/ZIP render hoga. Export GitHub Actions artifact mein milega. Har slide ko publish se pehle review karna zaroori hai.</p>
+            <div id="carousel-runs-list" class="runs-list"></div>
           </div>
         </section>
 
