@@ -875,6 +875,54 @@
     }
   });
 
+  $('carousel-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const topic = $('carousel-topic').value.trim();
+    if (topic.length < 3) { setFeedback('carousel-feedback', 'Topic kam se kam 3 characters ka hona chahiye.', 'err'); return; }
+    if (!state.settings.token || !state.settings.repo) {
+      requireConnection('Carousel cloud workflow start karne ke liye GitHub connection chahiye.');
+      return;
+    }
+    const btn = $('carousel-submit-btn');
+    btn.disabled = true;
+    btn.classList.add('spin');
+    setFeedback('carousel-feedback', 'Carousel workflow start ho raha hai…', '');
+    try {
+      await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/carousel.yml/dispatches', {
+        method: 'POST',
+        body: { ref: state.settings.branch || 'main', inputs: {
+          topic: topic,
+          slides: $('carousel-slides').value,
+          language: $('carousel-language').value,
+          theme: $('carousel-theme').value
+        } },
+      });
+      setFeedback('carousel-feedback', 'Carousel cloud job queue ho gaya. Export Actions → Denza Carousel Studio → Artifacts mein milega.', 'ok');
+      toast('Carousel generation started.');
+      setTimeout(loadCarouselRuns, 5000);
+    } catch (err) {
+      setFeedback('carousel-feedback', 'Carousel start nahi hua: ' + err.message, 'err');
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('spin');
+    }
+  });
+
+  async function loadCarouselRuns() {
+    const box = $('carousel-runs-list');
+    if (!box || !state.settings.token || !state.settings.repo) return;
+    try {
+      const data = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/carousel.yml/runs?per_page=5');
+      const runs = data.workflow_runs || [];
+      box.innerHTML = runs.length ? runs.map(function (r) {
+        const status = r.status === 'completed' ? (r.conclusion || 'completed') : r.status;
+        return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(r.display_title || r.name) + '</div><div class="run-row-sub">' + esc(formatDate(r.created_at)) + '</div></div><span class="pill ' + (r.conclusion === 'success' ? 'pill-posted' : 'pill-review') + '">' + esc(status) + '</span><a href="' + esc(r.html_url) + '" target="_blank" rel="noopener">Open</a></div>';
+      }).join('') : '<p class="job-meta">Abhi carousel run nahi hua.</p>';
+    } catch (err) {
+      box.innerHTML = '<p class="job-meta">Carousel runs load nahi hue: ' + esc(err.message) + '</p>';
+    }
+  }
+
   async function loadRuns() {
     const box = $('runs-list');
     if (!state.settings.token || !state.settings.repo) {
@@ -990,6 +1038,7 @@
     populateBrainForm();
     renderJobs();
     loadRuns();
+    loadCarouselRuns();
     await loadLiveData(true);
     applyDeepLink();
 
