@@ -93,6 +93,29 @@ class JobQueueTests(unittest.TestCase):
 
     @patch("denza.job_queue.requests.put")
     @patch("denza.job_queue.requests.get")
+    def test_stops_after_three_consecutive_sha_conflicts(self, get, put):
+        original = {"job_id": "job-busy", "status": "running"}
+        def response_for(index):
+            response = MagicMock()
+            response.status_code = 200
+            response.json.return_value = {
+                "content": base64.b64encode(json.dumps(original).encode()).decode(),
+                "sha": f"sha-{index}",
+            }
+            return response
+        get.side_effect = [response_for(i) for i in range(3)]
+        conflict = MagicMock()
+        conflict.status_code = 409
+        put.side_effect = [conflict, conflict, conflict]
+
+        with self.assertRaisesRegex(VideoJobRecordError, "changed repeatedly"):
+            update_job_record("job-busy", "processing", "acme/denza-ai", "token")
+
+        self.assertEqual(get.call_count, 3)
+        self.assertEqual(put.call_count, 3)
+
+    @patch("denza.job_queue.requests.put")
+    @patch("denza.job_queue.requests.get")
     def test_prevents_terminal_job_status_from_regressing(self, get, put):
         original = {"job_id": "job-final", "status": "completed"}
         response = MagicMock()
