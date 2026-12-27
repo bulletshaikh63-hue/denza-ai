@@ -124,10 +124,9 @@ def capture_hls_segments(url: str, destination_dir: str | Path, duration_seconds
         raise LiveCaptureError(f"FFmpeg segmented live capture failed or timed out: {exc}") from exc
     files = sorted(target.glob("live_segment_*.mp4"))
     files = [item for item in files if item.is_file() and item.stat().st_size > 0]
-    if result.returncode != 0 or not files:
-        for item in target.glob("live_segment_*.mp4"):
-            item.unlink(missing_ok=True)
+    if not files:
         detail = (result.stderr or "No usable segments were produced.")[-1200:]
         raise LiveCaptureError(f"FFmpeg could not create live segments: {detail}")
+    # A stream may end or disconnect after producing valid chunks; preserve those chunks.
     return files
 
