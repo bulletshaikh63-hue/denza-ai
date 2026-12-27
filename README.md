@@ -85,3 +85,6 @@ Long-video exports include optional face-aware 9:16 reframing using OpenCV's bun
 
 
 Clip exports trim quiet leading and trailing margins from speech-transcript boundaries while preserving caption timing; internal pauses remain intact.
+
+
+The long-video worker also detects internal audio pauses and removes matching video/audio intervals, then remaps SRT captions to the shortened timeline. If audio detection is unavailable, it preserves the original clip.
