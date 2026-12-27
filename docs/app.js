@@ -1128,21 +1128,37 @@
         throw new Error('Job status badal gaya hai. Refresh karke queue status check karo.');
       }
       const isLive = record.source_type === 'authorized_hls_live';
+      const isCarousel = record.source_type === 'topic_carousel';
+      if (record.source_type && !['authorized_hls_live', 'topic_carousel', 'long_video'].includes(record.source_type)) {
+        throw new Error('Unsupported video job source type.');
+      }
       const source = isLive ? record.stream_url : record.source_url;
       let parsed;
       try { parsed = new URL(source); } catch (_) { throw new Error('Saved source URL missing ya invalid hai.'); }
       if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
         throw new Error('Saved source URL HTTPS hona chahiye aur credentials allowed nahi hain.');
       }
-      const maxClips = String(record.max_clips || 5);
-      if (!['1', '2', '3', '4', '5'].includes(maxClips)) throw new Error('Saved max-clips setting invalid hai.');
-      const inputs = isLive
-        ? { job_id: jobId, stream_url: source, capture_seconds: String(record.capture_seconds || 300), language: record.language || '', max_clips: maxClips, resume_run_id: record.resume_run_id || '' }
-        : { job_id: jobId, video_url: source, language: record.language || '', max_clips: maxClips };
-      if (isLive && !['60', '180', '300', '600', '900'].includes(inputs.capture_seconds)) {
-        throw new Error('Saved capture duration invalid hai.');
+      let inputs;
+      let workflow;
+      if (isLive) {
+        const maxClips = String(record.max_clips || 5);
+        const captureSeconds = String(record.capture_seconds || 300);
+        if (!['1', '2', '3', '4', '5'].includes(maxClips) || !['60', '180', '300', '600', '900'].includes(captureSeconds)) {
+          throw new Error('Saved live capture options invalid hain.');
+        }
+        inputs = { job_id: jobId, stream_url: source, capture_seconds: captureSeconds, language: record.language || '', max_clips: maxClips, resume_run_id: record.resume_run_id || '' };
+        workflow = 'live-stream-worker.yml';
+      } else if (isCarousel) {
+        const topic = String(record.topic || '').trim();
+        if (!topic || topic.length > 180) throw new Error('Saved carousel topic invalid hai.');
+        inputs = { job_id: jobId, topic: topic, source_url: source, source_summary: record.source_summary || '' };
+        workflow = 'carousel-worker.yml';
+      } else {
+        const maxClips = String(record.max_clips || 5);
+        if (!['1', '2', '3', '4', '5'].includes(maxClips)) throw new Error('Saved max-clips setting invalid hai.');
+        inputs = { job_id: jobId, video_url: source, language: record.language || '', max_clips: maxClips };
+        workflow = 'long-video-worker.yml';
       }
-      const workflow = isLive ? 'live-stream-worker.yml' : 'long-video-worker.yml';
       await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/' + workflow + '/dispatches', {
         method: 'POST',
         body: { ref: state.settings.branch || 'main', inputs: inputs }
