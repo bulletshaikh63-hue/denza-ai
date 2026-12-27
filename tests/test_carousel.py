@@ -103,6 +103,19 @@ class CarouselTests(unittest.TestCase):
             self.assertEqual(result["provider"], "fallback_safety")
 
     @patch("denza.carousel.complete_json")
+    def test_rejects_misleading_topic_before_model_call(self, complete):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "banned or misleading"):
+                create_carousel(
+                    "100% guaranteed profit",
+                    {"banned_words": ["guaranteed profit"]},
+                    Path(tmp),
+                    "https://example.com/source",
+                    "Summary"
+                )
+            complete.assert_not_called()
+
+    @patch("denza.carousel.complete_json")
     def test_rejects_non_https_source_before_model_call(self, complete):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(ValueError, "HTTPS"):
