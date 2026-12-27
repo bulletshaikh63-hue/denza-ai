@@ -1245,6 +1245,10 @@
           (queueRecord.source_type === 'authorized_hls_live' ? queueRecord.stream_url : queueRecord.source_url)
           ? '<button type="button" class="btn btn-ghost btn-sm" data-retry-video-job="' + esc(queueRecord.job_id) + '">Retry failed job</button>'
           : '';
+        const resumeAction = run.status === 'completed' && run.conclusion === 'success' && artifact &&
+          queueRecord && queueRecord.status === 'completed' && queueRecord.source_type === 'authorized_hls_live'
+          ? '<button type="button" class="btn btn-ghost btn-sm" data-resume-live-job="' + esc(queueRecord.job_id) + '">Resume captured segments</button>'
+          : '';
         const artifactHint = esc(queueHint) + esc(executionHint) + (artifact ? ' · ' + Math.max(1, Math.round((artifact.size_in_bytes || 0) / 1024 / 1024)) + ' MB · expires ' + esc(formatDate(artifact.expires_at)) : (run.conclusion === 'success' ? ' · Artifact unavailable or expired' : ''));
         let previews = '';
         if (artifact) {
@@ -1274,7 +1278,7 @@
             previews = '<p class="job-meta">Inline preview unavailable: ' + esc(previewError.message) + '. Download ZIP se review kar sakte ho.</p>';
           }
         }
-        return { html: '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(displayName) + '</div><div class="run-row-sub">' + esc(formatDate(run.created_at)) + artifactHint + (executionProgress ? '<br>' + executionProgress : '') + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ' + cls + '">' + esc(status) + '</span>' + retryAction + artifactAction + '<a href="' + esc(run.html_url) + '" target="_blank" rel="noopener" aria-label="Open workflow run">' + icon('external') + '</a></div></div>' + (previews ? '<div class="clip-review-grid" data-review-grid="' + esc(run.id) + '">' + previews + '</div>' : '') , runId: run.id, manifest: null };
+        return { html: '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(displayName) + '</div><div class="run-row-sub">' + esc(formatDate(run.created_at)) + artifactHint + (executionProgress ? '<br>' + executionProgress : '') + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ' + cls + '">' + esc(status) + '</span>' + retryAction + resumeAction + artifactAction + '<a href="' + esc(run.html_url) + '" target="_blank" rel="noopener" aria-label="Open workflow run">' + icon('external') + '</a></div></div>' + (previews ? '<div class="clip-review-grid" data-review-grid="' + esc(run.id) + '">' + previews + '</div>' : '') , runId: run.id, manifest: null };
       }));
       let queueHistoryHtml = '';
       try {
@@ -1321,6 +1325,9 @@
               });
               if (artifact) {
                 actions += '<button type="button" class="btn btn-ghost btn-sm" data-download-artifact="' + esc(artifact.id) + '" data-download-name="' + esc(artifact.name + '.zip') + '">Download ZIP</button>';
+                if (record.source_type === 'authorized_hls_live') {
+                  actions += '<button type="button" class="btn btn-ghost btn-sm" data-resume-live-job="' + esc(record.job_id) + '">Resume captured segments</button>';
+                }
                 artifactHint = ' · ' + Math.max(1, Math.round((artifact.size_in_bytes || 0) / 1024 / 1024)) + ' MB · expires ' + formatDate(artifact.expires_at);
               } else artifactHint = ' · Artifact unavailable or expired';
             } catch (_) { artifactHint = ' · Artifact lookup unavailable'; }
