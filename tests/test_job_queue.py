@@ -248,6 +248,27 @@ class JobQueueTests(unittest.TestCase):
         self.assertEqual(record["stream_url"], original["stream_url"])
 
     @patch("denza.job_queue.requests.get")
+    def test_rejects_unknown_source_type(self, get):
+        original = {
+            "job_id": "job-source-unknown",
+            "status": "running",
+            "source_type": "external_unknown",
+            "source_url": "https://github.com/acme/demo/releases/download/v1/source.mp4",
+        }
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {
+            "content": base64.b64encode(json.dumps(original).encode()).decode(),
+            "sha": "unknown-sha",
+        }
+        get.return_value = response
+
+        with self.assertRaisesRegex(VideoJobRecordError, "Unknown video job source type"):
+            validate_job_source(
+                "job-source-unknown", original["source_url"], "acme/denza-ai", "token"
+            )
+
+    @patch("denza.job_queue.requests.get")
     def test_rejects_worker_type_mismatch(self, get):
         original = {
             "job_id": "live-source-type",
