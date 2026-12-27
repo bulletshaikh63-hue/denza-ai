@@ -417,6 +417,13 @@
             </form>
             <div class="carousel-runs-head"><h3 class="block-title">Recent carousel runs</h3><button type="button" class="btn btn-ghost btn-sm" id="carousel-refresh-btn">Refresh</button></div>
             <div id="carousel-runs-list" class="runs-list"><p class="job-meta">No carousel runs loaded yet.</p></div>
+            <section id="carousel-preview" class="carousel-preview" aria-live="polite" hidden>
+              <div class="carousel-preview-head"><h3 class="block-title" id="carousel-preview-title">Carousel draft preview</h3><button type="button" class="btn btn-ghost btn-sm" id="carousel-preview-close">Close</button></div>
+              <p class="job-meta" id="carousel-preview-meta"></p>
+              <img id="carousel-preview-image" alt="First slide preview from the selected carousel draft" hidden>
+              <ol id="carousel-preview-slides" class="carousel-preview-slides"></ol>
+              <a id="carousel-download-link" class="btn btn-primary btn-sm" hidden>Download carousel ZIP</a>
+            </section>
             <p class="job-meta">GitHub Actions permission is required on your connected token. The workflow must exist on the selected branch before dispatch is enabled.</p>
             <a href="https://github.com/bulletshaikh63-hue/denza-ai/actions/workflows/carousel.yml" target="_blank" rel="noopener noreferrer">Open workflow runs on GitHub</a>
           </article>

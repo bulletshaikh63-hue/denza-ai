@@ -20,3 +20,8 @@ The CLI validates and trims the topic before making any provider request. Topics
 ## Dashboard shortcut
 
 The mobile dashboard includes a Carousel tab with topic, slide-count, language and theme inputs. It checks the workflow endpoint before enabling generation, dispatches the workflow through the existing GitHub connection, and lists recent carousel runs. If the workflow is not yet available on the configured branch, generation remains disabled with an explanatory message. The token is not embedded in page markup or committed to the repository; the dashboard reuses the existing connection settings.
+
+
+## Artifact preview and download
+
+For a successful, non-expired run, the dashboard can request the run's Actions artifact using the connected GitHub token. It reads the ZIP manifest and previews the first PNG slide in-browser, lists slide titles, and offers the original ZIP as a download. The preview parser supports standard stored/deflate ZIP entries in modern browsers; if browser decompression is unavailable, the original ZIP remains the fallback. Artifact downloads require Actions: read permission. Generated content remains a draft and must be fact-checked and approved before use.
