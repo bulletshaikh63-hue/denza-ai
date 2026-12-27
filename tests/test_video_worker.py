@@ -18,7 +18,7 @@ class VideoWorkerTests(unittest.TestCase):
                 download_release_video(url, "/tmp/denza-invalid.mp4")
 
     @patch("denza.video_worker.requests.get")
-    def test_streams_release_asset(self, get):
+    def test_streams_public_release_asset_without_token(self, get):
         response = MagicMock()
         response.url = "https://release-assets.githubusercontent.com/file"
         response.headers = {"Content-Length": "4"}
@@ -29,20 +29,49 @@ class VideoWorkerTests(unittest.TestCase):
             result = download_release_video(
                 "https://github.com/acme/demo/releases/download/v1/input.mp4",
                 Path(tmp) / "input.mp4",
+                token="",
             )
             self.assertEqual(result.read_bytes(), b"test")
+        get.assert_called_once()
+
+    @patch("denza.video_worker.requests.get")
+    def test_downloads_private_release_asset_with_workflow_token(self, get):
+        release = MagicMock()
+        release.json.return_value = {"assets": [{"id": 42, "name": "input.mp4"}]}
+        release.raise_for_status.return_value = None
+        asset = MagicMock()
+        asset.url = "https://release-assets.githubusercontent.com/private-asset"
+        asset.headers = {"Content-Length": "4"}
+        asset.iter_content.return_value = [b"test"]
+        asset.__enter__.return_value = asset
+        get.side_effect = [release, asset]
+        with TemporaryDirectory() as tmp:
+            result = download_release_video(
+                "https://github.com/acme/private-demo/releases/download/v1/input.mp4",
+                Path(tmp) / "input.mp4",
+                token="workflow-token",
+            )
+            self.assertEqual(result.read_bytes(), b"test")
+        self.assertEqual(get.call_count, 2)
+        self.assertIn("Bearer workflow-token", get.call_args_list[0].kwargs["headers"]["Authorization"])
+        self.assertTrue(get.call_args_list[1].args[0].endswith("/releases/assets/42"))
+        self.assertEqual(get.call_args_list[1].kwargs["headers"]["Accept"], "application/octet-stream")
 
     @patch("denza.video_worker.requests.get")
     def test_rejects_untrusted_redirect(self, get):
+        release = MagicMock()
+        release.json.return_value = {"assets": [{"id": 42, "name": "input.mp4"}]}
+        release.raise_for_status.return_value = None
         response = MagicMock()
         response.url = "https://attacker.example/file"
         response.__enter__.return_value = response
-        get.return_value = response
+        get.side_effect = [release, response]
         with TemporaryDirectory() as tmp:
             with self.assertRaises(VideoDownloadError):
                 download_release_video(
                     "https://github.com/acme/demo/releases/download/v1/input.mp4",
                     Path(tmp) / "input.mp4",
+                    token="workflow-token",
                 )
 
 
