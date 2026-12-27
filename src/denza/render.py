@@ -22,6 +22,16 @@ def render_reel(script: dict, topic_info: dict, brain: dict, out_dir: Path) -> d
     seg_dir = out_dir / "segments"
     seg_dir.mkdir(parents=True, exist_ok=True)
     width, height = parse_resolution(brain.get("resolution", "720x1280"))
+    framing = brain.get("page_framing", "9:16")
+    long_edge = max(width, height)
+    if framing == "1:1":
+        width = height = min(width, height)
+    elif framing == "16:9":
+        width, height = long_edge, int(long_edge * 9 / 16)
+    else:
+        width, height = int(long_edge * 9 / 16), long_edge
+    width += width % 2
+    height += height % 2
     voice = brain.get("voice", "en-IN-NeerjaNeural")
     rate = brain.get("voice_rate", "+8%")
 
@@ -65,7 +75,7 @@ def render_reel(script: dict, topic_info: dict, brain: dict, out_dir: Path) -> d
             frames = int(round(seg_dur * 30))
             vf = (
                 f"scale={width*2}:{height*2},"
-                f"zoompan=z='min(zoom+0.0007,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={max(1, frames)}:s={width}x{height}:fps=30,"
+                f"zoompan=z='min(zoom+{ {'tight': 0.0011, 'balanced': 0.0007, 'relaxed': 0.00035}.get(brain.get('page_cut_style'), 0.0007) },1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={max(1, frames)}:s={width}x{height}:fps=30,"
                 "eq=brightness=-0.06,format=yuv420p"
             )
             cmd = [
@@ -100,6 +110,7 @@ def render_reel(script: dict, topic_info: dict, brain: dict, out_dir: Path) -> d
         ass_path,
         width,
         height,
+        style={key: brain.get("page_" + key) for key in ("caption_font", "caption_color", "caption_size", "caption_position")},
     )
 
     ass_filter_path = str(ass_path.resolve()).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
