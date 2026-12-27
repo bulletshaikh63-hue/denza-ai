@@ -78,3 +78,11 @@ Local run par MP4 `output/<job_id>/reel.mp4` mein save hoti hai aur dashboard ke
 
 ## Dashboard DM Drafts
 The main dashboard includes a local-only Instagram DM draft composer. It validates message length and credential-free HTTPS links, shows a review preview, and supports copy-to-clipboard. Account and recipient values are labels only; the dashboard does not verify Instagram account connection or Meta messaging permissions, persist drafts, call Instagram APIs, or send messages. Follow Meta's recipient eligibility and messaging-window rules when using any message outside this drafting aid.
+
+
+## Instagram DM drafts (approval-only)
+
+The dashboard includes a local DM draft composer. It validates message length and credential-free HTTPS links, previews the text, and offers copy-to-clipboard. It does **not** connect to Instagram, verify account permissions, store recipient data, or send messages.
+
+The Python helper in `src/denza/dm_drafts.py` enforces connected-account and messaging-permission inputs and returns an approval-required draft with sending disabled. It does not call Instagram APIs. Treat this as a draft-preparation component, not a production messaging integration.
+
