@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
 import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -121,7 +120,6 @@ def select_clip_windows(segments: Iterable, duration: float, max_clips: int = 5,
     if duration <= 0 or max_clips < 1 or min_clip_seconds < 5 or max_clip_seconds < min_clip_seconds:
         raise LongVideoError("Invalid clip-selection limits.")
     candidates = []
-    target = min(max_clip_seconds, max(min_clip_seconds, 35.0))
     for index, segment in enumerate(rows):
         start = max(0.0, segment.start - padding_seconds)
         end = min(duration, max(segment.end + padding_seconds, start + min_clip_seconds))
