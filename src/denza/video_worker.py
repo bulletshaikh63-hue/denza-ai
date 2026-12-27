@@ -21,6 +21,9 @@ def _asset_response(url: str, parsed, token: str | None):
         raise VideoDownloadError("Use a complete GitHub Release asset URL.")
     owner, repo, _, _, tag = parts[:5]
     filename = "/".join(parts[5:])
+    expected_repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+    if token and (not expected_repo or f"{owner}/{repo}".casefold() != expected_repo.casefold()):
+        raise VideoDownloadError("Authenticated source URL must belong to the workflow repository.")
     if not owner or not repo or not tag or not filename:
         raise VideoDownloadError("GitHub Release URL is incomplete.")
     if token:
