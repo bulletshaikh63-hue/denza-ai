@@ -160,6 +160,7 @@ def build_ass(all_cues: list, total_duration: float, headline: str, brand_name: 
         f"Style: Main,{font_name},{main_fs},{ass_color},&H000000FF,&H380A121E,&H00000000,-1,0,0,0,100,100,0,0,3,{outline_w},0,{alignment},56,56,{main_margin_v},1",
         f"Style: Head,DejaVu Sans,{head_fs},&H00FFFFFF,&H000000FF,&H00E66400,&H00000000,-1,0,0,0,100,100,0,0,3,{head_outline},0,8,56,56,{head_margin_v},1",
         f"Style: Brand,DejaVu Sans,{brand_fs},&H00FFFFFF,&H000000FF,&H500B1220,&H00000000,-1,0,0,0,100,100,1,0,3,6,0,7,28,28,34,1",
+        f"Style: Footer,{font_name},{max(14, int(20 * scale))},{ass_color},&H000000FF,&H500B1220,&H00000000,-1,0,0,0,100,100,0,0,3,4,0,3,40,40,35,1",
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
@@ -167,6 +168,9 @@ def build_ass(all_cues: list, total_duration: float, headline: str, brand_name: 
     end_all = max(0.5, total_duration - 0.1)
     brand_label = ass_escape(brand_name)[:26]
     lines.append(f"Dialogue: 1,0:00:00.00,{ass_time(end_all)},Brand,,0,0,0,,{brand_label}")
+    footer = ass_escape(style.get("caption_footer", ""))[:80]
+    if footer:
+        lines.append(f"Dialogue: 1,0:00:00.00,{ass_time(end_all)},Footer,,0,0,0,,{footer}")
     if headline:
         hl_lines = textwrap.wrap(headline.strip(), width=30)[:2]
         hl_text = "\\N".join(ass_escape(ln) for ln in hl_lines)
