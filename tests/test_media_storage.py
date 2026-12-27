@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from denza.media_storage import PrivateMediaStore
+from denza.media_storage import PrivateMediaStore, _parse_max_bytes
 
 
 class PrivateMediaStoreTests(unittest.TestCase):
@@ -166,6 +166,19 @@ class PrivateMediaStoreTests(unittest.TestCase):
         self.assertEqual(len(captured), 1)
         with self.assertRaises(OSError):
             os.fstat(captured[0])
+
+    def test_max_bytes_configuration_requires_positive_decimal_integer(self):
+        self.assertEqual(_parse_max_bytes("250"), 250)
+        for invalid in ("", "0", "-1", "+1", " 10", "10 ", "1.5", "1e3", "10x"):
+            with self.subTest(value=invalid):
+                with self.assertRaises(ValueError):
+                    _parse_max_bytes(invalid)
+
+    def test_constructor_rejects_coercive_or_non_positive_limits(self):
+        for invalid in (True, False, 1.5, "32", 0, -1):
+            with self.subTest(value=invalid):
+                with self.assertRaises(ValueError):
+                    PrivateMediaStore(self.root / "invalid", max_bytes=invalid)
 
 if __name__ == "__main__":
     unittest.main()
