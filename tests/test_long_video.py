@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from denza.long_video import (
     ClipWindow, LongVideoError, TranscriptSegment, _srt_time,
-    _build_crop_x_expression, build_keep_intervals, create_long_video_clips, detect_silence_intervals,
+    _build_crop_x_expression, build_keep_intervals, create_live_segment_clips, create_long_video_clips, detect_silence_intervals,
     export_vertical_clip, select_clip_windows, trim_silent_edges, write_clip_srt,
 )
 
@@ -32,6 +32,36 @@ class LongVideoTests(unittest.TestCase):
             select_clip_windows([], 100)
         with self.assertRaises(LongVideoError):
             select_clip_windows(self.segments, 100, min_clip_seconds=60, max_clip_seconds=20)
+
+    def test_live_segments_create_one_ranked_root_manifest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inputs = root / "segments"
+            inputs.mkdir()
+            for name in ("live_segment_000.mp4", "live_segment_001.mp4", "live_segment_002.mp4"):
+                (inputs / name).write_bytes(b"source")
+            output = root / "clips"
+
+            def fake_process(source, destination, **kwargs):
+                destination.mkdir(parents=True, exist_ok=True)
+                (destination / "clip_01.mp4").write_bytes(b"clip")
+                (destination / "clip_01.srt").write_text("caption", encoding="utf-8")
+                score = 9 if "001" in source.name else 4
+                return {
+                    "source_duration_sec": 60, "transcription_segments": 3,
+                    "clips": [{"id": "clip_01", "score": score, "video": "clip_01.mp4",
+                               "captions": "clip_01.srt", "status": "awaiting_human_review"}],
+                }
+
+            with patch("denza.long_video.create_long_video_clips", side_effect=fake_process):
+                result = create_live_segment_clips(
+                    list(inputs.glob("*.mp4")), output, max_clips=2
+                )
+            self.assertEqual(result["clip_count"], 2)
+            self.assertEqual(result["clips"][0]["score"], 9)
+            self.assertTrue((output / "manifest.json").is_file())
+            self.assertTrue((output / result["clips"][0]["video"]).is_file())
+            self.assertFalse((output / "segment_002" / "clip_01.mp4").exists())
 
     def test_build_keep_intervals_removes_internal_silence(self):
         self.assertEqual(build_keep_intervals(10, [(2, 3), (4, 6)]),
