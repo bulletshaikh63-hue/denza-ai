@@ -105,23 +105,34 @@ def main(argv=None):
     elif args.cmd == "run-live-processing":
         from .live_capture import capture_hls_segments_incremental
         from .long_video import LongVideoError, finalize_incremental_live_manifest, process_live_segment_incremental
+        from .live_checkpoint import completed_result, load_checkpoint, save_completed_segment, save_failed_segment
+        checkpoint_path = Path(args.output) / "live-processing-checkpoint.json"
+        checkpoint = load_checkpoint(checkpoint_path)
         processed = []
         failures = []
         processing_status_updated = False
         def process_one(path):
-            nonlocal processing_status_updated
+            nonlocal processing_status_updated, checkpoint
             if args.job_id and not processing_status_updated:
                 from .job_queue import update_job_record
                 update_job_record(args.job_id, "processing", os.environ.get("GITHUB_REPOSITORY", ""),
                     os.environ.get("GITHUB_TOKEN", ""), os.environ.get("GITHUB_REF_NAME", "main"))
                 processing_status_updated = True
-            index = len(processed) + len(failures)
+            cached = completed_result(checkpoint, path, args.output)
+            if cached is not None:
+                processed.append(cached)
+                print(f"Skipped already-completed live segment {path.name}", flush=True)
+                return
+            match = __import__("re").search(r"(\\d+)", path.stem)
+            index = int(match.group(1)) if match else len(processed) + len(failures)
             try:
                 item = process_live_segment_incremental(path, args.output, index,
                     language=args.language or None)
+                checkpoint = save_completed_segment(checkpoint_path, path, item)
                 processed.append(item)
                 print(f"Processed live segment {path.name}", flush=True)
             except LongVideoError as exc:
+                checkpoint = save_failed_segment(checkpoint_path, path, str(exc))
                 failures.append({"segment": path.name, "error": str(exc)})
                 print(f"Skipped live segment {path.name}: {exc}", file=sys.stderr, flush=True)
         try:
