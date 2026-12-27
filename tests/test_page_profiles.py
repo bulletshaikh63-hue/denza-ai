@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from denza.tts import build_ass
 from denza.page_profiles import (
     apply_page_profile, list_page_profiles, load_page_profile,
     save_page_profile, validate_profile,
@@ -34,6 +35,23 @@ class PageProfileTests(unittest.TestCase):
         first = validate_profile({})
         first["content_pillars"].append("mutated")
         self.assertEqual(validate_profile({})["content_pillars"], [])
+
+    def test_renderer_applies_page_caption_style_and_footer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "captions.ass"
+            build_ass(
+                [(0.0, 1.0, "Page profile caption")], 1.5,
+                "Headline", "Brand", output, 720, 1280,
+                style={
+                    "caption_font": "serif", "caption_color": "#12AB34",
+                    "caption_size": "large", "caption_position": "top",
+                    "caption_footer": "Follow for updates",
+                },
+            )
+            rendered = output.read_text(encoding="utf-8")
+            self.assertIn("Style: Main,DejaVu Serif,53,&H0034AB12", rendered)
+            self.assertIn("0,8,56,56,150,1", rendered)
+            self.assertIn("Footer,,0,0,0,,Follow for updates", rendered)
 
     def test_profile_overlay_does_not_mutate_legacy_brain(self):
         brain = {"language": "hinglish", "custom_instructions": "base",
