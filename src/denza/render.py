@@ -1,9 +1,37 @@
 import subprocess
 from pathlib import Path
 
+from .page_brain import load_page_brain, validate_brain
 from .tts import build_ass, synthesize_scene
-from .util import media_duration
+from .util import media_duration, root_dir
 from .visuals import resolve_scene_visual
+
+
+_STYLE_KEYS = {
+    "cut_style", "caption_font", "caption_color", "caption_size",
+    "caption_position", "aspect_ratio", "music_volume_percent",
+}
+
+
+def resolve_render_style(brain: dict, project_root: Path | None = None):
+    """Load a page-isolated style when page_id is selected, else validated inline style."""
+    page_id = brain.get("page_id")
+    if page_id:
+        return load_page_brain(project_root or root_dir(), page_id)
+    inline = {key: brain[key] for key in _STYLE_KEYS if key in brain}
+    return validate_brain(inline) if inline else None
+
+
+def apply_aspect_ratio(width: int, height: int, aspect_ratio: str) -> tuple[int, int]:
+    """Fit the requested aspect ratio to the existing long/short resolution."""
+    long_side, short_side = max(width, height), min(width, height)
+    if aspect_ratio == "1:1":
+        return short_side, short_side
+    if aspect_ratio == "16:9":
+        return long_side, short_side
+    if aspect_ratio == "9:16":
+        return short_side, long_side
+    raise ValueError("unsupported aspect ratio")
 
 
 def parse_resolution(res: str) -> tuple:
@@ -22,6 +50,9 @@ def render_reel(script: dict, topic_info: dict, brain: dict, out_dir: Path) -> d
     seg_dir = out_dir / "segments"
     seg_dir.mkdir(parents=True, exist_ok=True)
     width, height = parse_resolution(brain.get("resolution", "720x1280"))
+    style = resolve_render_style(brain)
+    if style is not None:
+        width, height = apply_aspect_ratio(width, height, style["aspect_ratio"])
     voice = brain.get("voice", "en-IN-NeerjaNeural")
     rate = brain.get("voice_rate", "+8%")
 
@@ -100,6 +131,7 @@ def render_reel(script: dict, topic_info: dict, brain: dict, out_dir: Path) -> d
         ass_path,
         width,
         height,
+        style=style,
     )
 
     ass_filter_path = str(ass_path.resolve()).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
