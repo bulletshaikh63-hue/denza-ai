@@ -63,7 +63,10 @@ def validate_hls_playlist(url: str, allowed_hosts: set[str] | None = None) -> tu
                 if total_bytes > MAX_PLAYLIST_BYTES:
                     raise LiveCaptureError("HLS playlist exceeds the size limit.")
                 chunks.append(chunk)
-            playlist = b"".join(chunks).decode(response.encoding or "utf-8-sig", errors="replace")
+            encoding = getattr(response, "encoding", None)
+            if not isinstance(encoding, str) or not encoding:
+                encoding = "utf-8-sig"
+            playlist = b"".join(chunks).decode(encoding, errors="replace")
     except LiveCaptureError:
         raise
     except (requests.RequestException, ValueError) as exc:
