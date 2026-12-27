@@ -35,7 +35,7 @@ def _validated_text(value: Any, field: str, *, maximum: int) -> str:
     normalized = value.strip()
     if not normalized or len(normalized) > maximum:
         raise CarouselDraftError(f"{field} must contain 1 to {maximum} characters")
-    if any(ord(char) < 32 and char not in "\n\t" or ord(char) == 127 for char in normalized):
+    if any(ord(char) < 32 or ord(char) == 127 for char in normalized):
         raise CarouselDraftError(f"{field} contains unsupported control characters")
     return normalized
 
