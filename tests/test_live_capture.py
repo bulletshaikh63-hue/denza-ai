@@ -34,6 +34,14 @@ class LiveCaptureTests(unittest.TestCase):
             validate_hls_playlist("https://other.example/live/index.m3u8", {"media.example"})
         get.assert_not_called()
 
+    def test_rejects_ip_literal_even_if_allowlisted(self):
+        with self.assertRaises(LiveCaptureError):
+            validate_hls_playlist("https://127.0.0.1/live/index.m3u8", {"127.0.0.1"})
+
+    def test_rejects_local_hostname_even_if_allowlisted(self):
+        with self.assertRaises(LiveCaptureError):
+            validate_hls_playlist("https://localhost/live/index.m3u8", {"localhost"})
+
     @patch("denza.live_capture.requests.get")
     def test_rejects_cross_host_segments(self, get):
         response = MagicMock()
