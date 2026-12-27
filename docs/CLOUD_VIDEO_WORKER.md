@@ -28,10 +28,7 @@ Denza's Clips Library/review artifact flow and are never sent through Telegram.
 The dashboard can upload a selected source video to a public GitHub Release,
 trigger the worker, and list recent worker runs. Clips Library lists each run's artifact size and expiry and provides an authenticated
 **Download ZIP** action. The ZIP contains MP4 clips, SRT caption sidecars and
-manifest.json. Inline video preview is not yet implemented; extract the ZIP
-to review clips locally. Artifact links expire with GitHub's configured retention. Smart face tracking, silence removal, live-stream
-capture, persistent cloud queue and automatic artifact-to-dashboard indexing
-remain future work. GitHub Actions runtime, storage and artifact retention
+manifest.json. Inline MP4 preview and per-clip SRT downloads are available in supported browsers; Download ZIP remains the fallback. Artifact links expire with GitHub's configured retention. Smart face-aware reframing, synchronized silence removal, persistent cloud queue and live-stream capture are implemented on the feature branch; automatic artifact-to-dashboard indexing remains future work. GitHub Actions runtime, storage and artifact retention
 limits apply.
 
 
@@ -58,3 +55,12 @@ The worker detects pauses of at least 650 ms below -35 dB, builds the non-silent
 ## Persistent job queue
 
 Each dashboard submission first commits a job record under data/video-jobs/<job-id>.json with status queued, then dispatches a uniquely named GitHub Actions run. GitHub Actions queues runs when runner capacity is busy; no custom concurrency group replaces or cancels pending jobs. The worker marks each record running, completed or failed using the workflow GITHUB_TOKEN with contents:write permission. The Clips Library shows queued records before the workflow run appears and reads the persistent status alongside recent runs. If dispatch fails after the record commit, the record remains visibly queued for diagnosis/retry.
+
+
+## Authorized live HLS capture
+
+The separate **Denza Authorized Live Stream Capture** workflow accepts a publicly reachable HTTPS HLS media-playlist URL, captures 30–900 seconds, then passes the MP4 to the existing transcription, highlight selection, caption and vertical-export pipeline. The dashboard creates the persistent queue record and dispatches this workflow; live jobs appear with ordinary video jobs in Clips Library.
+
+Before use, add a repository Actions variable named `DENZA_LIVE_ALLOWED_HOSTS` containing the exact permitted hostname(s), comma-separated (for example, `media.example`). No host is trusted by default. The initial playlist must be HTTPS, must not redirect, and must be a media playlist rather than a master playlist. Segment and key references must stay on the same allow-listed host. FFmpeg is restricted to network protocols and capture time is capped at 15 minutes. DRM-protected streams, authentication/cookie workflows, master playlists, private/unlisted hostnames and arbitrary network destinations are intentionally unsupported. Only capture streams you own or are authorized to record.
+
+Live capture retains the captured source MP4 and generated review clips in a 14-day GitHub Actions artifact. The source may contain third-party material; keep repository visibility and artifact access in mind. The workflow does not publish or distribute captured content.
