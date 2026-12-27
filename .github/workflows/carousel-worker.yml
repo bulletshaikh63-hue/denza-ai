@@ -17,10 +17,9 @@ on:
         required: true
         type: string
       source_summary:
-        description: "Short source summary supplied for grounded slide copy"
-        required: false
+        description: "Verified source summary required for grounded slide copy"
+        required: true
         type: string
-        default: ""
 
 permissions:
   contents: write
