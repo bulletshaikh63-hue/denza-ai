@@ -1045,6 +1045,16 @@
         return;
       }
       const rows = await Promise.all(runs.map(async function (run) {
+        const displayName = run.display_title || run.name || 'Long video processing';
+        const jobMatch = String(displayName).match(/Denza video ([A-Za-z0-9_-]+)/i);
+        let queueHint = '';
+        if (jobMatch) {
+          try {
+            const recordData = await ghRequest('/repos/' + state.settings.repo + '/contents/data/video-jobs/' + encodeURIComponent(jobMatch[1]) + '.json?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+            const record = JSON.parse(b64DecodeUnicode(recordData.content || ''));
+            queueHint = ' · ' + jobMatch[1] + ' · queue ' + String(record.status || 'unknown');
+          } catch (_) { queueHint = ' · ' + jobMatch[1]; }
+        }
         let artifact = null;
         if (run.status === 'completed' && run.conclusion === 'success') {
           try {
@@ -1059,7 +1069,7 @@
         const artifactAction = artifact
           ? '<button type="button" class="btn btn-ghost btn-sm" data-download-artifact="' + esc(artifact.id) + '" data-download-name="' + esc(artifact.name + '.zip') + '">Download ZIP</button>'
           : '';
-        const artifactHint = artifact ? ' · ' + Math.max(1, Math.round((artifact.size_in_bytes || 0) / 1024 / 1024)) + ' MB · expires ' + esc(formatDate(artifact.expires_at)) : (run.conclusion === 'success' ? ' · Artifact unavailable or expired' : '');
+        const artifactHint = queueHint + (artifact ? ' · ' + Math.max(1, Math.round((artifact.size_in_bytes || 0) / 1024 / 1024)) + ' MB · expires ' + esc(formatDate(artifact.expires_at)) : (run.conclusion === 'success' ? ' · Artifact unavailable or expired' : ''));
         let previews = '';
         if (artifact) {
           try {
@@ -1088,7 +1098,7 @@
             previews = '<p class="job-meta">Inline preview unavailable: ' + esc(previewError.message) + '. Download ZIP se review kar sakte ho.</p>';
           }
         }
-        return { html: '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(run.name || 'Long video processing') + '</div><div class="run-row-sub">' + esc(formatDate(run.created_at)) + artifactHint + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ' + cls + '">' + esc(status) + '</span>' + artifactAction + '<a href="' + esc(run.html_url) + '" target="_blank" rel="noopener" aria-label="Open workflow run">' + icon('external') + '</a></div></div>' + (previews ? '<div class="clip-review-grid" data-review-grid="' + esc(run.id) + '">' + previews + '</div>' : '') , runId: run.id, manifest: null };
+        return { html: '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(displayName) + '</div><div class="run-row-sub">' + esc(formatDate(run.created_at)) + artifactHint + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ' + cls + '">' + esc(status) + '</span>' + artifactAction + '<a href="' + esc(run.html_url) + '" target="_blank" rel="noopener" aria-label="Open workflow run">' + icon('external') + '</a></div></div>' + (previews ? '<div class="clip-review-grid" data-review-grid="' + esc(run.id) + '">' + previews + '</div>' : '') , runId: run.id, manifest: null };
       }));
       box.innerHTML = rows.map(function (row) { return row.html; }).join('');
       // Bind manifest clip objects to their rendered cards for review actions.
@@ -1169,15 +1179,27 @@
         $('clips-video-url').value = url;
       }
       parsed = new URL(url);
+      const jobId = 'job-' + Date.now();
+      const language = $('clips-language').value.trim();
+      const maxClips = $('clips-max').value;
+      const jobRecord = {
+        job_id: jobId, status: 'queued', source_url: url,
+        language: language, max_clips: Number(maxClips),
+        created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        requested_from: 'Denza Clips Library'
+      };
+      await writeRepoFile('data/video-jobs/' + jobId + '.json',
+        JSON.stringify(jobRecord, null, 2), 'Queue Denza video job ' + jobId);
       await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/long-video-worker.yml/dispatches', {
         method: 'POST',
         body: { ref: state.settings.branch || 'main', inputs: {
+          job_id: jobId,
           video_url: url,
-          language: $('clips-language').value.trim(),
-          max_clips: $('clips-max').value
+          language: language,
+          max_clips: maxClips
         }}
       });
-      setFeedback('clips-feedback', 'Worker start ho gaya. Run status neeche refresh karo.', 'ok');
+      setFeedback('clips-feedback', 'Job queue mein save ho gaya. GitHub Actions worker queued/running status handle karega.', 'ok');
       toast('Long-video worker trigger ho gaya.');
       loadClipJobs();
     } catch (err) {
