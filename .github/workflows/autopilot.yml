@@ -52,6 +52,14 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-noto-core
 
+      - name: Download CC0 background music
+        run: |
+          mkdir -p assets/music
+          curl --fail --location --retry 3 \
+            https://raw.githubusercontent.com/farmmer938-lgtm/aeris-cc0-music/main/tracks/overdrive-signal-lost.mp3 \
+            --output assets/music/overdrive-signal-lost.mp3
+          test "$(stat -c%s assets/music/overdrive-signal-lost.mp3)" -gt 100000
+
       - name: Install Python packages
         run: pip install --upgrade pip && pip install -r requirements.txt
 
