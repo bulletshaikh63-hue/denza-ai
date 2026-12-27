@@ -96,6 +96,7 @@ def generate_carousel_draft(
     provider_call=None,
 ) -> tuple[CarouselDraft, str]:
     """Generate original slide copy with the configured Gemini/Groq JSON provider."""
+    clean_topic = _validated_text(topic, "topic", maximum=500)
     if isinstance(slide_count, bool) or not isinstance(slide_count, int) or not 3 <= slide_count <= 10:
         raise CarouselDraftError("slide_count must be an integer from 3 to 10")
     if not isinstance(language, str) or language not in {"hinglish", "hindi", "english"}:
@@ -116,7 +117,7 @@ def generate_carousel_draft(
         "Make every slide understandable on its own and keep the final slide a concise takeaway."
     )
     user = (
-        f"Topic: {topic}\nLanguage: {language}\nSlide count: {slide_count}\n"
+        f"Topic: {clean_topic}\nLanguage: {language}\nSlide count: {slide_count}\n"
         "Return original, editable slide copy. Visual hints should describe simple original graphics, "
         "not copied artwork or external assets."
     )
@@ -127,7 +128,7 @@ def generate_carousel_draft(
     if not isinstance(data, Mapping) or not isinstance(data.get("slides"), Sequence):
         raise CarouselDraftError("no valid carousel response from configured providers")
     draft = create_carousel_draft(
-        topic,
+        clean_topic,
         generator=lambda _topic, _count: data["slides"],
         slide_count=slide_count,
     )
