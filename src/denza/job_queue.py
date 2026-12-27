@@ -37,7 +37,7 @@ def update_job_record(job_id: str, status: str, repository: str, token: str,
             if response.status_code != 200:
                 raise VideoJobRecordError(f"Could not read queued job record (HTTP {response.status_code}).")
             payload = response.json()
-            raw = base64.b64decode(payload.get("content", "").replace("\\n", ""))
+            raw = base64.b64decode(payload.get("content", "").replace("\n", ""))
             record = json.loads(raw.decode("utf-8"))
             if record.get("job_id") != job_id:
                 raise VideoJobRecordError("Job record ID does not match.")
@@ -62,7 +62,3 @@ def update_job_record(job_id: str, status: str, repository: str, token: str,
         except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
             raise VideoJobRecordError(f"GitHub job record update failed: {exc}") from exc
     raise VideoJobRecordError("Job record changed repeatedly; retry the status update.")
-    except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
-        if isinstance(exc, VideoJobRecordError):
-            raise
-        raise VideoJobRecordError(f"GitHub job record update failed: {exc}") from exc
