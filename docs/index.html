@@ -138,6 +138,49 @@
             </div>
           </div>
 
+          <section class="panel form-panel" aria-labelledby="page-profile-heading" style="margin-bottom:16px">
+            <div class="form-group-block">
+              <h3 class="block-title" id="page-profile-heading">Multi-page Style Profiles</h3>
+              <p class="hint-text">Har social page ke brand voice, audience, captions aur video style alag save honge. Yeh legacy brain.json ko overwrite nahi karta.</p>
+              <div class="form-grid-2">
+                <label class="field"><span>Saved page profile</span><select id="page-profile-select" class="input"><option value="">Select a page…</option></select></label>
+                <label class="field"><span>Page ID (letters, numbers, _ or -)</span><input id="page-profile-id" class="input" maxlength="80" placeholder="e.g. instagram_main" /></label>
+              </div>
+              <div class="form-grid-2">
+                <label class="field"><span>Brand name</span><input id="pp-brand-name" class="input" maxlength="500" /></label>
+                <label class="field"><span>Language</span><input id="pp-language" class="input" maxlength="500" placeholder="Hinglish / Hindi / English" /></label>
+              </div>
+              <label class="field"><span>Brand voice</span><textarea id="pp-brand-voice" class="input textarea" rows="2" maxlength="500"></textarea></label>
+              <div class="form-grid-2">
+                <label class="field"><span>Niche</span><input id="pp-niche" class="input" maxlength="500" /></label>
+                <label class="field"><span>Target audience</span><input id="pp-audience" class="input" maxlength="500" /></label>
+              </div>
+              <label class="field"><span>Content pillars (one per line)</span><textarea id="pp-pillars" class="input textarea" rows="2" placeholder="AI tools&#10;Creator tips"></textarea></label>
+              <label class="field"><span>Banned words (one per line)</span><textarea id="pp-banned" class="input textarea" rows="2"></textarea></label>
+              <label class="field"><span>Caption style</span><textarea id="pp-caption-style" class="input textarea" rows="2" maxlength="500"></textarea></label>
+              <div class="form-grid-2">
+                <label class="field"><span>Caption footer</span><input id="pp-caption-footer" class="input" maxlength="500" /></label>
+                <label class="field"><span>Target duration (10–180 sec)</span><input id="pp-duration" class="input" type="number" min="10" max="180" value="38" /></label>
+              </div>
+              <div class="form-grid-2">
+                <label class="field"><span>Video framing</span><select id="pp-framing" class="input"><option>9:16</option><option>1:1</option><option>16:9</option></select></label>
+                <label class="field"><span>Cut style</span><select id="pp-cut-style" class="input"><option value="tight">Tight</option><option value="balanced" selected>Balanced</option><option value="relaxed">Relaxed</option></select></label>
+              </div>
+              <div class="form-grid-2">
+                <label class="field"><span>Caption font</span><select id="pp-caption-font" class="input"><option value="sans">Sans</option><option value="serif">Serif</option><option value="mono">Mono</option></select></label>
+                <label class="field"><span>Caption color</span><input id="pp-caption-color" class="input" type="color" value="#FFFFFF" /></label>
+              </div>
+              <div class="form-grid-2">
+                <label class="field"><span>Caption size</span><select id="pp-caption-size" class="input"><option value="small">Small</option><option value="medium" selected>Medium</option><option value="large">Large</option></select></label>
+                <label class="field"><span>Caption position</span><select id="pp-caption-position" class="input"><option value="top">Top</option><option value="middle">Middle</option><option value="lower_third" selected>Lower third</option></select></label>
+              </div>
+              <div class="form-actions">
+                <button type="button" class="btn btn-primary" id="page-profile-save">Save page profile</button>
+                <button type="button" class="btn btn-ghost" id="page-profile-new">New / clear form</button>
+              </div>
+              <p class="form-feedback" id="page-profile-feedback" role="status"></p>
+            </div>
+          </section>
           <form id="brain-form" class="panel form-panel" novalidate>
             <div class="form-group-block">
               <h3 class="block-title">Identity &amp; Niche</h3>
