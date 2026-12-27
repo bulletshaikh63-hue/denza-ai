@@ -1,0 +1,72 @@
+name: Denza Long Video Worker
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: "HTTPS GitHub Release asset URL (MP4/MOV/MKV/WebM, max 500 MB)"
+        required: true
+        type: string
+      language:
+        description: "Transcription language code; blank enables auto-detection"
+        required: false
+        type: string
+        default: ""
+      max_clips:
+        description: "Maximum number of review clips"
+        required: true
+        type: choice
+        options: ["1", "2", "3", "4", "5"]
+        default: "5"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: denza-long-video-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  process:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install FFmpeg and transcription dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-noto-core
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt faster-whisper
+      - name: Download validated source video
+        env:
+          VIDEO_URL: ${{ inputs.video_url }}
+        run: |
+          PYTHONPATH=src python - <<'PY'
+          import os
+          from pathlib import Path
+          from urllib.parse import urlparse
+          from denza.video_worker import download_release_video
+          suffix = Path(urlparse(os.environ["VIDEO_URL"]).path).suffix.lower()
+          source = download_release_video(os.environ["VIDEO_URL"], Path("worker-input") / ("source" + suffix))
+          print("Source downloaded:", source)
+          PY
+      - name: Generate transcript, clips and captions
+        env:
+          PYTHONPATH: src
+          VIDEO_LANGUAGE: ${{ inputs.language }}
+          MAX_CLIPS: ${{ inputs.max_clips }}
+        run: |
+          SOURCE="$(find worker-input -type f | head -n 1)"
+          python -m denza.cli process-video --input "$SOURCE" --output output/clips --max-clips "$MAX_CLIPS" --language "$VIDEO_LANGUAGE"
+      - name: Upload Clips Library review artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: denza-clips-${{ github.run_number }}
+          path: output/clips/
+          if-no-files-found: error
+          retention-days: 14
