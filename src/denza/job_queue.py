@@ -112,7 +112,10 @@ def validate_job_source(job_id: str, source_url: str, repository: str, token: st
         raise VideoJobRecordError("Job record ID does not match.")
     if record.get("status") != "running":
         raise VideoJobRecordError("Job must be running before source validation.")
-    is_live_job = record.get("source_type") == "authorized_hls_live"
+    source_type = record.get("source_type")
+    if source_type not in {None, "long_video", "authorized_hls_live"}:
+        raise VideoJobRecordError("Unknown video job source type.")
+    is_live_job = source_type == "authorized_hls_live"
     if (source_field == "stream_url") != is_live_job:
         raise VideoJobRecordError("Worker type does not match the persistent job record.")
     if record.get(source_field) != source_url:
