@@ -132,6 +132,55 @@ def fetch_pexels_video(query: str, out_path: Path) -> bool:
     return False
 
 
+
+def fetch_commons_image(query: str, out_path: Path, width: int, height: int) -> tuple:
+    """Find a relevant Wikimedia Commons photo and return its attribution metadata."""
+    if not query:
+        return False, None
+    try:
+        response = http_session().get(
+            "https://commons.wikimedia.org/w/api.php",
+            params={
+                "action": "query",
+                "format": "json",
+                "generator": "search",
+                "gsrsearch": f"filetype:bitmap {query[:100]}",
+                "gsrnamespace": 6,
+                "gsrlimit": 8,
+                "prop": "imageinfo",
+                "iiprop": "url|extmetadata",
+                "iiurlwidth": max(1200, width),
+            },
+            headers={"User-Agent": "DenzaAI/1.0 (media attribution; contact: project maintainer)"},
+            timeout=20,
+        )
+        if response.status_code != 200:
+            return False, None
+        pages = (response.json().get("query") or {}).get("pages") or {}
+        candidates = sorted(pages.values(), key=lambda p: len(p.get("title", "")))
+        for page in candidates:
+            info = (page.get("imageinfo") or [{}])[0]
+            image_url = info.get("thumburl") or info.get("url")
+            if not image_url:
+                continue
+            download = http_session().get(image_url, timeout=25)
+            if download.status_code != 200:
+                continue
+            if _save_cover_image_bytes(download.content, out_path, width, height):
+                meta = info.get("extmetadata") or {}
+                def field(name):
+                    return str((meta.get(name) or {}).get("value") or "").strip()
+                return True, {
+                    "title": page.get("title", ""),
+                    "artist": field("Artist"),
+                    "license": field("LicenseShortName"),
+                    "license_url": field("LicenseUrl"),
+                    "source_url": info.get("descriptionurl", ""),
+                }
+    except Exception:
+        return False, None
+    return False, None
+
 def resolve_scene_visual(scene: dict, scene_index: int, topic_info: dict, brain: dict, work_dir: Path, width: int, height: int) -> tuple:
     """Returns (media_path, kind) where kind is 'video' or 'image'."""
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -140,19 +189,25 @@ def resolve_scene_visual(scene: dict, scene_index: int, topic_info: dict, brain:
     if fetch_pexels_video(query, vid_path):
         return vid_path, "video"
 
-    # Try source image / og:image (cached per topic so we do not repeat same photo)
+    # Search scene-specific real photography before using a graphic fallback.
+    img_path = work_dir / f"commons_{scene_index}.jpg"
+    found, attribution = fetch_commons_image(query, img_path, width, height)
+    if found:
+        return img_path, "image", attribution
+
+    # Use the article's own image as a secondary fallback.
     img_url = topic_info.get("image") or ""
-    if scene_index == 1 and not img_url:
+    if not img_url:
         og = fetch_og_image(topic_info.get("url", ""))
-        img_url = og or img_url
+        img_url = og or ""
     if img_url:
-        img_path = work_dir / f"source_{scene_index}.jpg"
+        source_path = work_dir / f"source_{scene_index}.jpg"
         try:
             r = http_session().get(img_url, timeout=15)
-            if r.status_code == 200 and _save_cover_image_bytes(r.content, img_path, width, height):
-                return img_path, "image"
+            if r.status_code == 200 and _save_cover_image_bytes(r.content, source_path, width, height):
+                return source_path, "image", {"title": "Article source image", "source_url": topic_info.get("url", "")}
         except Exception:
             pass
 
     card = make_graphic_card(scene.get("on_screen") or "INSIGHT", scene_index, work_dir / f"card_{scene_index}.jpg", width, height)
-    return card, "image"
+    return card, "graphic", None
