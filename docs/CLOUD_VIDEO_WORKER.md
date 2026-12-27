@@ -34,3 +34,8 @@ to review clips locally. Artifact links expire with GitHub's configured retentio
 capture, persistent cloud queue and automatic artifact-to-dashboard indexing
 remain future work. GitHub Actions runtime, storage and artifact retention
 limits apply.
+
+
+## Inline clip review
+
+After a successful worker run, the Clips Library downloads the authenticated Actions artifact in-browser, reads its ZIP directory (stored/deflate entries), loads `manifest.json`, and previews each MP4 in an individual player. SRT sidecars can be downloaded from each card. Approve/Reject writes a separate JSON decision under `data/clip-reviews/` on the configured branch. These decisions are review metadata only: they do not publish clips or alter the worker manifest. The browser needs support for the `DecompressionStream('deflate-raw')` API; if unavailable, use Download ZIP and review locally.
