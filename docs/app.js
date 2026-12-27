@@ -687,6 +687,11 @@
       });
       if (!response.ok) throw new Error('Artifact download fail hua (HTTP ' + response.status + '). Token mein Actions: read permission check karo.');
       const zipBlob = await response.blob();
+      const download = $('carousel-download-link');
+      if (download.href && download.href.indexOf('blob:') === 0) URL.revokeObjectURL(download.href);
+      download.href = URL.createObjectURL(zipBlob);
+      download.download = artifact.name + '.zip';
+      download.hidden = false;
       const zipBytes = new Uint8Array(await zipBlob.arrayBuffer());
       const files = await readCarouselZip(zipBytes);
       const manifestBytes = files['manifest.json'];
@@ -713,10 +718,6 @@
         image.src = image.dataset.objectUrl;
         image.hidden = false;
       }
-      const download = $('carousel-download-link');
-      download.href = URL.createObjectURL(zipBlob);
-      download.download = artifact.name + '.zip';
-      download.hidden = false;
       meta.textContent += ' · ZIP ready (' + Math.round(zipBlob.size / 1024) + ' KB)';
     } catch (err) {
       meta.textContent = 'Preview load nahi hua: ' + err.message;
