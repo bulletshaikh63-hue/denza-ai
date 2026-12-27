@@ -16,7 +16,8 @@ Denza ek **₹0/month subscription-free** AI short-video (Instagram Reels / YouT
 - **Studio:** Status filter chips, search, QC score pills, expandable QC report + script + caption, `<video>` preview modal, MP4 download.
 - **Brain:** Niche, language, TTS voice, duration slider, resolution, Approve-first/Full Auto mode, banned-word chips, custom instructions, RSS sources aur YouTube/Instagram toggles edit karke **direct GitHub par `brain.json` commit** karta hai.
 - **New Run:** Custom topic ya auto-research se reels generate karne ke liye GitHub `workflow_dispatch` trigger karta hai aur recent runs dikhata hai.
-- **Clips Library:** Long video ko public GitHub Release par upload karke cloud worker trigger karta hai; recent clip jobs aur review artifact links dikhata hai. Har clip human approval ke liye pending rehti hai.
+- **Clips Library:** Long video aur authorized live HLS jobs ke liye persistent queue, workflow progress, retry/redispatch, cross-run live resume, MP4 previews, SRT download aur per-clip review. Public GitHub Release source visibility ke liye explicit acknowledgement required hai.
+- **Carousel Studio:** Topic + HTTPS source se six-slide 1080×1350 carousel generate karta hai; PNG/manifest ZIP artifact, per-slide Approve/Reject metadata aur no-auto-publish review flow.
 - **GitHub Connection:** Apna GitHub Personal Access Token dashboard Settings modal mein daalte ho. Token sirf aapke browser ke `localStorage` mein rehta hai aur sirf `api.github.com` ko bheja jaata hai.
 
 ## Quick Setup (Phone only)
@@ -54,7 +55,7 @@ Short version:
 - **Zero cost possible hai, par cloud "unlimited" nahi hota.** Free Gemini/Groq tiers ki daily rate limits aur GitHub Actions fair-use limits hain. Practical zero-cost speed **2–5 quality reels/day** rakho.
 - **Platform daily upload limits hamesha rehti hain.** Instagram/YouTube API quotas aur anti-spam rules apply hote hain. Har account par din mein 2–4 original quality posts safe zone hai.
 - **YouTube unverified app note:** Naye Google Cloud OAuth projects (audit na kiye hue) ke API se upload ki gayi videos **private** rehti hain jab tak Google app verification/audit clear na kare. Isliye default `youtube_privacy: "private"` rakha hai. Shuru mein Denza Clips Library/review artifact se MP4 download karke manually public upload karna sabse reliable tareeka hai.
-- **Repo Public vs Private:** GitHub Pages free tier aur Instagram Graph API ka `video_url` fetch (public release asset URL) aasaan rakhne ke liye **public repo** recommend hai. Aapki keys GitHub Secrets mein encrypted hoti hain — repo mein plain text keys kabhi mat daalo. Agar repo private hai toh free GitHub Pages public nahi hoga aur release asset URL public nahi hoga (Instagram auto-post ke liye public URL chahiye).
+- **Repo Public vs Private:** GitHub Pages free tier aur Instagram Graph API ke public `video_url` fetch ke liye public repo/release assets convenient hain, lekin public Release mein upload hua original source video sabko accessible hota hai. Clips Library acknowledgement isi visibility ko clear karta hai; private/personal videos upload mat karo. Private object storage + authenticated worker retrieval abhi future security work hai. GitHub Secrets mein keys encrypted rehti hain — repo mein plain text keys kabhi mat daalo.
 - **60-day schedule rule:** 60 din tak repository mein koi activity nahi hoti toh GitHub scheduled workflows pause kar deta hai. Manual run trigger karna ya repo re-enable karna padta hai.
 - **Approve-first recommended:** Naye page ko bina review ke full-auto mat rakho. Pehle 1–2 hafte QC scores aur Denza dashboard previews dekhkar tone set karo, phir Auto-post on karo.
 
@@ -64,6 +65,8 @@ pip install -r requirements.txt
 # Linux/macOS mein FFmpeg install hona chahiye
 PYTHONPATH=src python -m denza.cli run --count 1 --topic "AI video tools update" --force
 PYTHONPATH=src python -m denza.cli sync
+# Six-slide carousel (source-grounded)
+PYTHONPATH=src python -m denza.cli create-carousel --topic "AI tools for creators" --source-url "https://example.com/article" --source-summary "Short factual summary"
 # Unit tests
 python -m unittest discover -s tests
 ```
@@ -92,6 +95,10 @@ The long-video worker also detects internal audio pauses and removes matching vi
 
 Clips Library submissions now create persistent queue records in data/video-jobs/ before dispatch. GitHub Actions maintains queued/running/capturing/processing/completed/failed status, and the dashboard can display pending records even before a worker run appears. Transient HLS capture failures before the first usable segment receive two bounded retries; valid partial segments are retained after disconnects.
 
+
+### Carousel Studio
+
+The dashboard queues topic-carousel jobs through `.github/workflows/carousel-worker.yml`. The worker verifies the topic and HTTPS source URL against the persistent job record, generates six 1080×1350 PNG slides plus a manifest/ZIP, and uploads a 14-day review artifact. Each slide has a saved Approve/Reject decision under `data/carousel-reviews/`; this is review metadata only and never publishes content. Model output is constrained to source context, with a cautious fallback when an LLM is unavailable or produces incomplete/banned copy.
 
 ### Authorized live stream capture
 
