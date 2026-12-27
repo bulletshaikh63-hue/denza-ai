@@ -839,6 +839,13 @@
       return '<option value="' + esc(id) + '">' + esc(id) + '</option>';
     }).join('');
     select.value = selected;
+    const runSelect = $('run-page-id');
+    if (runSelect) {
+      runSelect.innerHTML = '<option value="">Default Brain (no page profile)</option>' + state.pageProfiles.map(function (id) {
+        return '<option value="' + esc(id) + '">' + esc(id) + '</option>';
+      }).join('');
+      runSelect.value = selected;
+    }
   }
 
   function collectPageProfile() {
@@ -1003,7 +1010,7 @@
     try {
       await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/autopilot.yml/dispatches', {
         method: 'POST',
-        body: { ref: state.settings.branch || 'main', inputs: { topic: topic, count: String(count), mode: mode } },
+        body: { ref: state.settings.branch || 'main', inputs: { topic: topic, count: String(count), mode: mode, page_id: $('run-page-id').value || '' } },
       });
       setFeedback('run-feedback', 'Success! Workflow dispatch ho gaya. GitHub runner queue + render milakar ~5–8 minute mein reel Telegram par aayegi (auto mode mein post bhi).', 'ok');
       toast('Run started on GitHub Actions.');
