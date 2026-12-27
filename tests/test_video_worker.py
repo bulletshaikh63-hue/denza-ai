@@ -34,6 +34,7 @@ class VideoWorkerTests(unittest.TestCase):
             self.assertEqual(result.read_bytes(), b"test")
         get.assert_called_once()
 
+    @patch.dict("os.environ", {"GITHUB_REPOSITORY": "acme/private-demo"})
     @patch("denza.video_worker.requests.get")
     def test_downloads_private_release_asset_with_workflow_token(self, get):
         release = MagicMock()
@@ -56,6 +57,17 @@ class VideoWorkerTests(unittest.TestCase):
         self.assertIn("Bearer workflow-token", get.call_args_list[0].kwargs["headers"]["Authorization"])
         self.assertTrue(get.call_args_list[1].args[0].endswith("/releases/assets/42"))
         self.assertEqual(get.call_args_list[1].kwargs["headers"]["Accept"], "application/octet-stream")
+
+    @patch.dict("os.environ", {"GITHUB_REPOSITORY": "acme/expected-repo"})
+    def test_rejects_private_asset_from_another_repository_before_api_request(self):
+        with patch("denza.video_worker.requests.get") as get:
+            with self.assertRaises(VideoDownloadError):
+                download_release_video(
+                    "https://github.com/acme/other-repo/releases/download/v1/input.mp4",
+                    "/tmp/denza-out-of-scope.mp4",
+                    token="workflow-token",
+                )
+            get.assert_not_called()
 
     @patch("denza.video_worker.requests.get")
     def test_rejects_untrusted_redirect(self, get):
