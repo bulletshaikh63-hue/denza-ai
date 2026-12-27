@@ -69,8 +69,10 @@ def update_job_record(job_id: str, status: str, repository: str, token: str,
             saved = requests.put(url, headers=headers, json=body, timeout=20)
             if saved.status_code in {200, 201}:
                 return record
-            if saved.status_code in {409, 422} and attempt < 2:
-                continue
+            if saved.status_code in {409, 422}:
+                if attempt < 2:
+                    continue
+                break
             raise VideoJobRecordError(f"Could not save job status (HTTP {saved.status_code}).")
         except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
             raise VideoJobRecordError(f"GitHub job record update failed: {exc}") from exc
