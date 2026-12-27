@@ -989,6 +989,23 @@
       const checksHtml = (qc.checks || []).map(function (c) {
         return '<li class="' + (c.passed ? 'ok' : 'bad') + '"><strong>' + esc(c.name) + ':</strong> ' + esc(c.detail) + '</li>';
       }).join('');
+      const teamReview = j.team_review && typeof j.team_review === 'object' ? j.team_review : null;
+      const judgeResults = teamReview && teamReview.judge_results && typeof teamReview.judge_results === 'object'
+        ? teamReview.judge_results : {};
+      const judgeHtml = Object.keys(judgeResults).map(function (name) {
+        const review = judgeResults[name] || {};
+        return '<li><strong>' + esc(name) + ':</strong> ' + esc(review.decision || 'unknown') +
+          (review.evidence ? ' — ' + esc(String(review.evidence).slice(0, 500)) : '') + '</li>';
+      }).join('');
+      const teamHtml = teamReview
+        ? '<div class="caption-box"><strong>AI Team Review</strong>' +
+          '<p>' + esc(teamReview.team_status || 'Team review complete') + ' · ' +
+          esc(teamReview.revision_rounds || 0) + ' revision rounds</p>' +
+          '<p>Agents: ' + esc((teamReview.agents || []).join(', ')) + '</p>' +
+          '<ul>' + judgeHtml + '</ul><p>' +
+          (teamReview.human_approval_required ? 'Human approval required.' : 'Approval state unavailable.') +
+          (teamReview.published ? ' Published.' : ' Not published by the AI team.') + '</p></div>'
+        : '';
       const canApprove = j.status === 'awaiting_approval' || j.status === 'approved' || j.is_sample;
       return '<article class="job-card" data-jobcard="' + esc(j.id) + '">' +
         '<button type="button" class="job-thumb-btn" data-play="' + esc(j.id) + '"' + (videoUrl ? '' : ' disabled') + ' aria-label="' + (videoUrl ? 'Watch reel preview: ' : 'Private preview unavailable: ') + esc(sc.headline || sc.topic || '') + '">' +
@@ -1011,6 +1028,7 @@
           '<details class="job-details"><summary>QC report, script &amp; caption</summary>' +
             '<p class="job-meta"><strong>Spoken hook:</strong> ' + esc(sc.hook || '') + '</p>' +
             '<ul class="qc-list">' + checksHtml + '</ul>' +
+            teamHtml +
             '<div class="caption-box">' + esc(sc.caption || '') + '\n\n' + esc((sc.hashtags || []).map(function (t) { return '#' + t; }).join(' ')) + '</div>' +
           '</details>' +
         '</div>' +
