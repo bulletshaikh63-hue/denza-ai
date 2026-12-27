@@ -61,7 +61,7 @@ class CarouselDraftTests(unittest.TestCase):
         with self.assertRaises(CarouselDraftError):
             create_carousel_draft("Topic", generator=lambda *_: malformed)
         long_copy = [
-            {"title": f"Slide {i}", "body": "x" * 400}
+            {"title": f"Slide {i}", "body": "x" * 400, "visual_hint": "y" * 200}
             for i in range(1, 11)
         ]
         with self.assertRaises(CarouselDraftError):
