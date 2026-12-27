@@ -441,7 +441,7 @@
           </article>
           <article class="guide-block">
             <h3 class="block-title">3. Authorized live stream capture</h3>
-            <p>Capture a publicly reachable HLS media playlist that you own or are authorized to record. Only HTTPS URLs on your configured host allowlist work. Capture is capped at 15 minutes; DRM, login-protected feeds and master playlists are not supported.</p>
+            <p>Capture a publicly reachable HLS media playlist that you own or are authorized to record. Only HTTPS URLs on your configured host allowlist work. Capture is capped at 15 minutes and split into rolling one-minute chunks; clips are ranked across chunks. DRM, login-protected feeds and master playlists are not supported.</p>
             <form id="clips-live-form">
               <label class="field"><span>HLS media playlist URL</span><input class="input" id="clips-live-url" type="url" required placeholder="https://your-authorized-host/live/index.m3u8" /></label>
               <label class="field"><span>Capture duration</span><select class="input" id="clips-live-seconds"><option value="60">1 minute</option><option value="180">3 minutes</option><option value="300" selected>5 minutes</option><option value="600">10 minutes</option><option value="900">15 minutes</option></select></label>
