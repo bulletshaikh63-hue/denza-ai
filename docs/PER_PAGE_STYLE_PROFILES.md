@@ -8,6 +8,10 @@ Each profile is stored at `data/pages/<page_id>/style.json`. Page IDs are limite
 ## Profile fields
 Profiles can override brand name, language, niche, target duration, brand voice, target audience, content pillars, banned words, caption style/footer, aspect ratio, cut pacing, caption font/color/size/position. Validation bounds text/list lengths and duration, and restricts renderer style values to supported options.
 
+## Prompt overlay formatting
+
+Page-specific brand voice, audience, caption guidance and content pillars are appended to the effective generation instructions as separate newline-delimited entries. If the legacy brain has no `custom_instructions` field, the overlay initializes it safely. The operation still works on a copy and does not rewrite the shared `brain.json`.
+
 ## Backward compatibility
 When no page ID is supplied, generation continues to use the existing root `brain.json` unchanged. With a page ID, Denza overlays that page's validated profile on a copy of the legacy brain. The shared brain file is never modified by the overlay. Existing pages without a saved profile receive validated defaults.
 
