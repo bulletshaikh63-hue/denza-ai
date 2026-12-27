@@ -1322,17 +1322,24 @@
             const slides = Array.isArray(manifest.slides) ? manifest.slides : [];
             if (slides.length) {
               const slideFiles = Array.isArray(manifest.slide_files) ? manifest.slide_files : [];
-              previews = slides.map(function (slide, index) {
+              const carouselJobId = queueRecord && queueRecord.job_id ? queueRecord.job_id : (jobMatch ? jobMatch[1] : '');
+              previews = (await Promise.all(slides.map(async function (slide, index) {
                 const filename = slideFiles[index] || ('slide-' + String(index + 1).padStart(2, '0') + '.png');
                 const imageName = Object.keys(files).find(function (name) { return name.endsWith('/' + filename) || name === filename; });
                 if (!imageName) return '<p class="job-meta">Slide preview missing: ' + esc(filename) + '</p>';
                 const imageUrl = URL.createObjectURL(files[imageName]);
                 clipPreviewUrls.push(imageUrl);
                 const slideId = 'slide-' + String(index + 1);
-                const jobId = queueRecord && queueRecord.job_id ? queueRecord.job_id : (jobMatch ? jobMatch[1] : '');
-                const card = '<article class="clip-review-card" data-carousel-slide><div class="clip-review-player"><img src="' + imageUrl + '" alt="' + esc(slide.heading || ('Slide ' + (index + 1))) + '" style="width:100%;height:auto;display:block" /></div><div class="clip-review-info"><strong>' + esc(slide.label || ('Slide ' + (index + 1))) + ' · ' + esc(slide.heading || '') + '</strong><span class="job-meta">' + esc(slide.body || '') + '</span><span class="pill pill-review" data-carousel-status>awaiting_human_review</span><div class="clip-review-actions"><button type="button" class="btn btn-primary btn-sm" data-carousel-review-job="' + esc(jobId) + '" data-carousel-review-slide="' + esc(slideId) + '" data-carousel-review-decision="approved">Approve</button><button type="button" class="btn btn-ghost btn-sm" data-carousel-review-job="' + esc(jobId) + '" data-carousel-review-slide="' + esc(slideId) + '" data-carousel-review-decision="rejected">Reject</button></div></div></article>';
+                let savedDecision = '';
+                try {
+                  const reviewData = await ghRequest('/repos/' + state.settings.repo + '/contents/data/carousel-reviews/' + encodeURIComponent(carouselJobId) + '/' + slideId + '.json?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+                  const review = JSON.parse(b64DecodeUnicode(reviewData.content || ''));
+                  if (review.job_id === carouselJobId && review.slide_id === slideId && ['approved', 'rejected'].includes(review.decision)) savedDecision = review.decision;
+                } catch (_) {}
+                const statusText = savedDecision || 'awaiting_human_review';
+                const card = '<article class="clip-review-card" data-carousel-slide><div class="clip-review-player"><img src="' + imageUrl + '" alt="' + esc(slide.heading || ('Slide ' + (index + 1))) + '" style="width:100%;height:auto;display:block" /></div><div class="clip-review-info"><strong>' + esc(slide.label || ('Slide ' + (index + 1))) + ' · ' + esc(slide.heading || '') + '</strong><span class="job-meta">' + esc(slide.body || '') + '</span><span class="pill pill-review" data-carousel-status>' + esc(statusText) + '</span><div class="clip-review-actions"><button type="button" class="btn btn-primary btn-sm" data-carousel-review-job="' + esc(carouselJobId) + '" data-carousel-review-slide="' + esc(slideId) + '" data-carousel-review-decision="approved">Approve</button><button type="button" class="btn btn-ghost btn-sm" data-carousel-review-job="' + esc(carouselJobId) + '" data-carousel-review-slide="' + esc(slideId) + '" data-carousel-review-decision="rejected">Reject</button></div></div></article>';
                 return card;
-              }).join('');
+              }))).join('');
             } else {
               const clips = Array.isArray(manifest.clips) ? manifest.clips : [];
               previews = clips.map(function (clip) {
@@ -1397,7 +1404,7 @@
             try {
               const artifactData = await ghRequest('/repos/' + state.settings.repo + '/actions/runs/' + encodeURIComponent(record.run_id) + '/artifacts?per_page=10');
               const artifact = (artifactData.artifacts || []).find(function (item) {
-                return item.name && (item.name.indexOf('denza-clips-') === 0 || item.name.indexOf('denza-live-clips-') === 0) && !item.expired;
+                return item.name && (item.name.indexOf('denza-clips-') === 0 || item.name.indexOf('denza-live-clips-') === 0 || item.name.indexOf('denza-carousel-') === 0) && !item.expired;
               });
               if (artifact) {
                 actions += '<button type="button" class="btn btn-ghost btn-sm" data-download-artifact="' + esc(artifact.id) + '" data-download-name="' + esc(artifact.name + '.zip') + '">Download ZIP</button>';
