@@ -45,6 +45,7 @@ jobs:
           pip install -r requirements.txt faster-whisper opencv-python-headless
       - name: Mark queued job as running
         env:
+          PYTHONPATH: src
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status running
       - name: Download validated source video
@@ -78,12 +79,14 @@ jobs:
       - name: Mark job completed
         if: success()
         env:
+          PYTHONPATH: src
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status completed --details '{"run_id": ${{ github.run_id }}, "artifact_name": "denza-clips-${{ github.run_number }}"}'
       - name: Mark job failed
         if: failure()
         env:
+          PYTHONPATH: src
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status failed --details '{"run_id": ${{ github.run_id }}, "failure": "A workflow step failed"}'
