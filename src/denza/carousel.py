@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 from PIL import Image, ImageDraw, ImageFont
 
 from .llm import complete_json
+from .qc import HYPE_PATTERNS
 
 SLIDE_COUNT = 6
 WIDTH, HEIGHT = 1080, 1350
@@ -178,7 +179,8 @@ def create_carousel(topic, brain, output_dir, source_url="", source_summary=""):
         for key in ("label", "heading", "body", "takeaway")
     ).lower()
     banned = [str(word).strip().lower() for word in (brain.get("banned_words") or []) if str(word).strip()]
-    if any(word in slide_text for word in banned):
+    hype_detected = any(re.search(pattern, slide_text, re.I) for pattern in HYPE_PATTERNS)
+    if any(word in slide_text for word in banned) or hype_detected:
         carousel = fallback_carousel(topic, source_summary, language)
         provider = "fallback_safety"
     out_dir = Path(output_dir)
