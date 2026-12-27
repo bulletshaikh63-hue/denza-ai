@@ -11,13 +11,13 @@ Official references:
 
 ## Official-site refresh — 27 December 2026
 
-The current official creator page still describes Katran as a private pilot opening in batches. It advertises niche research, page-specific style memory, approval-first publishing, voiceover-to-video, reference-reel editing, live-stream clipping and topic-to-carousel. The documentation page says Katran is not open to everyone yet and confirms that YouTube uploads remain approval-gated even when Instagram autopilot is enabled. The creator page also says long-form YouTube videos and Instagram carousels are coming next to that pilot.
+The current Katran creator marketing site describes a batch-based rollout and says users need an Instagram professional account linked to a Facebook Page, a Mac/Windows laptop with Claude Code, and their own paid AI plan. The site advertises niche research, style learning from approvals/performance, scripts, voiceover, footage, captions, editing, source/credit records, a draft board, approval-first posting and six named helpers: Kestrel, Quill, Snip, Chief, Pilot and Ping. These are vendor claims and demonstrations, not independent product acceptance tests.
 
-The current main marketing page adds an important status distinction: its "Copy the edit of a creator you name" reference-reel section is labelled "Coming soon", while the creator product page still describes reference-reel editing as a workflow. Treat reference-reel editing as advertised but not independently verified or unambiguously generally available. Likewise, live-stream clipping is a creator-page claim, not proof of arbitrary-source compatibility.
+The current site says every draft waits for approval initially; after 10 consecutive approvals, Instagram autopilot can be enabled. YouTube uploads still wait for approval. The pre-order page says access is opening in batches and has no fixed access date. Auto DM appears in the broader marketing/pricing copy, while the pre-order page labels it "opening soon"; therefore DM availability is not treated as verified. Performance figures shown by the vendor are self-reported aggregate results and are not assumed to predict customer outcomes.
 
-Katran Business has a separate "Works today" table. It currently marks multi-video upload (up to 20), upload-first/page-later, automatic talking-footage editing, per-page style settings with feedback saved into the style, planned dates followed by human approval, and long-video clips as available. Google Drive import and automatic posting at planned times remain marked "Coming soon". Do not conflate Business availability with Creator pilot access.
+The current site also advertises interview/podcast clipping, carousels, page performance, automatic editing of user footage, explainers, stories, news and other formats. A product demonstration or marketing section is not proof that each workflow is generally available to every account. Keep "advertised", "pilot/batch access", "coming soon", and independently verified behavior separate. Do not conflate creator access, any Business offering, or vendor aggregate results.
 
-Sources checked: https://solodac.com/katran, https://katran.solodac.com/docs, https://katran.solodac.com/.
+Sources checked: https://katran.solodac.com/, https://katran.solodac.com/preorder.
 
 ## Katran status observed on the official pages
 
@@ -74,6 +74,7 @@ The prior repository audit recorded **0/12 capabilities as strictly complete on 
 - Internal pause removal with synchronized video/audio cuts and SRT timeline remapping.
 - Persistent video-job status writes retry GitHub content-SHA conflicts at most three times by re-reading the latest record, with regression coverage for successful concurrency recovery and bounded conflict exhaustion. The queue enforces valid forward lifecycle transitions, blocks reopening completed jobs, and allows explicit retry of failed jobs.
 - Telegram remains text-only for operational alerts; video assets stay in the Clips Library/artifacts.
+- Dashboard job operations on PR #52 now include explicit long-video `processing` state, active workflow step/progress visibility, guarded retry for failed jobs, delayed redispatch for stale queued jobs, and persistent recent job history with retained artifact ZIP download links. These are operational reliability additions, not new items in the 12-capability parity denominator.
 
 The latest test run covering face-aware reframing and quiet-edge trimming passed the JavaScript syntax check and complete Python unit test suite. The README-only documentation update followed that tested code commit.
 
