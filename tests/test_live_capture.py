@@ -59,6 +59,14 @@ class LiveCaptureTests(unittest.TestCase):
         with self.assertRaises(LiveCaptureError):
             validate_hls_playlist("https://media.example/live/index.m3u8", {"media.example"})
 
+    def test_rejects_malformed_url_port_as_live_capture_error(self):
+        for url in (
+            "https://media.example:invalid/live/index.m3u8",
+            "https://media.example:99999/live/index.m3u8",
+        ):
+            with self.subTest(url=url), self.assertRaises(LiveCaptureError):
+                validate_hls_playlist(url, {"media.example"})
+
     @patch("denza.live_capture.requests.get")
     def test_rejects_unlisted_host_before_network_access(self, get):
         with self.assertRaises(LiveCaptureError):
