@@ -51,6 +51,7 @@ jobs:
       - name: Download validated source video
         env:
           VIDEO_URL: ${{ inputs.video_url }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           PYTHONPATH=src python - <<'PY'
           import os
