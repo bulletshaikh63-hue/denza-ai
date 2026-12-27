@@ -1216,7 +1216,7 @@
       }
       const rows = await Promise.all(runs.map(async function (run) {
         const displayName = run.display_title || run.name || 'Long video processing';
-        const jobMatch = String(displayName).match(/(?:Denza video|Denza live capture) ([A-Za-z0-9_-]+)/i);
+        const jobMatch = String(displayName).match(/(?:Denza video|Denza live capture|Denza carousel) ([A-Za-z0-9_-]+)/i);
         let queueHint = '';
         let queueRecord = null;
         if (jobMatch) {
@@ -1306,7 +1306,7 @@
         const queueFiles = await ghRequest('/repos/' + state.settings.repo + '/contents/data/video-jobs?ref=' + encodeURIComponent(state.settings.branch || 'main'));
         const activeIds = new Set(allWorkflowRuns.map(function (run) {
           const title = String(run.display_title || run.name || '');
-          const match = title.match(/(?:Denza video|Denza live capture) ([A-Za-z0-9_-]+)/i);
+          const match = title.match(/(?:Denza video|Denza live capture|Denza carousel) ([A-Za-z0-9_-]+)/i);
           return match ? match[1] : '';
         }).filter(Boolean));
         const records = await Promise.all((Array.isArray(queueFiles) ? queueFiles : [])
