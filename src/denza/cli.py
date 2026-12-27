@@ -4,6 +4,7 @@ import sys
 
 from .carousel import CarouselDraftError, generate_carousel_draft
 from .carousel_renderer import render_carousel
+from .carousel_qc import evaluate_carousel_draft
 from .pipeline import handle_control, listen_telegram, load_queue, run_pipeline, sync_dashboard
 
 
@@ -56,9 +57,18 @@ def main(argv=None):
             draft, provider = generate_carousel_draft(
                 args.topic, slide_count=args.slides, language=args.language
             )
+            qc = evaluate_carousel_draft(draft)
+            if not qc["passed"]:
+                print(json.dumps({
+                    "status": "approval_required",
+                    "qc": qc,
+                    "rendered": False,
+                }, ensure_ascii=False, indent=2))
+                sys.exit(3)
             result = render_carousel(draft, args.output, theme=args.theme)
             print(json.dumps({
                 "status": draft.status,
+                "qc": qc,
                 "provider": provider,
                 "topic": draft.topic,
                 "slides": [str(path) for path in result.slide_paths],
