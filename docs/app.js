@@ -1504,6 +1504,63 @@
       btn.textContent = 'Capture Authorized Stream';
     }
   });
+  $('clips-carousel-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    if (!state.settings.token || !state.settings.repo) {
+      requireConnection('Carousel generation ke liye GitHub Actions access chahiye.');
+      return;
+    }
+    const topic = $('clips-carousel-topic').value.trim();
+    const sourceUrl = $('clips-carousel-source').value.trim();
+    const sourceSummary = $('clips-carousel-summary').value.trim();
+    let parsed;
+    try { parsed = new URL(sourceUrl); } catch (_) {
+      setFeedback('clips-carousel-feedback', 'Valid HTTPS source URL enter karo.', 'err');
+      return;
+    }
+    if (!topic || topic.length > 180 || parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+      setFeedback('clips-carousel-feedback', 'Topic aur credential-free HTTPS source URL required hain.', 'err');
+      return;
+    }
+    const btn = $('clips-carousel-btn');
+    btn.disabled = true;
+    btn.textContent = 'Queueing…';
+    setFeedback('clips-carousel-feedback', 'Carousel job queue mein save ho raha hai…', '');
+    const jobId = 'carousel-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+    const now = new Date().toISOString();
+    try {
+      const record = {
+        job_id: jobId,
+        status: 'queued',
+        source_type: 'topic_carousel',
+        topic: topic,
+        source_url: sourceUrl,
+        source_summary: sourceSummary,
+        created_at: now,
+        updated_at: now,
+        requested_from: 'Denza Carousel Studio'
+      };
+      await writeRepoFile('data/video-jobs/' + jobId + '.json', JSON.stringify(record, null, 2), 'Queue Denza carousel ' + jobId);
+      await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/carousel-worker.yml/dispatches', {
+        method: 'POST',
+        body: { ref: state.settings.branch || 'main', inputs: {
+          job_id: jobId,
+          topic: topic,
+          source_url: sourceUrl,
+          source_summary: sourceSummary
+        }}
+      });
+      setFeedback('clips-carousel-feedback', 'Carousel job queue ho gaya. Six slides review artifact mein aayengi.', 'ok');
+      toast('Carousel worker trigger ho gaya.');
+      loadClipJobs();
+    } catch (err) {
+      setFeedback('clips-carousel-feedback', 'Carousel start nahi hua: ' + err.message + '. Actions write permission check karo; saved queued job history mein rahega.', 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Generate Carousel';
+    }
+  });
+
   $('clips-refresh-btn').addEventListener('click', loadClipJobs);
   $('clips-jobs-refresh').addEventListener('click', loadClipJobs);
   document.querySelectorAll('[data-tab="clips"]').forEach(function (tab) {
