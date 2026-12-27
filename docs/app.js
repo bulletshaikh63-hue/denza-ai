@@ -1357,7 +1357,7 @@
       if (file) {
         setFeedback('clips-feedback', 'GitHub Release ban raha hai aur video upload ho rahi hai…', '');
         const repoInfo = await ghRequest('/repos/' + state.settings.repo);
-        if (repoInfo.private) throw new Error('Direct upload ke liye public repository chahiye; private repo asset worker se download nahi ho sakta.');
+        setFeedback('clips-feedback', repoInfo.private ? 'Private repository: source asset sirf repository access wale users aur worker ko milega…' : 'Public repository: source asset publicly accessible hoga…', '');
         const tag = 'denza-source-' + Date.now();
         const release = await ghRequest('/repos/' + state.settings.repo + '/releases', {
           method: 'POST',
