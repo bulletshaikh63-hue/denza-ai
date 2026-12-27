@@ -1,4 +1,4 @@
-# Katran parity checkpoint — 27 December 2026
+# Katran parity checkpoint — 27 December 2026 (refreshed after live-worker recovery work)
 
 ## Evidence rules
 
@@ -35,11 +35,11 @@ The prior repository audit recorded **0/12 capabilities as strictly complete on 
 | 2 | Reel scripting and editing | Existing pipeline foundation; full quality and publishing acceptance still needs audit. |
 | 3 | Semantic highlight selection | Implemented on the PR #51/#52 feature branches: transcript-centered ranking and non-overlapping clip windows. Not merged to main. |
 | 4 | Reference-reel editing | Not implemented/verified. |
-| 5 | Live-stream clipping while the stream runs | Not implemented. |
+| 5 | Live-stream clipping while the stream runs | Implemented on PR #52 branch: authorized HLS allowlist, rolling MP4 segments, incremental processing while capture continues, ranked review manifest, checkpointed retry and optional cross-run artifact resume. Not merged to main; real-source end-to-end acceptance remains pending. |
 | 6 | Voiceover-to-video | Partial foundation; not verified as Katran-equivalent end-to-end. |
 | 7 | Per-page style brain | Partial settings/configuration foundation; multi-page persistence and learning loop remain incomplete. |
 | 8 | Instagram/YouTube OAuth | Partial/manual integration foundation; complete user-facing OAuth and token lifecycle not verified. |
-| 9 | Approval and scheduling | Partial. Per-clip Approve/Reject review records now exist on PR #52; publishing and scheduling integration remain separate/incomplete. |
+| 9 | Approval and scheduling | Partial. Per-clip Approve/Reject review records exist on PR #52; no integrated posting scheduler/approval-to-publish workflow is complete. |
 | 10 | Comment-to-DM | Partial/unverified; no complete platform integration acceptance test. |
 | 11 | Topic-to-carousel | Not implemented/verified. |
 | 12 | Connected analytics and trend feedback | Partial/unverified; no complete connected feedback loop. |
@@ -53,16 +53,18 @@ The prior repository audit recorded **0/12 capabilities as strictly complete on 
 - Per-clip Approve/Reject records saved to data/clip-reviews/; these records do not publish clips.
 - OpenCV Haar face-aware crop with a center-crop fallback.
 - Transcript/VAD-based trimming of quiet clip beginnings/endings; internal pauses are not removed yet.
+- Authorized live HLS capture with incremental segment processing, SHA-256 checkpoints, bounded per-segment retries, and cross-run resume from a retained Actions artifact.
+- Internal pause removal with synchronized video/audio cuts and SRT timeline remapping.
 - Telegram remains text-only for operational alerts; video assets stay in the Clips Library/artifacts.
 
 The latest test run covering face-aware reframing and quiet-edge trimming passed the JavaScript syntax check and complete Python unit test suite. The README-only documentation update followed that tested code commit.
 
 ## Next gaps
 
-1. Remove internal silent intervals with synchronized video/audio/caption timeline remapping.
-2. Implement live-stream capture and rolling clip extraction.
-3. Complete per-page style profiles and reference-reel workflows.
-4. Complete OAuth, scheduling, comment-to-DM and connected analytics integrations.
-5. Build topic-to-carousel generation and review.
+1. Complete real-source end-to-end acceptance for live capture, worker dispatch, artifact restore and resume; PR #52 is still unmerged.
+2. Complete per-page style profiles and reference-reel workflows.
+3. Complete OAuth, scheduling, comment-to-DM and connected analytics integrations.
+4. Build topic-to-carousel generation and review.
+5. Bring PR #51/#52 changes into canonical main before claiming shipped parity.
 
 Do not quote a single parity percentage until every capability has explicit acceptance tests on the canonical main branch.
