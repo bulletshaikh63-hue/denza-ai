@@ -1,8 +1,13 @@
 name: Denza Long Video Worker
+run-name: Denza video ${{ inputs.job_id }}
 
 on:
   workflow_dispatch:
     inputs:
+      job_id:
+        description: "Persistent queue job ID created by the Denza dashboard"
+        required: true
+        type: string
       video_url:
         description: "HTTPS GitHub Release asset URL (MP4/MOV/MKV/WebM, max 500 MB)"
         required: true
@@ -20,11 +25,7 @@ on:
         default: "5"
 
 permissions:
-  contents: read
-
-concurrency:
-  group: denza-long-video-${{ github.ref }}
-  cancel-in-progress: false
+  contents: write
 
 jobs:
   process:
@@ -42,6 +43,10 @@ jobs:
           sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-noto-core
           python -m pip install --upgrade pip
           pip install -r requirements.txt faster-whisper opencv-python-headless
+      - name: Mark queued job as running
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status running
       - name: Download validated source video
         env:
           VIDEO_URL: ${{ inputs.video_url }}
@@ -70,3 +75,15 @@ jobs:
           path: output/clips/
           if-no-files-found: error
           retention-days: 14
+      - name: Mark job completed
+        if: success()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status completed --details '{"run_id": ${{ github.run_id }}, "artifact_name": "denza-clips-${{ github.run_number }}"}'
+      - name: Mark job failed
+        if: failure()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status failed --details '{"run_id": ${{ github.run_id }}, "failure": "A workflow step failed"}'
