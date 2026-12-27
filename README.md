@@ -42,7 +42,7 @@ Short version:
 | `GEMINI_API_KEY` | Recommended (ya Groq) | Script, rewrite aur QC critic (free tier) |
 | `GEMINI_MODEL` (Variable) | Optional | Default `gemini-2.5-flash` with fallback to `gemini-2.0-flash` |
 | `GROQ_API_KEY` | Optional | Gemini quota khatam hone par backup LLM |
-| `TELEGRAM_BOT_TOKEN` | Optional (recommended) | Telegram par video aur alerts bhejta hai |
+| `TELEGRAM_BOT_TOKEN` | Optional (recommended) | Telegram par text-only operational alerts bhejta hai |
 | `TELEGRAM_CHAT_ID` | With bot token | Aapka personal chat ID (security filter bhi hai) |
 | `PEXELS_API_KEY` | Optional | Real stock background video clips |
 | `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `YOUTUBE_REFRESH_TOKEN` | For YT auto-post | YouTube Data API resumable upload |
@@ -52,10 +52,10 @@ Short version:
 ## Honest limits aur safety (important)
 - **Zero cost possible hai, par cloud "unlimited" nahi hota.** Free Gemini/Groq tiers ki daily rate limits aur GitHub Actions fair-use limits hain. Practical zero-cost speed **2–5 quality reels/day** rakho.
 - **Platform daily upload limits hamesha rehti hain.** Instagram/YouTube API quotas aur anti-spam rules apply hote hain. Har account par din mein 2–4 original quality posts safe zone hai.
-- **YouTube unverified app note:** Naye Google Cloud OAuth projects (audit na kiye hue) ke API se upload ki gayi videos **private** rehti hain jab tak Google app verification/audit clear na kare. Isliye default `youtube_privacy: "private"` rakha hai. Shuru mein Telegram se MP4 lekar manually public upload karna sabse reliable tareeka hai.
+- **YouTube unverified app note:** Naye Google Cloud OAuth projects (audit na kiye hue) ke API se upload ki gayi videos **private** rehti hain jab tak Google app verification/audit clear na kare. Isliye default `youtube_privacy: "private"` rakha hai. Shuru mein Denza Clips Library/review artifact se MP4 download karke manually public upload karna sabse reliable tareeka hai.
 - **Repo Public vs Private:** GitHub Pages free tier aur Instagram Graph API ka `video_url` fetch (public release asset URL) aasaan rakhne ke liye **public repo** recommend hai. Aapki keys GitHub Secrets mein encrypted hoti hain — repo mein plain text keys kabhi mat daalo. Agar repo private hai toh free GitHub Pages public nahi hoga aur release asset URL public nahi hoga (Instagram auto-post ke liye public URL chahiye).
 - **60-day schedule rule:** 60 din tak repository mein koi activity nahi hoti toh GitHub scheduled workflows pause kar deta hai. Manual run trigger karna ya repo re-enable karna padta hai.
-- **Approve-first recommended:** Naye page ko bina review ke full-auto mat rakho. Pehle 1–2 hafte QC scores aur Telegram previews dekhkar tone set karo, phir Auto-post on karo.
+- **Approve-first recommended:** Naye page ko bina review ke full-auto mat rakho. Pehle 1–2 hafte QC scores aur Denza dashboard previews dekhkar tone set karo, phir Auto-post on karo.
 
 ## Local run (agar kabhi PC mil jaye)
 ```bash
