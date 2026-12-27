@@ -1332,6 +1332,10 @@
     }
     let url = $('clips-video-url').value.trim();
     const file = $('clips-video-file').files && $('clips-video-file').files[0];
+    if (!$('clips-public-consent').checked) {
+      setFeedback('clips-feedback', 'Aage badhne se pehle confirm karo: source video public GitHub Release par sabko accessible hogi.', 'err');
+      return;
+    }
     const allowed = /\.(mp4|mov|mkv|webm)$/i;
     if (file) {
       if (file.size > 500 * 1024 * 1024) { setFeedback('clips-feedback', 'Video 500 MB se chhoti honi chahiye.', 'err'); return; }
