@@ -208,15 +208,35 @@ def create_carousel(topic, brain, output_dir, source_url="", source_summary=""):
     }
     manifest_path = out_dir / "manifest.json"
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    pdf_path = out_dir / "denza-carousel.pdf"
+    slide_images = [Image.open(path).convert("RGB") for path in slide_files]
+    try:
+        slide_images[0].save(
+            pdf_path,
+            "PDF",
+            save_all=True,
+            append_images=slide_images[1:],
+            resolution=150.0,
+            title=_clean(carousel["title"], 90),
+            author=_clean(brand, 28),
+        )
+    finally:
+        for image in slide_images:
+            image.close()
+
+    manifest["pdf_file"] = pdf_path.name
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     zip_path = out_dir / "denza-carousel.zip"
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.write(manifest_path, "manifest.json")
+        archive.write(pdf_path, pdf_path.name)
         for slide_path in slide_files:
             archive.write(slide_path, "slides/" + Path(slide_path).name)
     return {
         "title": carousel["title"],
         "slide_count": len(slide_files),
         "manifest_path": str(manifest_path),
+        "pdf_path": str(pdf_path),
         "zip_path": str(zip_path),
         "provider": provider,
         "approval_required": True,
