@@ -5,7 +5,8 @@ from unittest.mock import patch
 
 from denza.long_video import (
     ClipWindow, LongVideoError, TranscriptSegment, _srt_time,
-    _build_crop_x_expression, create_long_video_clips, select_clip_windows, trim_silent_edges, write_clip_srt,
+    _build_crop_x_expression, build_keep_intervals, create_long_video_clips, detect_silence_intervals,
+    export_vertical_clip, select_clip_windows, trim_silent_edges, write_clip_srt,
 )
 
 
@@ -31,6 +32,38 @@ class LongVideoTests(unittest.TestCase):
             select_clip_windows([], 100)
         with self.assertRaises(LongVideoError):
             select_clip_windows(self.segments, 100, min_clip_seconds=60, max_clip_seconds=20)
+
+    def test_build_keep_intervals_removes_internal_silence(self):
+        self.assertEqual(build_keep_intervals(10, [(2, 3), (4, 6)]),
+                         [(0.0, 2.0), (3.0, 4.0), (6.0, 10)])
+
+    def test_silence_detector_parses_ffmpeg_output(self):
+        fake = type('Completed', (), {'returncode': 0, 'stderr': 'silence_start: 1.000\\nsilence_end: 2.000\\nsilence_start: 4.000\\nsilence_end: 5.000', 'stdout': ''})()
+        with patch('denza.long_video.subprocess.run', return_value=fake):
+            intervals = detect_silence_intervals('source.mp4', ClipWindow(10, 20, 1, 'test'))
+        self.assertEqual(intervals, [(1.0, 2.0), (4.0, 5.0)])
+
+    def test_srt_timestamps_are_remapped_after_silence_removal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            segments = [TranscriptSegment(0, 2, 'First'), TranscriptSegment(3, 4, 'Second'), TranscriptSegment(6, 10, 'Third')]
+            path = write_clip_srt(segments, ClipWindow(0, 10, 1, 'test'), Path(tmp) / 'mapped.srt', keep_intervals=[(0, 2), (3, 4), (6, 10)])
+            content = path.read_text(encoding='utf-8')
+            self.assertIn('00:00:02,000 --> 00:00:03,000', content)
+            self.assertIn('00:00:03,000 --> 00:00:07,000', content)
+
+    def test_export_filtergraph_keeps_video_audio_and_caption_timelines_aligned(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / 'clip.mp4'
+            subtitles = Path(tmp) / 'clip.srt'
+            subtitles.write_text('1\\n00:00:00,000 --> 00:00:01,000\\nHi\\n', encoding='utf-8')
+            with patch('denza.long_video._run') as run:
+                export_vertical_clip('source.mp4', ClipWindow(0, 10, 1, 'test'), output, subtitles, smart_reframe=False, keep_intervals=[(0, 2), (3, 10)])
+            command = run.call_args.args[0]
+            graph = command[command.index('-filter_complex') + 1]
+            self.assertIn('concat=n=2:v=1:a=0', graph)
+            self.assertIn('concat=n=2:v=0:a=1', graph)
+            self.assertIn('atrim=start=3.000:end=10.000', graph)
+            self.assertIn('subtitles=', graph)
 
     def test_srt_is_relative_to_clip_window(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -76,8 +109,9 @@ class LongVideoTests(unittest.TestCase):
             source = Path(tmp) / "source.mp4"
             source.write_bytes(b"test")
             out = Path(tmp) / "clips"
-            manifest = create_long_video_clips(source, out, transcriber=lambda _p: self.segments,
-                                               max_clips=2, min_clip_seconds=20, max_clip_seconds=40)
+            with patch('denza.long_video.detect_silence_intervals', return_value=None):
+                manifest = create_long_video_clips(source, out, transcriber=lambda _p: self.segments,
+                                                   max_clips=2, min_clip_seconds=20, max_clip_seconds=40)
             self.assertEqual(manifest["clip_count"], 2)
             self.assertTrue(manifest["approval_required"])
             self.assertFalse(manifest["published"])
