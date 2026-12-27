@@ -48,7 +48,7 @@ The prior repository audit recorded **0/12 capabilities as strictly complete on 
 
 - HLS media playlists are streamed with redirects disabled and bounded connect/read timeouts.
 - Oversized declared Content-Length is rejected before reading; chunked bodies are capped at 2 MiB during streaming, so the response is never buffered without a limit.
-- Playlist parsing validates the HLS signature, rejects master playlists, and requires every segment/key URI to remain on the same explicitly allow-listed HTTPS host.
+- Playlist parsing validates the HLS signature, rejects master playlists, and requires every segment/key URI to remain on the same explicitly allow-listed HTTPS host on the standard port, without embedded credentials; malformed URL authorities are rejected cleanly.
 - Unit coverage includes declared-size rejection, chunked-size rejection, redirects, cross-host references and the bounded capture pipeline. Real-source end-to-end live acceptance remains pending and must use a stream the project owner is authorized to capture.
 
 ## Verified additions on PR #51/#52 feature branches
