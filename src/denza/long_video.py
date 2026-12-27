@@ -147,6 +147,20 @@ def select_clip_windows(segments: Iterable, duration: float, max_clips: int = 5,
     return sorted(selected, key=lambda c: c.start)
 
 
+def trim_silent_edges(segments: Iterable, window: ClipWindow, padding_seconds: float = 0.25,
+                      minimum_seconds: float = 5.0) -> ClipWindow:
+    """Trim transcript-confirmed quiet head/tail while preserving subtitle timing."""
+    rows = [segment for segment in _coerce_segments(segments)
+            if segment.end > window.start and segment.start < window.end]
+    if not rows:
+        return window
+    start = max(window.start, min(item.start for item in rows) - max(0.0, padding_seconds))
+    end = min(window.end, max(item.end for item in rows) + max(0.0, padding_seconds))
+    if end - start < minimum_seconds:
+        return window
+    return ClipWindow(round(start, 3), round(end, 3), window.score, window.title)
+
+
 def _srt_time(seconds: float) -> str:
     ms = max(0, int(round(seconds * 1000)))
     hours, ms = divmod(ms, 3_600_000)
@@ -285,7 +299,8 @@ def create_long_video_clips(video_path: str | Path, output_dir: str | Path,
     segments = _coerce_segments(engine(source))
     if not segments:
         raise LongVideoError("Transcription returned no usable speech segments.")
-    windows = select_clip_windows(segments, duration, max_clips, min_clip_seconds, max_clip_seconds)
+    windows = [trim_silent_edges(segments, window) for window in
+               select_clip_windows(segments, duration, max_clips, min_clip_seconds, max_clip_seconds)]
     clips = []
     for index, window in enumerate(windows, 1):
         stem = f"clip_{index:02d}"
