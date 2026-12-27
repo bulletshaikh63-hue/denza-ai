@@ -291,6 +291,53 @@ class JobQueueTests(unittest.TestCase):
             )
 
     @patch("denza.job_queue.requests.get")
+    def test_validates_live_resume_run_id_against_queue_record(self, get):
+        original = {
+            "job_id": "live-resume-1",
+            "status": "running",
+            "source_type": "authorized_hls_live",
+            "stream_url": "https://media.example/live/index.m3u8",
+            "resume_run_id": "123456",
+        }
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {
+            "content": base64.b64encode(json.dumps(original).encode()).decode(),
+            "sha": "resume-sha",
+        }
+        get.return_value = response
+
+        record = validate_job_source(
+            "live-resume-1", original["stream_url"], "acme/denza-ai", "token",
+            source_field="stream_url", resume_run_id="123456"
+        )
+
+        self.assertEqual(record["resume_run_id"], "123456")
+
+    @patch("denza.job_queue.requests.get")
+    def test_rejects_mismatched_live_resume_run_id(self, get):
+        original = {
+            "job_id": "live-resume-2",
+            "status": "running",
+            "source_type": "authorized_hls_live",
+            "stream_url": "https://media.example/live/index.m3u8",
+            "resume_run_id": "123456",
+        }
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {
+            "content": base64.b64encode(json.dumps(original).encode()).decode(),
+            "sha": "resume-sha",
+        }
+        get.return_value = response
+
+        with self.assertRaisesRegex(VideoJobRecordError, "resume run"):
+            validate_job_source(
+                "live-resume-2", original["stream_url"], "acme/denza-ai", "token",
+                source_field="stream_url", resume_run_id="654321"
+            )
+
+    @patch("denza.job_queue.requests.get")
     def test_rejects_source_validation_before_worker_is_running(self, get):
         original = {
             "job_id": "job-source-queued",
