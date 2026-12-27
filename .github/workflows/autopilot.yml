@@ -28,6 +28,11 @@ on:
           - approve
           - auto
         default: approve
+      page_id:
+        description: "Optional page-specific style profile ID"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -75,11 +80,13 @@ jobs:
           DENZA_COUNT: ${{ github.event.inputs.count || '1' }}
           DENZA_TOPIC: ${{ github.event.inputs.topic || '' }}
           DENZA_MODE: ${{ github.event.inputs.mode || '' }}
+          DENZA_PAGE_ID: ${{ github.event.inputs.page_id || '' }}
         run: |
           python -m denza.cli run \
             --count "$DENZA_COUNT" \
             --topic "$DENZA_TOPIC" \
             --mode "$DENZA_MODE" \
+            --page-id "$DENZA_PAGE_ID" \
             --force
 
       - name: Save state and dashboard data
