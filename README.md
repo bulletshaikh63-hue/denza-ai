@@ -17,7 +17,7 @@ Denza ek **₹0/month subscription-free** AI short-video (Instagram Reels / YouT
 - **Brain:** Niche, language, TTS voice, duration slider, resolution, Approve-first/Full Auto mode, banned-word chips, custom instructions, RSS sources aur YouTube/Instagram toggles edit karke **direct GitHub par `brain.json` commit** karta hai.
 - **New Run:** Custom topic ya auto-research se reels generate karne ke liye GitHub `workflow_dispatch` trigger karta hai aur recent runs dikhata hai.
 - **Clips Library:** Long video aur authorized live HLS jobs ke liye persistent queue, workflow progress, retry/redispatch, cross-run live resume, MP4 previews, SRT download aur per-clip review. Public GitHub Release source visibility ke liye explicit acknowledgement required hai.
-- **Carousel Studio:** Topic + HTTPS source se six-slide 1080×1350 carousel generate karta hai; PNG/manifest ZIP artifact, per-slide Approve/Reject metadata aur no-auto-publish review flow.
+- **Carousel Studio:** Topic + HTTPS source se six-slide 1080×1350 carousel generate karta hai; PNG/manifest ZIP artifact, per-slide Approve/Reject metadata aur no-auto-publish review flow.- **Carousel Studio:** Topic + HTTPS source se six-slide 1080×1350 carousel, multi-page PDF, individual PNGs aur manifest ZIP generate karta hai; dashboard se PDF/PNG direct download, per-slide Approve/Reject metadata aur no-auto-publish review flow.
 - **GitHub Connection:** Apna GitHub Personal Access Token dashboard Settings modal mein daalte ho. Token sirf aapke browser ke `localStorage` mein rehta hai aur sirf `api.github.com` ko bheja jaata hai.
 
 ## Quick Setup (Phone only)
