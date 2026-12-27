@@ -1220,7 +1220,10 @@
               return JSON.parse(b64DecodeUnicode(raw.content || ''));
             } catch (_) { return null; }
           }));
-        const history = records.filter(function (record) { return record && record.job_id && !activeIds.has(record.job_id); })
+        const validRecords = records.filter(function (record) { return record && record.job_id; });
+        const counts = { queued: 0, running: 0, capturing: 0, processing: 0, completed: 0, failed: 0 };
+        validRecords.forEach(function (record) { if (Object.prototype.hasOwnProperty.call(counts, record.status)) counts[record.status] += 1; });
+        const history = validRecords.filter(function (record) { return !activeIds.has(record.job_id); })
           .sort(function (a, b) { return new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0); });
         const historyRows = await Promise.all(history.map(async function (record) {
           let actions = '';
@@ -1253,7 +1256,9 @@
           const statusClass = record.status === 'completed' ? 'pill-posted' : (record.status === 'failed' ? 'pill-sample' : 'pill-review');
           return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(record.job_id) + '</div><div class="run-row-sub">' + esc(record.source_type === 'authorized_hls_live' ? 'Authorized live stream' : 'Long video') + ' · ' + esc(formatDate(record.created_at)) + esc(updated) + esc(artifactHint) + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ' + statusClass + '">' + esc(record.status) + '</span>' + actions + runLink + '</div></div>';
         }));
-        queueHistoryHtml = historyRows.join('');
+        const summaryPills = ['queued', 'running', 'capturing', 'processing', 'completed', 'failed'].filter(function (status) { return counts[status] > 0; })
+          .map(function (status) { const cls = status === 'completed' ? 'pill-posted' : (status === 'failed' ? 'pill-sample' : 'pill-review'); return '<span class="pill ' + cls + '">' + esc(status) + ' ' + counts[status] + '</span>'; }).join('');
+        queueHistoryHtml = (validRecords.length ? '<div class="run-row"><div class="run-row-main"><div class="run-row-title">Recent queue · ' + validRecords.length + ' jobs</div><div class="run-row-sub">Persistent queue snapshot</div></div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + summaryPills + '</div></div>' : '') + historyRows.join('');
       } catch (_) {}
       box.innerHTML = rows.map(function (row) { return row.html; }).join('') + queueHistoryHtml;
       // Bind manifest clip objects to their rendered cards for review actions.
