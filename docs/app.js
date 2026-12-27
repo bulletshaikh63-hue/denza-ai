@@ -654,7 +654,7 @@
   carouselForm.addEventListener('submit', async function (event) {
     event.preventDefault();
     const topic = $('carousel-topic').value.trim();
-    if (!topic || topic.length > 500 || /[\\x00-\\x1f\\x7f]/.test(topic)) {
+    if (!topic || topic.length > 500 || /[\x00-\x1f\x7f]/.test(topic)) {
       setFeedback('carousel-feedback', 'Topic 1–500 characters ka hona chahiye aur control characters allowed nahi hain.', 'err');
       return;
     }
