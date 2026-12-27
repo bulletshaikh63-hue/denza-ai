@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from denza.media_storage import PrivateMediaStore
+from denza.clip_workflow import cut_style_duration_bounds
 from denza.recording_clips import (
     RecordingMetadata,
     RecordingReferenceRegistry,
@@ -249,6 +250,27 @@ class RecordingClipTests(unittest.TestCase):
         self.assertEqual(render.call_args.args[0], self.media)
         self.assertIs(render.call_args.kwargs["approved"], True)
 
+
+    def test_cut_style_selects_bounded_clip_windows(self):
+        self.assertEqual(cut_style_duration_bounds("tight"), (10.0, 35.0))
+        self.assertEqual(cut_style_duration_bounds("balanced"), (15.0, 60.0))
+        self.assertEqual(cut_style_duration_bounds("relaxed"), (25.0, 90.0))
+        for invalid in ("extreme", True, None):
+            with self.subTest(invalid=invalid):
+                with self.assertRaises(ValueError):
+                    cut_style_duration_bounds(invalid)
+
+    def test_recording_clip_drafts_forward_selected_cut_style(self):
+        with patch("denza.recording_clips.create_clip_drafts") as create:
+            create.return_value = self.make_batch()
+            create_recording_clip_drafts(
+                self.metadata(),
+                selected_account_id="page-1",
+                transcriber=None,
+                provider_name="test",
+                cut_style="tight",
+            )
+        self.assertEqual(create.call_args.kwargs["cut_style"], "tight")
 
 if __name__ == "__main__":
     unittest.main()
