@@ -23,6 +23,11 @@ on:
         required: false
         type: string
         default: ""
+      resume_run_id:
+        description: "Optional prior successful live-worker run ID whose artifact should be restored instead of capturing again"
+        required: false
+        type: string
+        default: ""
       max_clips:
         description: "Maximum number of review clips"
         required: true
@@ -32,6 +37,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   capture-and-process:
@@ -43,6 +49,15 @@ jobs:
         with:
           python-version: "3.11"
           cache: pip
+      - name: Restore prior live-worker artifact for resume
+        if: inputs.resume_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.resume_run_id }}
+          pattern: denza-live-clips-*
+          merge-multiple: true
+          path: .
       - name: Install FFmpeg and transcription dependencies
         run: |
           sudo apt-get update -y
@@ -56,12 +71,14 @@ jobs:
           JOB_ID: ${{ inputs.job_id }}
         run: python -m denza.cli job-status --job-id "$JOB_ID" --status running
       - name: Mark job as capturing
+        if: inputs.resume_run_id == ''
         env:
           PYTHONPATH: src
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           JOB_ID: ${{ inputs.job_id }}
         run: python -m denza.cli job-status --job-id "$JOB_ID" --status capturing
       - name: Capture and process live segments incrementally
+        if: inputs.resume_run_id == ''
         env:
           PYTHONPATH: src
           DENZA_LIVE_ALLOWED_HOSTS: ${{ vars.DENZA_LIVE_ALLOWED_HOSTS }}
@@ -73,6 +90,16 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python -m denza.cli run-live-processing --url "$STREAM_URL" --job-id "$JOB_ID" --input-dir worker-input/live-segments --output output/clips --seconds "$CAPTURE_SECONDS" --segment-seconds 60 --max-clips "$MAX_CLIPS" --language "$VIDEO_LANGUAGE"
+      - name: Resume processing from restored artifact
+        if: inputs.resume_run_id != ''
+        env:
+          PYTHONPATH: src
+          MAX_CLIPS: ${{ inputs.max_clips }}
+          VIDEO_LANGUAGE: ${{ inputs.language }}
+          JOB_ID: ${{ inputs.job_id }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python -m denza.cli resume-live-processing --job-id "$JOB_ID" --input-dir worker-input/live-segments --output output/clips --max-clips "$MAX_CLIPS" --language "$VIDEO_LANGUAGE"
       - name: Upload Clips Library review artifact
         uses: actions/upload-artifact@v4
         with:
