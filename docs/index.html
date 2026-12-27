@@ -477,7 +477,7 @@
             <h3 class="block-title">2. Start cloud processing</h3>
             <form id="clips-run-form" novalidate>
               <label class="field"><span>GitHub Release video URL</span><input class="input" id="clips-video-url" type="url" required placeholder="https://github.com/owner/repo/releases/download/..." /></label>
-              <label class="field"><input id="clips-public-consent" type="checkbox" required /> I understand this source video will be uploaded to a PUBLIC GitHub Release and anyone with the link may access it. I have permission to share it publicly.</label>
+              <label class="field"><input id="clips-public-consent" type="checkbox" required /> I understand this source video will be stored as a GitHub Release asset. Access follows repository visibility: public repositories expose it publicly; private repositories restrict it to authorised repository users. I have permission to upload it.</label>
               <label class="field"><span>Transcription language (optional)</span><input class="input" id="clips-language" class="input" placeholder="hi, en, bn — blank for auto-detect" /></label>
               <label class="field"><span>Maximum clips</span><select class="input" id="clips-max"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option></select></label>
               <button type="submit" class="btn btn-primary" id="clips-run-btn">Start Video Processing</button>
