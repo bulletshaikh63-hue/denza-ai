@@ -1,0 +1,95 @@
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import MagicMock, patch
+
+from denza.live_capture import LiveCaptureError, capture_hls_stream, validate_hls_playlist
+
+
+PLAYLIST = """#EXTM3U
+#EXT-X-TARGETDURATION:6
+#EXTINF:6.0,
+segment-001.ts
+#EXTINF:6.0,
+segment-002.ts
+"""
+
+
+class LiveCaptureTests(unittest.TestCase):
+    @patch("denza.live_capture.requests.get")
+    def test_accepts_media_playlist_on_explicit_allowlist(self, get):
+        response = MagicMock()
+        response.status_code = 200
+        response.content = PLAYLIST.encode()
+        response.text = PLAYLIST
+        get.return_value = response
+        url, host = validate_hls_playlist("https://media.example/live/index.m3u8", {"media.example"})
+        self.assertEqual(url, "https://media.example/live/index.m3u8")
+        self.assertEqual(host, "media.example")
+        get.assert_called_once()
+
+    @patch("denza.live_capture.requests.get")
+    def test_rejects_unlisted_host_before_network_access(self, get):
+        with self.assertRaises(LiveCaptureError):
+            validate_hls_playlist("https://other.example/live/index.m3u8", {"media.example"})
+        get.assert_not_called()
+
+    @patch("denza.live_capture.requests.get")
+    def test_rejects_cross_host_segments(self, get):
+        response = MagicMock()
+        response.status_code = 200
+        response.content = PLAYLIST.encode()
+        response.text = PLAYLIST.replace("segment-001.ts", "https://evil.example/segment.ts")
+        get.return_value = response
+        with self.assertRaises(LiveCaptureError):
+            validate_hls_playlist("https://media.example/live/index.m3u8", {"media.example"})
+
+    @patch("denza.live_capture.requests.get")
+    def test_rejects_master_playlist(self, get):
+        response = MagicMock()
+        response.status_code = 200
+        response.content = b"#EXTM3U"
+        response.text = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nvariant.m3u8"
+        get.return_value = response
+        with self.assertRaises(LiveCaptureError):
+            validate_hls_playlist("https://media.example/live/master.m3u8", {"media.example"})
+
+    @patch("denza.live_capture.requests.get")
+    def test_rejects_redirects(self, get):
+        response = MagicMock()
+        response.status_code = 302
+        get.return_value = response
+        with self.assertRaises(LiveCaptureError):
+            validate_hls_playlist("https://media.example/live/index.m3u8", {"media.example"})
+
+    @patch("denza.live_capture.subprocess.run")
+    @patch("denza.live_capture.requests.get")
+    def test_captures_with_bounded_ffmpeg_duration(self, get, run):
+        response = MagicMock()
+        response.status_code = 200
+        response.content = PLAYLIST.encode()
+        response.text = PLAYLIST
+        get.return_value = response
+
+        def fake_run(command, **kwargs):
+            Path(command[-1]).write_bytes(b"captured")
+            return MagicMock(returncode=0, stderr="")
+        run.side_effect = fake_run
+        with TemporaryDirectory() as tmp:
+            result = capture_hls_stream(
+                "https://media.example/live/index.m3u8", Path(tmp) / "capture.mp4",
+                duration_seconds=60, allowed_hosts={"media.example"})
+            self.assertEqual(result.read_bytes(), b"captured")
+        command = run.call_args.args[0]
+        self.assertEqual(command[command.index("-t") + 1], "60")
+        self.assertIn("https,tls,tcp,crypto", command)
+
+    def test_rejects_unbounded_duration_and_non_mp4_output(self):
+        with self.assertRaises(LiveCaptureError):
+            capture_hls_stream("https://media.example/live/index.m3u8", "/tmp/capture.mp4", 3600, {"media.example"})
+        with self.assertRaises(LiveCaptureError):
+            capture_hls_stream("https://media.example/live/index.m3u8", "/tmp/capture.ts", 60, {"media.example"})
+
+
+if __name__ == "__main__":
+    unittest.main()
