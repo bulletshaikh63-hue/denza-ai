@@ -125,16 +125,23 @@ def main(argv=None):
                 return
             match = __import__("re").search(r"(\\d+)", path.stem)
             index = int(match.group(1)) if match else len(processed) + len(failures)
-            try:
-                item = process_live_segment_incremental(path, args.output, index,
-                    language=args.language or None)
-                checkpoint = save_completed_segment(checkpoint_path, path, item)
-                processed.append(item)
-                print(f"Processed live segment {path.name}", flush=True)
-            except LongVideoError as exc:
-                checkpoint = save_failed_segment(checkpoint_path, path, str(exc))
-                failures.append({"segment": path.name, "error": str(exc)})
-                print(f"Skipped live segment {path.name}: {exc}", file=sys.stderr, flush=True)
+            last_error = None
+            for attempt in range(3):
+                try:
+                    item = process_live_segment_incremental(path, args.output, index,
+                        language=args.language or None)
+                    checkpoint = save_completed_segment(checkpoint_path, path, item)
+                    processed.append(item)
+                    print(f"Processed live segment {path.name} (attempt {attempt + 1})", flush=True)
+                    return
+                except LongVideoError as exc:
+                    last_error = exc
+                    checkpoint = save_failed_segment(checkpoint_path, path, str(exc))
+                    if attempt < 2:
+                        import time
+                        time.sleep(2 ** attempt)
+            failures.append({"segment": path.name, "error": str(last_error)})
+            print(f"Skipped live segment {path.name}: {last_error}", file=sys.stderr, flush=True)
         try:
             files = capture_hls_segments_incremental(args.url, args.input_dir,
                 args.seconds, args.segment_seconds, on_segment=process_one)
