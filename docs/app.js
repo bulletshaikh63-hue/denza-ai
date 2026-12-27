@@ -1128,6 +1128,26 @@
             queueHint = ' · ' + jobMatch[1] + ' · queue ' + String(queueRecord && queueRecord.status || 'unknown');
           } catch (_) { queueHint = ' · ' + jobMatch[1]; }
         }
+        let executionHint = '';
+        let executionProgress = '';
+        if (run.status === 'in_progress') {
+          try {
+            const jobData = await ghRequest('/repos/' + state.settings.repo + '/actions/runs/' + run.id + '/jobs?per_page=20');
+            const jobs = jobData.jobs || [];
+            const steps = jobs.reduce(function (all, job) { return all.concat((job.steps || []).map(function (step) { return { name: step.name, status: step.status, conclusion: step.conclusion }; })); }, []);
+            const finished = steps.filter(function (step) { return step.status === 'completed'; }).length;
+            const current = steps.find(function (step) { return step.status === 'in_progress'; });
+            const next = steps.find(function (step) { return step.status === 'pending'; });
+            const active = current || next;
+            if (active) executionHint = ' · ' + (current ? 'Now: ' : 'Next: ') + active.name;
+            if (steps.length) {
+              const percent = Math.round((finished / steps.length) * 100);
+              executionProgress = '<span class="job-meta">' + percent + '% workflow steps · ' + finished + '/' + steps.length + ' complete</span>';
+            }
+          } catch (_) { executionHint = ' · Workflow details unavailable'; }
+        } else if (run.status === 'queued') {
+          executionHint = ' · Waiting for an available runner';
+        }
         let artifact = null;
         if (run.status === 'completed' && run.conclusion === 'success') {
           try {
@@ -1147,7 +1167,7 @@
           (queueRecord.source_type === 'authorized_hls_live' ? queueRecord.stream_url : queueRecord.source_url)
           ? '<button type="button" class="btn btn-ghost btn-sm" data-retry-video-job="' + esc(queueRecord.job_id) + '">Retry failed job</button>'
           : '';
-        const artifactHint = esc(queueHint) + (artifact ? ' · ' + Math.max(1, Math.round((artifact.size_in_bytes || 0) / 1024 / 1024)) + ' MB · expires ' + esc(formatDate(artifact.expires_at)) : (run.conclusion === 'success' ? ' · Artifact unavailable or expired' : ''));
+        const artifactHint = esc(queueHint) + esc(executionHint) + (artifact ? ' · ' + Math.max(1, Math.round((artifact.size_in_bytes || 0) / 1024 / 1024)) + ' MB · expires ' + esc(formatDate(artifact.expires_at)) : (run.conclusion === 'success' ? ' · Artifact unavailable or expired' : ''));
         let previews = '';
         if (artifact) {
           try {
@@ -1176,7 +1196,7 @@
             previews = '<p class="job-meta">Inline preview unavailable: ' + esc(previewError.message) + '. Download ZIP se review kar sakte ho.</p>';
           }
         }
-        return { html: '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(displayName) + '</div><div class="run-row-sub">' + esc(formatDate(run.created_at)) + artifactHint + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ' + cls + '">' + esc(status) + '</span>' + retryAction + artifactAction + '<a href="' + esc(run.html_url) + '" target="_blank" rel="noopener" aria-label="Open workflow run">' + icon('external') + '</a></div></div>' + (previews ? '<div class="clip-review-grid" data-review-grid="' + esc(run.id) + '">' + previews + '</div>' : '') , runId: run.id, manifest: null };
+        return { html: '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(displayName) + '</div><div class="run-row-sub">' + esc(formatDate(run.created_at)) + artifactHint + (executionProgress ? '<br>' + executionProgress : '') + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ' + cls + '">' + esc(status) + '</span>' + retryAction + artifactAction + '<a href="' + esc(run.html_url) + '" target="_blank" rel="noopener" aria-label="Open workflow run">' + icon('external') + '</a></div></div>' + (previews ? '<div class="clip-review-grid" data-review-grid="' + esc(run.id) + '">' + previews + '</div>' : '') , runId: run.id, manifest: null };
       }));
       let pendingQueueHtml = '';
       try {
