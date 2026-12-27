@@ -96,7 +96,9 @@ def generate_carousel_draft(
     provider_call=None,
 ) -> tuple[CarouselDraft, str]:
     """Generate original slide copy with the configured Gemini/Groq JSON provider."""
-    if language not in {"hinglish", "hindi", "english"}:
+    if isinstance(slide_count, bool) or not isinstance(slide_count, int) or not 3 <= slide_count <= 10:
+        raise CarouselDraftError("slide_count must be an integer from 3 to 10")
+    if not isinstance(language, str) or language not in {"hinglish", "hindi", "english"}:
         raise CarouselDraftError("language must be hinglish, hindi, or english")
 
     if provider_call is None:
@@ -129,6 +131,6 @@ def generate_carousel_draft(
         generator=lambda _topic, _count: data["slides"],
         slide_count=slide_count,
     )
-    if provider not in {"gemini", "groq"}:
+    if not isinstance(provider, str) or provider not in {"gemini", "groq"}:
         raise CarouselDraftError("carousel provider identity could not be verified")
     return draft, provider
