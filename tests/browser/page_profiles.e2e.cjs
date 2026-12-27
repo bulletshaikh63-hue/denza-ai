@@ -6,6 +6,11 @@ const ROOT = process.cwd();
 const PORT = 4179;
 const PROFILE_ID = 'browser_profile';
 
+function reply(route, options) {
+  const headers = Object.assign({ 'Access-Control-Allow-Origin': '*' }, options.headers || {});
+  return reply(route, Object.assign({}, options, { headers }));
+}
+
 function encodeProfile(profile) {
   return Buffer.from(JSON.stringify(profile), 'utf8').toString('base64');
 }
@@ -48,39 +53,45 @@ async function main() {
       const path = url.pathname;
       const method = request.method();
 
+      if (method === 'OPTIONS') {
+        return reply(route, { status: 204, headers: {
+          'Access-Control-Allow-Methods': 'GET,POST,PUT,OPTIONS',
+          'Access-Control-Allow-Headers': 'Authorization,Content-Type,Accept,X-GitHub-Api-Version',
+        } });
+      }
       if (method === 'GET' && path === '/repos/owner/denza-ai') {
-        return route.fulfill({ status: 200, json: { full_name: 'owner/denza-ai' } });
+        return reply(route, { status: 200, json: { full_name: 'owner/denza-ai' } });
       }
       if (method === 'GET' && path === '/repos/owner/denza-ai/contents/data/pages') {
-        return route.fulfill({
+        return reply(route, {
           status: 200,
           json: pageIds.map(name => ({ name, type: 'dir' })),
         });
       }
       if (method === 'GET' && path === '/repos/owner/denza-ai/contents/data/pages/' + PROFILE_ID + '/style.json') {
-        if (!savedProfile) return route.fulfill({ status: 404, json: { message: 'Not Found' } });
-        return route.fulfill({
+        if (!savedProfile) return reply(route, { status: 404, json: { message: 'Not Found' } });
+        return reply(route, {
           status: 200,
           json: { sha: 'mock-style-sha', content: encodeProfile(savedProfile) },
         });
       }
       if (method === 'GET' && path.startsWith('/repos/owner/denza-ai/contents/')) {
-        return route.fulfill({ status: 404, json: { message: 'Not Found' } });
+        return reply(route, { status: 404, json: { message: 'Not Found' } });
       }
       if (method === 'PUT' && path === '/repos/owner/denza-ai/contents/data/pages/' + PROFILE_ID + '/style.json') {
         const body = request.postDataJSON();
         savedProfile = JSON.parse(Buffer.from(body.content, 'base64').toString('utf8'));
         if (!pageIds.includes(PROFILE_ID)) pageIds.push(PROFILE_ID);
-        return route.fulfill({ status: 200, json: { content: { path: 'data/pages/' + PROFILE_ID + '/style.json' } } });
+        return reply(route, { status: 200, json: { content: { path: 'data/pages/' + PROFILE_ID + '/style.json' } } });
       }
       if (method === 'POST' && path === '/repos/owner/denza-ai/actions/workflows/autopilot.yml/dispatches') {
         dispatchPayload = request.postDataJSON();
-        return route.fulfill({ status: 204, body: '' });
+        return reply(route, { status: 204, body: '' });
       }
       if (method === 'GET' && path === '/repos/owner/denza-ai/actions/runs') {
-        return route.fulfill({ status: 200, json: { workflow_runs: [] } });
+        return reply(route, { status: 200, json: { workflow_runs: [] } });
       }
-      return route.fulfill({ status: 404, json: { message: 'Mock endpoint not found: ' + method + ' ' + path } });
+      return reply(route, { status: 404, json: { message: 'Mock endpoint not found: ' + method + ' ' + path } });
     });
 
     const page = await context.newPage();
