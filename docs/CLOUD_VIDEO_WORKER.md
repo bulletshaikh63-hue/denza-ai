@@ -1,5 +1,9 @@
 # Denza cloud video worker
 
+## Source-video privacy gate
+
+The Clips Library requires an explicit, unchecked-by-default confirmation before any source URL is queued or a local file is uploaded. The confirmation states that source media placed in a public GitHub Release can be accessed by anyone with the link and that the uploader has permission to share it publicly. This is an accidental-disclosure safeguard, **not private storage**: the source remains public. Do not upload confidential, personal, or otherwise non-public footage. A genuinely private source workflow still requires a private storage backend and authenticated worker download; that integration is not yet implemented.
+
 ## Run
 
 Open the dashboard's **Clips Library** tab. Select a local MP4/MOV/MKV/WebM
