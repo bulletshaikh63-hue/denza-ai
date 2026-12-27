@@ -69,7 +69,8 @@ jobs:
           PYTHONPATH: src
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           JOB_ID: ${{ inputs.job_id }}
-        run: python -m denza.cli job-status --job-id "$JOB_ID" --status running --details '{"run_id": ${{ github.run_id }}}'
+        run: |
+          python -m denza.cli job-status --job-id "$JOB_ID" --status running --details '{"run_id": ${{ github.run_id }}}'
       - name: Mark job as capturing
         if: inputs.resume_run_id == ''
         env:
