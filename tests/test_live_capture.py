@@ -114,10 +114,12 @@ class LiveCaptureTests(unittest.TestCase):
                 pattern = popen.call_args.args[0][-1]
                 Path(pattern.replace("%03d", "000")).write_bytes(b"segment-one")
                 Path(pattern.replace("%03d", "001")).write_bytes(b"segment-two")
+            poll_count = [0]
             def poll():
-                if process.poll.call_count == 1:
+                poll_count[0] += 1
+                if poll_count[0] == 1:
                     create_files()
-                return process.poll.side_effect[process.poll.call_count - 1]
+                return [None, None, 0][poll_count[0] - 1]
             process.poll.side_effect = poll
             files = capture_hls_segments_incremental(
                 "https://media.example/live/index.m3u8", Path(tmp) / "segments",
