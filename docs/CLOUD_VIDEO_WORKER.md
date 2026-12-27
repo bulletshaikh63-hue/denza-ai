@@ -13,6 +13,12 @@ The worker installs FFmpeg and faster-whisper, transcribes locally on the
 GitHub Actions runner, selects up to five transcript-centered excerpts, creates
 SRT captions, and exports vertical 1080×1920 MP4 clips. After the validated source download, the persistent queue moves to `processing` before transcription and clip generation, so the dashboard distinguishes download/setup from the compute-heavy stage.
 
+## Carousel Studio
+
+The dashboard's Carousel Studio accepts a topic, an HTTPS source URL and an optional short source summary. The cloud worker verifies that the dispatched URL and topic match the persistent job record, then generates six original 1080×1350 PNG slides, a JSON manifest and a ZIP artifact. Model output is constrained to the supplied source context; when no model is configured or its response is incomplete, a cautious six-slide fallback is used. The artifact is retained for 14 days.
+
+Each slide has its own Approve/Reject action. Decisions are saved under `data/carousel-reviews/<job-id>/<slide-id>.json` as review metadata only. The workflow does not publish or schedule carousel content automatically. A source URL must be HTTPS and must be accessible to the GitHub Actions runner.
+
 ## Review handoff
 
 The run uploads `denza-clips-N` as a GitHub Actions artifact for 14 days.
