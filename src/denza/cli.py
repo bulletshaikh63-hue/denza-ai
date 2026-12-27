@@ -81,6 +81,7 @@ def main(argv=None):
     p_validate_source.add_argument("--job-id", required=True)
     p_validate_source.add_argument("--source-url", required=True)
     p_validate_source.add_argument("--source-field", choices=["source_url", "stream_url"], default="source_url")
+    p_validate_source.add_argument("--resume-run-id", default="")
 
     sub.add_parser("sync", help="Rebuild dashboard JSON data")
 
@@ -249,7 +250,7 @@ def main(argv=None):
         try:
             record = validate_job_source(args.job_id, args.source_url,
                 os.environ.get("GITHUB_REPOSITORY", ""), os.environ.get("GITHUB_TOKEN", ""),
-                os.environ.get("GITHUB_REF_NAME", "main"), args.source_field)
+                os.environ.get("GITHUB_REF_NAME", "main"), args.source_field, args.resume_run_id)
         except Exception as exc:
             print(f"Could not validate video job source: {exc}", file=sys.stderr)
             sys.exit(1)
