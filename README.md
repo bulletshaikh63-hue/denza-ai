@@ -75,3 +75,6 @@ Local run par MP4 `output/<job_id>/reel.mp4` mein save hoti hai aur dashboard ke
 - `docs/` — GitHub Pages dashboard (`index.html`, `styles.css`, `app.js`), icons, sample reel
 - `scripts/github_uploader.py` — Zero-dependency GitHub repo creator/uploader for Android Termux
 - `tests/` — Unit tests (`python3 -m unittest discover -s tests`)
+
+## Dashboard DM Drafts
+The main dashboard includes a local-only Instagram DM draft composer. It validates message length and credential-free HTTPS links, shows a review preview, and supports copy-to-clipboard. Account and recipient values are labels only; the dashboard does not verify Instagram account connection or Meta messaging permissions, persist drafts, call Instagram APIs, or send messages. Follow Meta's recipient eligibility and messaging-window rules when using any message outside this drafting aid.
