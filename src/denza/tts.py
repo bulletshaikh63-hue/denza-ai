@@ -162,7 +162,6 @@ def build_ass(
     outline_w = int(10 * scale)
     head_outline = int(14 * scale)
     head_margin_v = int(150 * scale)
-    main_margin_v = int(285 * scale)
 
     lines = [
         "[Script Info]",
