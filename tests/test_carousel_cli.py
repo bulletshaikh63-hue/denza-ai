@@ -39,5 +39,31 @@ class CarouselCliTests(unittest.TestCase):
         self.assertEqual(payload["archive"], "out/carousel.zip")
 
 
+    def test_failed_quality_gate_prevents_rendering(self):
+        draft = CarouselDraft(
+            topic="Risky claim",
+            slides=(
+                CarouselSlide("First", "A useful short explanation."),
+                CarouselSlide("Second", "Another useful explanation."),
+                CarouselSlide("Third", "One final practical takeaway."),
+            ),
+        )
+        output = io.StringIO()
+        failed_qc = {
+            "score": 40, "passed": False, "status": "approval_required",
+            "publishable": False, "checks": [], "manual_fact_check_required": True,
+        }
+        with patch("denza.cli.generate_carousel_draft", return_value=(draft, "gemini")):
+            with patch("denza.cli.evaluate_carousel_draft", return_value=failed_qc):
+                with patch("denza.cli.render_carousel") as render:
+                    with contextlib.redirect_stdout(output):
+                        with self.assertRaises(SystemExit) as exit_info:
+                            main(["carousel", "--topic", "Risky claim"])
+        self.assertEqual(exit_info.exception.code, 3)
+        render.assert_not_called()
+        payload = json.loads(output.getvalue())
+        self.assertFalse(payload["rendered"])
+        self.assertFalse(payload["qc"]["passed"])
+
 if __name__ == "__main__":
     unittest.main()
