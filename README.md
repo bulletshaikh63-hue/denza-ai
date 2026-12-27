@@ -78,3 +78,6 @@ Local run par MP4 `output/<job_id>/reel.mp4` mein save hoti hai aur dashboard ke
 
 ## Five-agent / two-judge orchestration core
 The provider-injected orchestration core defines Scout, Strategist, Creator, Editor and Publisher stages, followed by independent Sentinel and Oracle reviews. It requires all seven callables, bounds revision attempts, fails closed on blocked agents or rejected judges, and only returns work eligible for human approval. It never publishes. This is the orchestration core only; production provider wiring and pipeline activation are separate integration steps.
+
+## Five-agent/two-judge runtime integration
+When `team_mode_enabled` is explicitly true in the Brain configuration, pipeline generation uses the Scout → Strategist → Creator → Editor → Publisher stages, then Sentinel and Oracle judges. Both judges must approve. The mode forces `approve` regardless of any auto mode setting; it never auto-publishes. Missing providers, blocked agents or rejected/revision-limited reviews create a rejected job and stop before rendering. This uses separate structured calls through the configured Gemini/Groq fallback chain, not seven independent model vendors. The default remains disabled until deliberately enabled.
