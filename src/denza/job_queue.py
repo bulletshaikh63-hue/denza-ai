@@ -20,7 +20,7 @@ _ALLOWED_TRANSITIONS = {
     "capturing": {"capturing", "processing", "completed", "failed"},
     "processing": {"processing", "completed", "failed"},
     "completed": {"completed"},
-    "failed": {"failed"},
+    "failed": {"failed", "running"},
 }
 
 
