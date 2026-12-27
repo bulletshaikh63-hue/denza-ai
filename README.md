@@ -14,7 +14,7 @@ Denza ek **₹0/month subscription-free** AI short-video (Instagram Reels / YouT
 
 ## AI agent team
 
-The optional **Team Mode** runs five specialist stages — Scout, Strategist, Creator, Editor and Publisher — followed by two independent judges, Sentinel (safety/factual integrity) and Oracle (editorial quality). Judge revisions are fed back through a bounded retry loop. A blocked agent or a judge rejection prevents the draft from entering the render queue. Even when both judges approve, the result remains subject to the existing human approval and platform publishing gates. Publisher prepares metadata only; it does not publish. Team mode is opt-in and disabled by default. The job record stores the team status, revision count and judge evidence for review.
+The optional **Team Mode** runs five specialist stages — Scout, Strategist, Creator, Editor and Publisher — followed by two independent judges, Sentinel (safety/factual integrity) and Oracle (editorial quality). Judge revisions are fed back through a bounded retry loop. A blocked agent or a judge rejection prevents the draft from entering the render queue. Even when both judges approve, the result remains subject to the existing human approval and platform publishing gates. Publisher prepares metadata only; it does not publish. Team mode is opt-in and disabled by default. The job record stores the team status, revision count and judge evidence, and the Studio job detail panel displays each judge's decision and evidence.
 
 ## Dashboard features
 - **Studio:** Status filter chips, search, QC score pills, expandable QC report + script + caption, video preview modal, MP4 download.
