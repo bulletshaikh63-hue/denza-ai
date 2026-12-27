@@ -5,7 +5,8 @@ third-party images.
 """
 from __future__ import annotations
 
-import textwrap
+import hashlib
+import json
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -19,6 +20,7 @@ from .carousel import CarouselDraft
 class CarouselRenderResult:
     slide_paths: tuple[Path, ...]
     archive_path: Path
+    manifest_path: Path
     width: int
     height: int
 
@@ -189,8 +191,32 @@ def render_carousel(
         image.save(path, format="PNG", optimize=True)
         paths.append(path)
 
+    manifest_path = target / "manifest.json"
+    manifest = {
+        "schema_version": 1,
+        "status": draft.status,
+        "topic": draft.topic,
+        "brand_name": brand_name.strip(),
+        "theme": theme,
+        "resolution": {"width": width, "height": height},
+        "slide_count": len(paths),
+        "slides": [
+            {
+                "file": path.name,
+                "title": draft.slides[index].title,
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            }
+            for index, path in enumerate(paths)
+        ],
+    }
+    manifest_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+
     archive = target / "carousel.zip"
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
         for path in paths:
             bundle.write(path, arcname=path.name)
-    return CarouselRenderResult(tuple(paths), archive, width, height)
+        bundle.write(manifest_path, arcname=manifest_path.name)
+    return CarouselRenderResult(tuple(paths), archive, manifest_path, width, height)

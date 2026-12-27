@@ -73,6 +73,7 @@ def main(argv=None):
                 "topic": draft.topic,
                 "slides": [str(path) for path in result.slide_paths],
                 "archive": str(result.archive_path),
+                "manifest": str(result.manifest_path),
                 "resolution": f"{result.width}x{result.height}",
             }, ensure_ascii=False, indent=2))
         except (CarouselDraftError, ValueError, OSError) as exc:
