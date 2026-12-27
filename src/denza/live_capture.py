@@ -88,8 +88,14 @@ def validate_hls_playlist(url: str, allowed_hosts: set[str] | None = None) -> tu
             references.append(match)
     for reference in references:
         target = urlparse(urljoin(url, reference))
-        if target.scheme != "https" or (target.hostname or "").lower() != host or target.username or target.password:
-            raise LiveCaptureError("Playlist segments and keys must remain on the same allow-listed HTTPS host.")
+        try:
+            target_host = (target.hostname or "").lower()
+            target_port = target.port
+        except ValueError as exc:
+            raise LiveCaptureError("Playlist segment URL contains an invalid hostname or port.") from exc
+        if (target.scheme != "https" or target_host != host or target_port not in (None, 443)
+                or target.username or target.password):
+            raise LiveCaptureError("Playlist segments and keys must remain on the same allow-listed HTTPS host and standard port.")
     return url, host
 
 
