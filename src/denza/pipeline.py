@@ -190,7 +190,7 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
             save_queue(queue)
             sync_dashboard()
             try:
-                telegram.send_message(f"DENZA TEAM BLOCKED\\nTopic: {topic_info.get('title', '')[:90]}\\nNo render or publish attempted.")
+                telegram.send_message(f"DENZA TEAM BLOCKED\nTopic: {topic_info.get('title', '')[:90]}\nNo render or publish attempted.")
             except Exception:
                 pass
             created_jobs.append(blocked_job)
