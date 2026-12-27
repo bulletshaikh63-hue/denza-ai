@@ -60,6 +60,29 @@ class CarouselTests(unittest.TestCase):
             complete.assert_called_once()
 
     @patch("denza.carousel.complete_json")
+    def test_banned_phrases_force_safe_fallback(self, complete):
+        raw = {
+            "title": "Risky claim",
+            "slides": [
+                {"label": "POINT", "heading": "Guaranteed profit", "body": "Guaranteed profit is certain.", "takeaway": ""}
+                for _ in range(6)
+            ],
+        }
+        complete.return_value = (raw, "gemini")
+        with tempfile.TemporaryDirectory() as tmp:
+            result = create_carousel(
+                "A practical topic",
+                {"brand_name": "Denza", "language": "english", "banned_words": ["guaranteed profit"]},
+                Path(tmp) / "carousel",
+                "https://example.com/source",
+                "Summary"
+            )
+            manifest = json.loads(Path(result["manifest_path"]).read_text(encoding="utf-8"))
+            all_text = " ".join(slide["heading"] + " " + slide["body"] for slide in manifest["slides"]).lower()
+            self.assertEqual(result["provider"], "fallback_safety")
+            self.assertNotIn("guaranteed profit", all_text)
+
+    @patch("denza.carousel.complete_json")
     def test_rejects_non_https_source_before_model_call(self, complete):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(ValueError, "HTTPS"):
