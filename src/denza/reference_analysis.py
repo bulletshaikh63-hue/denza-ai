@@ -64,7 +64,7 @@ def analyze_reference_reel(
             or not math.isfinite(duration) or not 1 <= duration <= 1800):
         raise ReferenceAnalysisError("duration_seconds must be finite and between 1 and 1800")
     media_format = reference.get("format", "unknown")
-    if media_format not in {"vertical", "square", "horizontal", "unknown"}:
+    if not isinstance(media_format, str) or media_format not in {"vertical", "square", "horizontal", "unknown"}:
         raise ReferenceAnalysisError("format must be vertical, square, horizontal, or unknown")
     transcript = reference.get("transcript_excerpt", "")
     if transcript != "":
