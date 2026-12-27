@@ -61,27 +61,23 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           JOB_ID: ${{ inputs.job_id }}
         run: python -m denza.cli job-status --job-id "$JOB_ID" --status capturing
-      - name: Capture authorized HLS stream
+      - name: Capture and process live segments incrementally
         env:
           PYTHONPATH: src
           DENZA_LIVE_ALLOWED_HOSTS: ${{ vars.DENZA_LIVE_ALLOWED_HOSTS }}
           STREAM_URL: ${{ inputs.stream_url }}
           CAPTURE_SECONDS: ${{ inputs.capture_seconds }}
+          VIDEO_LANGUAGE: ${{ inputs.language }}
+          MAX_CLIPS: ${{ inputs.max_clips }}
         run: |
-          python -m denza.cli capture-live-segments --url "$STREAM_URL" --output worker-input/live-segments --seconds "$CAPTURE_SECONDS" --segment-seconds 60
+          python -m denza.cli run-live-processing --url "$STREAM_URL" --input-dir worker-input/live-segments --output output/clips --seconds "$CAPTURE_SECONDS" --segment-seconds 60 --max-clips "$MAX_CLIPS" --language "$VIDEO_LANGUAGE"
       - name: Mark job as processing
+        if: success()
         env:
           PYTHONPATH: src
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           JOB_ID: ${{ inputs.job_id }}
         run: python -m denza.cli job-status --job-id "$JOB_ID" --status processing
-      - name: Generate transcript, clips and captions
-        env:
-          PYTHONPATH: src
-          VIDEO_LANGUAGE: ${{ inputs.language }}
-          MAX_CLIPS: ${{ inputs.max_clips }}
-        run: |
-          python -m denza.cli process-live-segments --input-dir worker-input/live-segments --output output/clips --max-clips "$MAX_CLIPS" --language "$VIDEO_LANGUAGE"
       - name: Upload Clips Library review artifact
         uses: actions/upload-artifact@v4
         with:
