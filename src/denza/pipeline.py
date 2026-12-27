@@ -8,6 +8,7 @@ from .agent import choose_topic, produce_script
 from .render import render_reel
 from .sources import evergreen_candidate, fetch_candidates
 from .util import load_json, root_dir, save_json, slugify
+from .page_profiles import apply_page_profile, load_page_profile
 
 BRAIN_DEFAULTS = {
     "brand_name": "Denza",
@@ -133,9 +134,12 @@ def _pick_topic(brain: dict, state: dict, topic_override: str = ""):
     return evergreen_candidate(brain, state)
 
 
-def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = "", force: bool = False) -> list:
+def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = "", force: bool = False, page_id: str = "") -> list:
     root = root_dir()
     brain = load_brain()
+    if page_id:
+        profile = load_page_profile(root, page_id)
+        brain = apply_page_profile(brain, profile)
     state = load_state()
     queue = load_queue()
     history = load_history()
@@ -162,6 +166,7 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
             "attempts": attempts,
             "source_title": topic_info.get("title", ""),
             "topic_kind": topic_info.get("kind", ""),
+            "page_id": page_id or "default",
             "video_url": "",
             "thumbnail": "",
             "publish_results": [],
