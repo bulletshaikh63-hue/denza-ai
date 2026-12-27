@@ -33,6 +33,48 @@ class LongVideoTests(unittest.TestCase):
         with self.assertRaises(LongVideoError):
             select_clip_windows(self.segments, 100, min_clip_seconds=60, max_clip_seconds=20)
 
+    def test_incremental_live_results_are_ranked_into_one_manifest(self):
+        from denza.long_video import finalize_incremental_live_manifest
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp)
+            (output / "segment_000").mkdir()
+            (output / "segment_001").mkdir()
+            for folder in ("segment_000", "segment_001"):
+                (output / folder / "clip.mp4").write_bytes(b"clip")
+                (output / folder / "clip.srt").write_text("caption", encoding="utf-8")
+            results = [
+                {"source_segment": "live_segment_000.mp4", "source_duration_sec": 60,
+                 "transcription_segments": 2, "clips": [{"id": "a", "score": 3,
+                 "video": "segment_000/clip.mp4", "captions": "segment_000/clip.srt"}]},
+                {"source_segment": "live_segment_001.mp4", "source_duration_sec": 60,
+                 "transcription_segments": 4, "clips": [{"id": "b", "score": 9,
+                 "video": "segment_001/clip.mp4", "captions": "segment_001/clip.srt"}]},
+            ]
+            result = finalize_incremental_live_manifest(results, output, max_clips=1)
+            self.assertEqual(result["clips"][0]["id"], "b")
+            self.assertEqual(result["source_duration_sec"], 120)
+            self.assertEqual(result["transcription_segments"], 6)
+            self.assertFalse((output / "segment_000" / "clip.mp4").exists())
+            self.assertTrue((output / "manifest.json").is_file())
+
+    def test_incremental_segment_processing_writes_separate_segment_folder(self):
+        from denza.long_video import process_live_segment_incremental
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "live_segment_000.mp4"
+            source.write_bytes(b"source")
+            def fake_process(source, destination, **kwargs):
+                destination.mkdir(parents=True, exist_ok=True)
+                (destination / "clip_01.mp4").write_bytes(b"clip")
+                (destination / "clip_01.srt").write_text("caption", encoding="utf-8")
+                return {"source_duration_sec": 60, "transcription_segments": 3,
+                        "clips": [{"id": "clip_01", "score": 7, "video": "clip_01.mp4",
+                                   "captions": "clip_01.srt"}]}
+            with patch("denza.long_video.create_long_video_clips", side_effect=fake_process):
+                result = process_live_segment_incremental(source, root / "clips", 4)
+            self.assertEqual(result["clips"][0]["video"], "segment_004/clip_01.mp4")
+            self.assertTrue((root / "clips" / "segment_004" / "clip_01.mp4").is_file())
+
     def test_live_segments_create_one_ranked_root_manifest(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
