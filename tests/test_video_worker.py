@@ -71,6 +71,24 @@ class VideoWorkerTests(unittest.TestCase):
 
     @patch.dict("os.environ", {"GITHUB_REPOSITORY": "acme/demo"})
     @patch("denza.video_worker.requests.get")
+    def test_rejects_insecure_https_downgrade(self, get):
+        release = MagicMock()
+        release.json.return_value = {"assets": [{"id": 42, "name": "input.mp4"}]}
+        release.raise_for_status.return_value = None
+        response = MagicMock()
+        response.url = "http://release-assets.githubusercontent.com/file"
+        response.__enter__.return_value = response
+        get.side_effect = [release, response]
+        with TemporaryDirectory() as tmp:
+            with self.assertRaises(VideoDownloadError):
+                download_release_video(
+                    "https://github.com/acme/demo/releases/download/v1/input.mp4",
+                    Path(tmp) / "input.mp4",
+                    token="workflow-token",
+                )
+
+    @patch.dict("os.environ", {"GITHUB_REPOSITORY": "acme/demo"})
+    @patch("denza.video_worker.requests.get")
     def test_rejects_untrusted_redirect(self, get):
         release = MagicMock()
         release.json.return_value = {"assets": [{"id": 42, "name": "input.mp4"}]}
