@@ -35,6 +35,18 @@ def main(argv=None):
     p_live.add_argument("--output", default="worker-input/live-capture.mp4")
     p_live.add_argument("--seconds", type=int, default=300)
 
+    p_live_segments = sub.add_parser("capture-live-segments", help="Capture an authorized HLS stream into rolling MP4 segments")
+    p_live_segments.add_argument("--url", required=True)
+    p_live_segments.add_argument("--output", default="worker-input/live-segments")
+    p_live_segments.add_argument("--seconds", type=int, default=300)
+    p_live_segments.add_argument("--segment-seconds", type=int, default=60)
+
+    p_process_segments = sub.add_parser("process-live-segments", help="Rank clips across rolling live segments")
+    p_process_segments.add_argument("--input-dir", default="worker-input/live-segments")
+    p_process_segments.add_argument("--output", default="output/clips")
+    p_process_segments.add_argument("--max-clips", type=int, default=5)
+    p_process_segments.add_argument("--language", default="")
+
     p_status = sub.add_parser("job-status", help="Update a persistent cloud video job record")
     p_status.add_argument("--job-id", required=True)
     p_status.add_argument("--status", required=True, choices=["running", "completed", "failed"])
@@ -79,6 +91,24 @@ def main(argv=None):
             print(f"Live capture failed: {exc}", file=sys.stderr)
             sys.exit(1)
         print(str(result))
+    elif args.cmd == "capture-live-segments":
+        from .live_capture import capture_hls_segments
+        try:
+            files = capture_hls_segments(args.url, args.output, args.seconds, args.segment_seconds)
+        except Exception as exc:
+            print(f"Live segmented capture failed: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(json.dumps([str(path) for path in files], ensure_ascii=False, indent=2))
+    elif args.cmd == "process-live-segments":
+        from .long_video import create_live_segment_clips
+        try:
+            files = sorted(__import__("pathlib").Path(args.input_dir).glob("live_segment_*.mp4"))
+            result = create_live_segment_clips(files, args.output, max_clips=args.max_clips,
+                language=args.language or None)
+        except Exception as exc:
+            print(f"Live segment processing failed: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     elif args.cmd == "job-status":
         from .job_queue import update_job_record
         try:
