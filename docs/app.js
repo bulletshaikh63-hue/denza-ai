@@ -559,6 +559,142 @@
   });
   $('runs-refresh-btn').addEventListener('click', loadRuns);
 
+  const carouselForm = $('carousel-form');
+  const carouselFields = $('carousel-fields');
+  const carouselSubmit = $('carousel-submit');
+
+  function setCarouselEnabled(enabled) {
+    carouselFields.disabled = !enabled;
+    carouselSubmit.disabled = !enabled;
+  }
+
+  function renderCarouselRuns(runs) {
+    const box = $('carousel-runs-list');
+    box.textContent = '';
+    if (!runs.length) {
+      const empty = document.createElement('p');
+      empty.className = 'job-meta';
+      empty.textContent = 'Abhi koi carousel run nahi mila.';
+      box.appendChild(empty);
+      return;
+    }
+    runs.forEach(function (run) {
+      const row = document.createElement('div');
+      row.className = 'run-row';
+      const main = document.createElement('div');
+      main.className = 'run-row-main';
+      const title = document.createElement('div');
+      title.className = 'run-row-title';
+      title.textContent = run.display_title || run.name || 'Carousel workflow';
+      const sub = document.createElement('div');
+      sub.className = 'run-row-sub';
+      sub.textContent = formatDate(run.created_at) + (run.event ? ' · ' + run.event : '');
+      main.appendChild(title);
+      main.appendChild(sub);
+      const actions = document.createElement('div');
+      actions.className = 'carousel-run-actions';
+      const status = document.createElement('span');
+      const completed = run.status === 'completed';
+      status.className = 'pill ' + (completed && run.conclusion === 'success' ? 'pill-posted' : (completed ? 'pill-rejected' : 'pill-review'));
+      status.textContent = completed ? (run.conclusion || 'completed') : (run.status || 'queued');
+      const link = document.createElement('a');
+      link.href = run.html_url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'View artifact';
+      link.setAttribute('aria-label', 'Open carousel workflow run and downloadable artifacts');
+      actions.appendChild(status);
+      actions.appendChild(link);
+      row.appendChild(main);
+      row.appendChild(actions);
+      box.appendChild(row);
+    });
+  }
+
+  async function loadCarouselRuns(workflowId) {
+    const box = $('carousel-runs-list');
+    if (!state.settings.token || !state.settings.repo || !workflowId) return;
+    box.textContent = 'Carousel runs load ho rahe hain…';
+    try {
+      const data = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/' + encodeURIComponent(workflowId) + '/runs?per_page=5');
+      renderCarouselRuns(data.workflow_runs || []);
+    } catch (err) {
+      box.textContent = 'Carousel runs load nahi hue: ' + err.message;
+    }
+  }
+
+  async function loadCarouselStudio() {
+    const feedback = $('carousel-feedback');
+    if (!state.settings.token || !state.settings.repo) {
+      setCarouselEnabled(false);
+      feedback.textContent = 'Pehle Settings mein GitHub repository aur token connect karo.';
+      return;
+    }
+    setCarouselEnabled(false);
+    feedback.textContent = 'Default branch par Carousel workflow availability check ho rahi hai…';
+    try {
+      const workflow = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/carousel.yml');
+      if (workflow.state !== 'active') {
+        feedback.textContent = 'Carousel workflow disabled hai. GitHub Actions mein enable karo.';
+        return;
+      }
+      setCarouselEnabled(true);
+      feedback.textContent = 'Connected. Topic submit karne par workflow draft generation start karega; publishing nahi hogi.';
+      await loadCarouselRuns(workflow.id);
+    } catch (err) {
+      if (err.status === 404) {
+        feedback.textContent = 'Carousel workflow abhi selected branch par available nahi hai. Workflow PR #38 ko default branch mein merge karne ke baad yahan se generation enable hogi.';
+      } else {
+        feedback.textContent = 'Workflow availability check failed: ' + err.message;
+      }
+      $('carousel-runs-list').textContent = '';
+    }
+  }
+
+  carouselForm.addEventListener('submit', async function (event) {
+    event.preventDefault();
+    const topic = $('carousel-topic').value.trim();
+    if (!topic || topic.length > 500 || /[\\x00-\\x1f\\x7f]/.test(topic)) {
+      setFeedback('carousel-feedback', 'Topic 1–500 characters ka hona chahiye aur control characters allowed nahi hain.', 'err');
+      return;
+    }
+    if (!state.settings.token || !state.settings.repo) {
+      requireConnection('Carousel generation ke liye GitHub Actions write permission chahiye.');
+      return;
+    }
+    const branch = state.settings.branch || 'main';
+    if (!/^[A-Za-z0-9._/-]+$/.test(branch) || branch.indexOf('..') !== -1 || branch.startsWith('/')) {
+      setFeedback('carousel-feedback', 'Configured branch name invalid hai. GitHub Settings mein branch check karo.', 'err');
+      return;
+    }
+    carouselSubmit.disabled = true;
+    carouselSubmit.textContent = 'Starting…';
+    setFeedback('carousel-feedback', 'GitHub Actions workflow dispatch ho raha hai…', '');
+    try {
+      await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/carousel.yml/dispatches', {
+        method: 'POST',
+        body: {
+          ref: branch,
+          inputs: {
+            topic: topic,
+            slides: $('carousel-slides').value,
+            language: $('carousel-language').value,
+            theme: $('carousel-theme').value
+          }
+        }
+      });
+      setFeedback('carousel-feedback', 'Workflow dispatch request accepted. Run appear hone mein kuch seconds lag sakte hain; Recent carousel runs refresh karo.', 'ok');
+      setTimeout(loadCarouselStudio, 2500);
+    } catch (err) {
+      setFeedback('carousel-feedback', 'Workflow start nahi hua: ' + err.message + ' Token mein Actions: write permission verify karo.', 'err');
+    } finally {
+      carouselSubmit.disabled = false;
+      carouselSubmit.textContent = 'Generate draft carousel';
+    }
+  });
+
+  $('carousel-refresh-btn').addEventListener('click', loadCarouselStudio);
+
   function statusLabel(status) {
     return ({
       awaiting_approval: 'Needs Review',
@@ -1170,6 +1306,7 @@
     populateBrainForm();
     renderJobs();
     loadRuns();
+    loadCarouselStudio();
     await loadLiveData(true);
     applyDeepLink();
 
@@ -1184,6 +1321,7 @@
       if (state.verified) {
         loadLiveData(true);
         loadRuns();
+        loadCarouselStudio();
       }
     }
 
