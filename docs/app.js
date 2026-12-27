@@ -1031,7 +1031,46 @@
     if (retry) retryVideoJob(retry.getAttribute('data-retry-video-job'), retry);
     const resume = event.target.closest('[data-resume-live-job]');
     if (resume) resumeLiveJob(resume.getAttribute('data-resume-live-job'), resume);
+    const carouselReview = event.target.closest('[data-carousel-review-decision]');
+    if (carouselReview) handleCarouselReview(carouselReview);
   });
+
+  async function handleCarouselReview(button) {
+    if (!state.settings.token || !state.settings.repo) {
+      requireConnection('Carousel review save karne ke liye GitHub access chahiye.');
+      return;
+    }
+    const jobId = button.getAttribute('data-carousel-review-job') || '';
+    const slideId = button.getAttribute('data-carousel-review-slide') || '';
+    const decision = button.getAttribute('data-carousel-review-decision') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(jobId) || !/^slide-[1-6]$/.test(slideId) || !['approved', 'rejected'].includes(decision)) {
+      toast('Invalid carousel review action.');
+      return;
+    }
+    const card = button.closest('[data-carousel-slide]');
+    const status = card && card.querySelector('[data-carousel-status]');
+    const original = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Saving…';
+    try {
+      const review = {
+        job_id: jobId,
+        slide_id: slideId,
+        decision: decision,
+        updated_at: new Date().toISOString(),
+        published: false
+      };
+      await writeRepoFile('data/carousel-reviews/' + jobId + '/' + slideId + '.json',
+        JSON.stringify(review, null, 2), 'Save carousel slide review ' + jobId + ' ' + slideId);
+      if (status) status.textContent = decision;
+      if (card) card.querySelectorAll('[data-carousel-review-decision]').forEach(function (item) { item.disabled = true; });
+      toast('Slide review save ho gaya. Publishing automatic nahi hoti.');
+    } catch (err) {
+      toast('Review save nahi hua: ' + err.message);
+      button.disabled = false;
+      button.textContent = original;
+    }
+  }
 
   async function resumeLiveJob(jobId, button) {
     if (!state.settings.token || !state.settings.repo) {
