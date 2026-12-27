@@ -1,0 +1,68 @@
+name: Denza Carousel Studio
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Carousel topic"
+        required: true
+        type: string
+      slides:
+        description: "Number of slides"
+        required: true
+        type: choice
+        options: ["4", "5", "6", "7", "8", "9", "10"]
+        default: "6"
+      language:
+        description: "Content language"
+        required: true
+        type: choice
+        options: [hinglish, hindi, english]
+        default: hinglish
+      theme:
+        description: "Visual theme"
+        required: true
+        type: choice
+        options: [midnight, paper, mint]
+        default: midnight
+
+permissions:
+  contents: read
+
+jobs:
+  create-carousel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install rendering dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y fonts-dejavu-core fonts-noto-core
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Generate and quality-check carousel
+        env:
+          PYTHONPATH: src
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          TOPIC: ${{ inputs.topic }}
+          SLIDES: ${{ inputs.slides }}
+          LANGUAGE: ${{ inputs.language }}
+          THEME: ${{ inputs.theme }}
+        run: |
+          python -m denza.cli carousel --topic "$TOPIC" --slides "$SLIDES" --language "$LANGUAGE" --theme "$THEME" --output output/carousels
+      - name: Upload carousel exports
+        uses: actions/upload-artifact@v4
+        with:
+          name: denza-carousel-${{ github.run_number }}
+          path: |
+            output/carousels/**/*.png
+            output/carousels/**/*.zip
+            output/carousels/**/*.json
+          if-no-files-found: error
+          retention-days: 14
