@@ -106,10 +106,15 @@ def validate_job_source(job_id: str, source_url: str, repository: str, token: st
         record = json.loads(raw.decode("utf-8"))
     except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
         raise VideoJobRecordError(f"GitHub job source validation failed: {exc}") from exc
+    if not isinstance(record, dict):
+        raise VideoJobRecordError("Job record must be a JSON object.")
     if record.get("job_id") != job_id:
         raise VideoJobRecordError("Job record ID does not match.")
     if record.get("status") != "running":
         raise VideoJobRecordError("Job must be running before source validation.")
+    is_live_job = record.get("source_type") == "authorized_hls_live"
+    if (source_field == "stream_url") != is_live_job:
+        raise VideoJobRecordError("Worker type does not match the persistent job record.")
     if record.get(source_field) != source_url:
         raise VideoJobRecordError("Dispatched source does not match the persistent job record.")
     return record
