@@ -897,6 +897,84 @@
     }
   }
 
+  /* ---------- Clips Library / Long Video Worker ---------- */
+  function updateClipsReleaseLink() {
+    const repo = state.settings.repo || detectRepoFromUrl();
+    $('clips-release-link').href = repo ? 'https://github.com/' + repo + '/releases/new' : 'https://github.com';
+  }
+
+  async function loadClipJobs() {
+    const box = $('clips-jobs-list');
+    if (!state.settings.token || !state.settings.repo) {
+      box.innerHTML = '<p class="job-meta">Clips Library connect karne ke liye Settings mein GitHub token connect karo.</p>';
+      return;
+    }
+    box.innerHTML = '<p class="job-meta">Video worker runs load ho rahe hain…</p>';
+    try {
+      const data = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/long-video-worker.yml/runs?per_page=8');
+      const runs = data.workflow_runs || [];
+      if (!runs.length) {
+        box.innerHTML = '<p class="job-meta">Abhi koi long-video job nahi. Upar source URL paste karke processing start karo.</p>';
+        return;
+      }
+      box.innerHTML = runs.map(function (run) {
+        const status = run.status === 'completed' ? (run.conclusion || 'completed') : run.status;
+        const cls = run.conclusion === 'success' ? 'pill-posted' : (run.status === 'queued' || run.status === 'in_progress' ? 'pill-review' : 'pill-sample');
+        const artifactHint = run.conclusion === 'success' ? ' · Review artifact available in this run' : '';
+        return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(run.name || 'Long video processing') + '</div><div class="run-row-sub">' + esc(formatDate(run.created_at)) + esc(artifactHint) + '</div></div><div style="display:flex;align-items:center;gap:8px"><span class="pill ' + cls + '">' + esc(status) + '</span><a href="' + esc(run.html_url) + '" target="_blank" rel="noopener" aria-label="Open clip artifact">' + icon('external') + '</a></div></div>';
+      }).join('');
+    } catch (err) {
+      box.innerHTML = '<p class="form-feedback err">Clip jobs load nahi hue: ' + esc(err.message) + '</p>';
+    }
+  }
+
+  $('clips-run-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    if (!state.settings.token || !state.settings.repo) {
+      requireConnection('Cloud video worker start karne ke liye GitHub Actions access chahiye.');
+      return;
+    }
+    const url = $('clips-video-url').value.trim();
+    let parsed;
+    try { parsed = new URL(url); } catch (_) { setFeedback('clips-feedback', 'Valid GitHub Release URL paste karo.', 'err'); return; }
+    if (parsed.protocol !== 'https:' || parsed.hostname !== 'github.com' || !parsed.pathname.includes('/releases/download/')) {
+      setFeedback('clips-feedback', 'Sirf HTTPS GitHub Release asset URL accepted hai.', 'err');
+      return;
+    }
+    if (!/\.(mp4|mov|mkv|webm)$/i.test(parsed.pathname)) {
+      setFeedback('clips-feedback', 'File extension MP4, MOV, MKV ya WebM honi chahiye.', 'err');
+      return;
+    }
+    const btn = $('clips-run-btn');
+    btn.disabled = true;
+    btn.textContent = 'Starting…';
+    setFeedback('clips-feedback', 'GitHub Actions worker trigger ho raha hai…', '');
+    try {
+      await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/long-video-worker.yml/dispatches', {
+        method: 'POST',
+        body: { ref: state.settings.branch || 'main', inputs: {
+          video_url: url,
+          language: $('clips-language').value.trim(),
+          max_clips: $('clips-max').value
+        }}
+      });
+      setFeedback('clips-feedback', 'Worker start ho gaya. Run status neeche refresh karo.', 'ok');
+      toast('Long-video worker trigger ho gaya.');
+      loadClipJobs();
+    } catch (err) {
+      setFeedback('clips-feedback', 'Worker start nahi hua: ' + err.message + '. PAT mein Actions write permission aur branch par workflow file check karo.', 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Start Video Processing';
+    }
+  });
+  $('clips-refresh-btn').addEventListener('click', loadClipJobs);
+  $('clips-jobs-refresh').addEventListener('click', loadClipJobs);
+  document.querySelectorAll('[data-tab="clips"]').forEach(function (tab) {
+    tab.addEventListener('click', function () { updateClipsReleaseLink(); loadClipJobs(); });
+  });
+  updateClipsReleaseLink();
+
   /* ---------- Copy & PWA ---------- */
   document.querySelectorAll('.copy-btn').forEach(function (btn) {
     btn.addEventListener('click', async function () {
