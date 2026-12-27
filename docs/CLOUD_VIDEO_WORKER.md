@@ -79,3 +79,10 @@ The persistent queue exposes `queued`, `running`, `capturing`, `processing`, `co
 ### Incremental live processing
 
 The live worker now runs capture and segment processing together. FFmpeg writes rolling MP4 chunks; once a newer chunk appears, the previous closed chunk is handed immediately to transcription and clip extraction while capture continues. Only the newest file is held back until it is closed. Segment work runs sequentially in the bounded capture process (no unbounded task queue); FFmpeg also has a hard runtime deadline of capture duration plus 120 seconds. The final step ranks all segment candidates into one human-review manifest. The persistent job changes from `capturing` to `processing` when the first finalized segment is ready. If a segment-processing callback fails unexpectedly, the FFmpeg child is terminated and reaped.
+
+
+### Segment checkpoints and recovery
+
+Each finalized live segment is identified by its filename and SHA-256 content hash. The worker atomically writes a checkpoint to `output/clips/live-processing-checkpoint.json` after a segment succeeds. A segment is skipped on re-entry only when its source hash still matches and every referenced MP4/SRT output still exists inside the output directory; changed or incomplete outputs are processed again. Checkpoint writes use a same-directory temporary file, flush/fsync and atomic replace so an interrupted write does not leave a half-written JSON document. Failed segment processing is retried up to two additional times with bounded backoff, and the last failure is retained in the checkpoint.
+
+The checkpoint is included in the normal 14-day review artifact. GitHub-hosted runners are ephemeral: a brand-new workflow run does not automatically restore the previous run's source segments or checkpoint. Cross-run resume therefore requires an explicit artifact-restore step and is not claimed as implemented yet. This checkpoint protects same-workspace re-entry and supports inspection/recovery from the saved artifact; it does not recreate a lost live broadcast interval.
