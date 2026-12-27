@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from functools import lru_cache
 import subprocess
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -61,16 +62,21 @@ def probe_duration(video_path: str | Path) -> float:
     return duration
 
 
-def transcribe_video(video_path: str | Path, model_size: str = "small",
-                     language: str | None = None) -> list[TranscriptSegment]:
-    """Transcribe with optional faster-whisper; install it separately when needed."""
+@lru_cache(maxsize=2)
+def _load_whisper_model(model_size: str):
     try:
         from faster_whisper import WhisperModel
     except ImportError as exc:
         raise LongVideoError(
             "Transcription dependency missing. Install faster-whisper in the worker environment."
         ) from exc
-    model = WhisperModel(model_size, device="cpu", compute_type="int8")
+    return WhisperModel(model_size, device="cpu", compute_type="int8")
+
+
+def transcribe_video(video_path: str | Path, model_size: str = "small",
+                     language: str | None = None) -> list[TranscriptSegment]:
+    """Transcribe with a cached faster-whisper model for repeated segment jobs."""
+    model = _load_whisper_model(model_size)
     segments, _info = model.transcribe(str(video_path), language=language, vad_filter=True)
     result = []
     for item in segments:
@@ -432,3 +438,61 @@ def create_long_video_clips(video_path: str | Path, output_dir: str | Path,
                 "approval_required": True, "published": False, "clips": clips}
     (output / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     return manifest
+
+def create_live_segment_clips(segment_paths: Iterable[str | Path], output_dir: str | Path,
+                              max_clips: int = 5, language: str | None = None,
+                              model_size: str = "small") -> dict:
+    """Process rolling live segments and rank a bounded set of clips for human review."""
+    paths = sorted(Path(item) for item in segment_paths if Path(item).is_file())
+    if not paths:
+        raise LongVideoError("No captured live segments were found.")
+    if not 1 <= int(max_clips) <= 5:
+        raise LongVideoError("max_clips must be between 1 and 5.")
+    output = Path(output_dir)
+    output.mkdir(parents=True, exist_ok=True)
+    candidates = []
+    total_duration = 0.0
+    total_transcript_segments = 0
+    processed_segments = []
+    for index, source in enumerate(paths):
+        segment_output = output / f"segment_{index:03d}"
+        try:
+            manifest = create_long_video_clips(
+                source, segment_output, max_clips=1, language=language, model_size=model_size
+            )
+        except LongVideoError:
+            continue
+        total_duration += float(manifest.get("source_duration_sec", 0))
+        total_transcript_segments += int(manifest.get("transcription_segments", 0))
+        processed_segments.append(source.name)
+        for clip in manifest.get("clips", []):
+            item = dict(clip)
+            item["id"] = f"segment_{index:03d}_{clip.get('id', 'clip')}"
+            item["video"] = f"segment_{index:03d}/{clip['video']}"
+            item["captions"] = f"segment_{index:03d}/{clip['captions']}"
+            candidates.append(item)
+        (segment_output / "manifest.json").unlink(missing_ok=True)
+    candidates.sort(key=lambda item: float(item.get("score", 0)), reverse=True)
+    selected = candidates[:int(max_clips)]
+    selected_paths = {item["video"] for item in selected} | {item["captions"] for item in selected}
+    for item in output.glob("segment_*/*"):
+        relative = item.relative_to(output).as_posix()
+        if item.is_file() and item.name != "manifest.json" and relative not in selected_paths:
+            item.unlink(missing_ok=True)
+    if not selected:
+        raise LongVideoError("No speech clips could be selected from the captured live segments.")
+    result = {
+        "source_name": "authorized-live-hls",
+        "source_segments": processed_segments,
+        "source_duration_sec": round(total_duration, 3),
+        "transcription_segments": total_transcript_segments,
+        "clip_count": len(selected),
+        "approval_required": True,
+        "published": False,
+        "clips": selected,
+    }
+    (output / "manifest.json").write_text(
+        json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    return result
+
