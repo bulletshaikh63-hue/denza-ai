@@ -35,10 +35,14 @@ def validate_hls_playlist(url: str, allowed_hosts: set[str] | None = None) -> tu
     hosts = allowed_hosts if allowed_hosts is not None else {
         value.strip().lower() for value in os.environ.get("DENZA_LIVE_ALLOWED_HOSTS", "").split(",") if value.strip()
     }
-    host = (parsed.hostname or "").lower()
+    try:
+        host = (parsed.hostname or "").lower()
+        port = parsed.port
+    except ValueError as exc:
+        raise LiveCaptureError("HLS URL contains an invalid hostname or port.") from exc
     if parsed.scheme != "https" or not _allowed_host(host, hosts) or parsed.username or parsed.password:
         raise LiveCaptureError("Use an HTTPS HLS URL on a host explicitly listed in DENZA_LIVE_ALLOWED_HOSTS.")
-    if parsed.port not in (None, 443):
+    if port not in (None, 443):
         raise LiveCaptureError("Custom stream ports are not supported.")
     try:
         with requests.get(
