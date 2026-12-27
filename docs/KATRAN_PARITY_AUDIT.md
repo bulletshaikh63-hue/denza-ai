@@ -11,13 +11,13 @@ Official references:
 
 ## Official-site refresh — 27 December 2026
 
-The current Katran creator marketing site describes a batch-based rollout and says users need an Instagram professional account linked to a Facebook Page, a Mac/Windows laptop with Claude Code, and their own paid AI plan. The site advertises niche research, style learning from approvals/performance, scripts, voiceover, footage, captions, editing, source/credit records, a draft board, approval-first posting and six named helpers: Kestrel, Quill, Snip, Chief, Pilot and Ping. These are vendor claims and demonstrations, not independent product acceptance tests.
+The official creator docs describe Katran as invite/batch access rather than a generally open product. They advertise niche research, idea selection, reel/carousel creation, approval-first drafts, and Instagram autopilot after 10 consecutive approvals. YouTube uploads still require approval and are not covered by Instagram autopilot. The pre-order page advertises Auto DM and Kestrel research but says there is no fixed access date; the terms explicitly warn that features including Auto DM may still be in development. Treat these as vendor claims, not verified generally available capabilities.
 
-The current site says every draft waits for approval initially; after 10 consecutive approvals, Instagram autopilot can be enabled. YouTube uploads still wait for approval. The pre-order page says access is opening in batches and has no fixed access date. Auto DM appears in the broader marketing/pricing copy, while the pre-order page labels it "opening soon"; therefore DM availability is not treated as verified. Performance figures shown by the vendor are self-reported aggregate results and are not assumed to predict customer outcomes.
+The main marketing site shows six named helpers (Kestrel, Quill, Snip, Chief, Pilot and Ping), a six-slide carousel example, podcast clipping, performance views and automated editing. These are product demonstrations and claims, not independent acceptance evidence. "Copy the edit of a creator you name" remains marked Coming soon. The separate Katran Business table distinguishes "Works today" from "Coming soon"; do not merge Business availability with Creator pilot access.
 
-The current site also advertises interview/podcast clipping, carousels, page performance, automatic editing of user footage, explainers, stories, news and other formats. A product demonstration or marketing section is not proof that each workflow is generally available to every account. Keep "advertised", "pilot/batch access", "coming soon", and independently verified behavior separate. Do not conflate creator access, any Business offering, or vendor aggregate results.
+Denza branch update: Carousel Studio now has a cloud workflow, source/topic binding, six original 1080×1350 PNG slides, a manifest/ZIP artifact, per-slide review metadata and no automatic publishing. This is a meaningful partial match for the advertised carousel workflow, but it does not yet include niche trend research, performance feedback loops, page-specific carousel style learning, or scheduled publishing.
 
-Sources checked: https://katran.solodac.com/, https://katran.solodac.com/preorder.
+Sources checked: https://katran.solodac.com/docs, https://katran.solodac.com/preorder, https://katran.solodac.com/, https://katran.solodac.com/terms.
 
 ## Katran status observed on the official pages
 
@@ -51,7 +51,7 @@ The prior repository audit recorded **0/12 capabilities as strictly complete on 
 | 8 | Instagram/YouTube OAuth | Partial/manual integration foundation; complete user-facing OAuth and token lifecycle not verified. |
 | 9 | Approval and scheduling | Partial. Per-clip Approve/Reject review records exist on PR #52; no integrated posting scheduler/approval-to-publish workflow is complete. |
 | 10 | Comment-to-DM | Partial/unverified; no complete platform integration acceptance test. |
-| 11 | Topic-to-carousel | Not implemented/verified. |
+| 11 | Topic-to-carousel | Partial on PR #52 branch: six-slide cloud generation, source/topic binding, PNG/manifest/ZIP artifact and per-slide review metadata. Not merged to main; visual and real-run acceptance pending. |
 | 12 | Connected analytics and trend feedback | Partial/unverified; no complete connected feedback loop. |
 
 ## Live HLS playlist resource-bound checkpoint
@@ -72,7 +72,7 @@ The prior repository audit recorded **0/12 capabilities as strictly complete on 
 - Transcript/VAD-based trimming of quiet clip beginnings/endings.
 - Authorized live HLS capture with bounded 2 MiB playlist streaming, incremental segment processing, SHA-256 checkpoints, bounded per-segment retries, and cross-run resume from a retained Actions artifact.
 - Internal pause removal with synchronized video/audio cuts and SRT timeline remapping.
-- Persistent video-job status writes retry GitHub content-SHA conflicts at most three times by re-reading the latest record, with regression coverage for successful concurrency recovery and bounded conflict exhaustion. The queue enforces valid forward lifecycle transitions, blocks reopening completed jobs, and allows explicit retry of failed jobs. Worker dispatches also bind to the persistent queue: before downloading/capturing, the worker verifies the saved source URL, source field and worker type, and records the Actions run ID when execution begins.
+- Persistent video-job status writes retry GitHub content-SHA conflicts at most three times by re-reading the latest record, with regression coverage for successful concurrency recovery and bounded conflict exhaustion. The queue enforces valid forward lifecycle transitions, blocks reopening completed jobs, and allows explicit retry of failed jobs. Worker dispatches also bind to the persistent queue: before downloading/capturing, the worker verifies the saved source URL, source field and worker type, and records the Actions run ID when execution begins. Carousel dispatches additionally bind the topic to the saved queue record; generated slides remain awaiting human review, and approval decisions are metadata only.
 - Telegram remains text-only for operational alerts; video assets stay in the Clips Library/artifacts.
 - Dashboard job operations on PR #52 now include explicit long-video `processing` state, active workflow step/progress visibility, guarded retry for failed jobs, delayed redispatch for stale queued jobs, and persistent recent job history with retained artifact ZIP download links. These are operational reliability additions, not new items in the 12-capability parity denominator.
 
