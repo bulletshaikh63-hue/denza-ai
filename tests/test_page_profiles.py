@@ -53,6 +53,20 @@ class PageProfileTests(unittest.TestCase):
             self.assertIn("0,8,56,56,150,1", rendered)
             self.assertIn("Footer,,0,0,0,,Follow for updates", rendered)
 
+    def test_profile_instructions_use_real_newlines_and_support_empty_brain(self):
+        effective = apply_page_profile({}, validate_profile({
+            "brand_voice": "friendly",
+            "audience": "new creators",
+            "caption_style": "short readable lines",
+            "content_pillars": ["education", "behind the scenes"],
+        }))
+        self.assertEqual(
+            effective["custom_instructions"],
+            "Page brand voice: friendly\nTarget audience: new creators\n"
+            "Caption style: short readable lines\nContent pillars: education, behind the scenes",
+        )
+        self.assertNotIn("\\n", effective["custom_instructions"])
+
     def test_profile_overlay_does_not_mutate_legacy_brain(self):
         brain = {"language": "hinglish", "custom_instructions": "base",
                  "banned_words": ["spam"]}
