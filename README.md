@@ -82,3 +82,6 @@ The Clips Library now supports in-dashboard MP4 previews from successful worker 
 
 
 Long-video exports include optional face-aware 9:16 reframing using OpenCV's bundled Haar detector. If no usable face track is available, Denza falls back to center crop.
+
+
+Clip exports trim quiet leading and trailing margins from speech-transcript boundaries while preserving caption timing; internal pauses remain intact.
