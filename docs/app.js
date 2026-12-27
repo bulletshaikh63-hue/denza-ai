@@ -1214,7 +1214,11 @@
         }).filter(Boolean));
         const records = await Promise.all((Array.isArray(queueFiles) ? queueFiles : [])
           .filter(function (item) { return item.name && item.name.endsWith('.json'); })
-          .slice(-12).map(async function (item) {
+          .sort(function (a, b) {
+            const aTime = Number((a.name.match(/(?:job|live)-(\\d{13})-/) || [])[1] || 0);
+            const bTime = Number((b.name.match(/(?:job|live)-(\\d{13})-/) || [])[1] || 0);
+            return aTime - bTime;
+          }).slice(-12).map(async function (item) {
             try {
               const raw = await ghRequest('/repos/' + state.settings.repo + '/contents/' + item.path + '?ref=' + encodeURIComponent(state.settings.branch || 'main'));
               return JSON.parse(b64DecodeUnicode(raw.content || ''));
