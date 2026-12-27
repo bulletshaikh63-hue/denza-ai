@@ -338,6 +338,53 @@ class JobQueueTests(unittest.TestCase):
             )
 
     @patch("denza.job_queue.requests.get")
+    def test_validates_carousel_topic_against_queue_record(self, get):
+        original = {
+            "job_id": "carousel-topic-1",
+            "status": "running",
+            "source_type": "topic_carousel",
+            "source_url": "https://example.com/article",
+            "topic": "AI tools for creators",
+        }
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {
+            "content": base64.b64encode(json.dumps(original).encode()).decode(),
+            "sha": "carousel-sha",
+        }
+        get.return_value = response
+
+        record = validate_job_source(
+            "carousel-topic-1", original["source_url"], "acme/denza-ai", "token",
+            topic=original["topic"]
+        )
+
+        self.assertEqual(record["topic"], original["topic"])
+
+    @patch("denza.job_queue.requests.get")
+    def test_rejects_carousel_topic_mismatch(self, get):
+        original = {
+            "job_id": "carousel-topic-2",
+            "status": "running",
+            "source_type": "topic_carousel",
+            "source_url": "https://example.com/article",
+            "topic": "AI tools for creators",
+        }
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {
+            "content": base64.b64encode(json.dumps(original).encode()).decode(),
+            "sha": "carousel-sha",
+        }
+        get.return_value = response
+
+        with self.assertRaisesRegex(VideoJobRecordError, "carousel topic"):
+            validate_job_source(
+                "carousel-topic-2", original["source_url"], "acme/denza-ai", "token",
+                topic="A different topic"
+            )
+
+    @patch("denza.job_queue.requests.get")
     def test_rejects_source_validation_before_worker_is_running(self, get):
         original = {
             "job_id": "job-source-queued",
