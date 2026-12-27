@@ -144,3 +144,65 @@ def capture_hls_segments(url: str, destination_dir: str | Path, duration_seconds
     # A stream may end or disconnect after producing valid chunks; preserve those chunks.
     return files
 
+
+
+def capture_hls_segments_incremental(url: str, destination_dir: str | Path,
+                                     duration_seconds: int = 300, segment_seconds: int = 60,
+                                     allowed_hosts: set[str] | None = None,
+                                     on_segment=None, poll_seconds: float = 1.0) -> list[Path]:
+    """Capture with FFmpeg while processing each closed segment before capture ends."""
+    if isinstance(duration_seconds, bool) or not isinstance(duration_seconds, int) or not 30 <= duration_seconds <= MAX_CAPTURE_SECONDS:
+        raise LiveCaptureError(f"Capture duration must be between 30 and {MAX_CAPTURE_SECONDS} seconds.")
+    if isinstance(segment_seconds, bool) or not isinstance(segment_seconds, int) or not 30 <= segment_seconds <= 180:
+        raise LiveCaptureError("Segment duration must be between 30 and 180 seconds.")
+    stream_url, _ = validate_hls_playlist(url, allowed_hosts=allowed_hosts)
+    target = Path(destination_dir)
+    target.mkdir(parents=True, exist_ok=True)
+    for stale in target.glob("live_segment_*.mp4"):
+        stale.unlink(missing_ok=True)
+    pattern = target / "live_segment_%03d.mp4"
+    command = [
+        "ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error",
+        "-rw_timeout", "15000000", "-protocol_whitelist", "https,tls,tcp,crypto",
+        "-i", stream_url, "-t", str(duration_seconds), "-map", "0:v:0", "-map", "0:a?",
+        "-c", "copy", "-f", "segment", "-segment_time", str(segment_seconds),
+        "-reset_timestamps", "1", "-segment_format", "mp4",
+        "-segment_format_options", "movflags=+faststart", str(pattern),
+    ]
+    processed: set[Path] = set()
+    last_error = ""
+    for attempt in range(3):
+        try:
+            process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+            while process.poll() is None:
+                files = sorted(target.glob("live_segment_*.mp4"))
+                # The newest file may still be written by FFmpeg; only process earlier closed files.
+                ready = [item for item in files[:-1] if item not in processed and item.is_file() and item.stat().st_size > 0]
+                for item in ready:
+                    if on_segment:
+                        on_segment(item)
+                    processed.add(item)
+                time.sleep(max(0.1, min(float(poll_seconds), 5.0)))
+            stderr = process.stderr.read() if process.stderr else ""
+            if process.returncode != 0:
+                last_error = (stderr or "FFmpeg exited unsuccessfully.")[-1200:]
+            files = sorted(target.glob("live_segment_*.mp4"))
+            for item in files:
+                if item not in processed and item.is_file() and item.stat().st_size > 0:
+                    if on_segment:
+                        on_segment(item)
+                    processed.add(item)
+            if files:
+                break
+            if attempt < 2:
+                time.sleep(2 ** attempt)
+        except FileNotFoundError as exc:
+            last_error = str(exc)
+            break
+        except subprocess.TimeoutExpired as exc:
+            last_error = str(exc)
+            break
+    files = sorted(item for item in target.glob("live_segment_*.mp4") if item.is_file() and item.stat().st_size > 0)
+    if not files:
+        raise LiveCaptureError(f"FFmpeg could not create live segments after bounded retries: {last_error or 'No usable segments.'}")
+    return files
