@@ -30,6 +30,11 @@ def main(argv=None):
     p_video.add_argument("--max-seconds", type=float, default=60)
     p_video.add_argument("--language", default="")
 
+    p_live = sub.add_parser("capture-live", help="Capture an authorized HLS live stream for a bounded duration")
+    p_live.add_argument("--url", required=True)
+    p_live.add_argument("--output", default="worker-input/live-capture.mp4")
+    p_live.add_argument("--seconds", type=int, default=300)
+
     p_status = sub.add_parser("job-status", help="Update a persistent cloud video job record")
     p_status.add_argument("--job-id", required=True)
     p_status.add_argument("--status", required=True, choices=["running", "completed", "failed"])
@@ -66,6 +71,14 @@ def main(argv=None):
             min_clip_seconds=args.min_seconds, max_clip_seconds=args.max_seconds,
             language=args.language or None)
         print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.cmd == "capture-live":
+        from .live_capture import capture_hls_stream
+        try:
+            result = capture_hls_stream(args.url, args.output, args.seconds)
+        except Exception as exc:
+            print(f"Live capture failed: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(str(result))
     elif args.cmd == "job-status":
         from .job_queue import update_job_record
         try:
