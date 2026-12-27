@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import sys
 
 from .pipeline import handle_control, listen_telegram, load_queue, run_pipeline, sync_dashboard
@@ -28,6 +29,11 @@ def main(argv=None):
     p_video.add_argument("--min-seconds", type=float, default=20)
     p_video.add_argument("--max-seconds", type=float, default=60)
     p_video.add_argument("--language", default="")
+
+    p_status = sub.add_parser("job-status", help="Update a persistent cloud video job record")
+    p_status.add_argument("--job-id", required=True)
+    p_status.add_argument("--status", required=True, choices=["running", "completed", "failed"])
+    p_status.add_argument("--details", default="{}")
 
     sub.add_parser("sync", help="Rebuild dashboard JSON data")
 
@@ -60,6 +66,17 @@ def main(argv=None):
             min_clip_seconds=args.min_seconds, max_clip_seconds=args.max_seconds,
             language=args.language or None)
         print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.cmd == "job-status":
+        from .job_queue import update_job_record
+        try:
+            details = json.loads(args.details or "{}")
+            record = update_job_record(args.job_id, args.status,
+                os.environ.get("GITHUB_REPOSITORY", ""), os.environ.get("GITHUB_TOKEN", ""),
+                os.environ.get("GITHUB_REF_NAME", "main"), details if isinstance(details, dict) else {})
+        except Exception as exc:
+            print(f"Could not update video job status: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(json.dumps(record, ensure_ascii=False, indent=2))
     elif args.cmd == "sync":
         sync_dashboard()
         print(f"Synced {len(load_queue())} jobs to dashboard data.")
