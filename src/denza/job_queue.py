@@ -119,7 +119,7 @@ def validate_job_source(job_id: str, source_url: str, repository: str, token: st
     is_live_job = source_type == "authorized_hls_live"
     if (source_field == "stream_url") != is_live_job:
         raise VideoJobRecordError("Worker type does not match the persistent job record.")
-    if resume_run_id and (not is_live_job or not re.fullmatch(r"\\d+", str(resume_run_id))):
+    if resume_run_id and (not is_live_job or not re.fullmatch(r"\d+", str(resume_run_id))):
         raise VideoJobRecordError("Invalid live resume run ID.")
     if str(record.get("resume_run_id") or "") != str(resume_run_id or ""):
         raise VideoJobRecordError("Dispatched resume run does not match the persistent job record.")
