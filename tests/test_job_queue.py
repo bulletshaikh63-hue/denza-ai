@@ -57,7 +57,7 @@ class JobQueueTests(unittest.TestCase):
         saved.status_code = 200
         put.return_value = saved
         for state in ("capturing", "processing"):
-            updated = update_job_record(state.replace("ing", "") + "-123", state,
+            updated = update_job_record("live-123", state,
                 "acme/denza-ai", "token")
             self.assertEqual(updated["status"], state)
 
