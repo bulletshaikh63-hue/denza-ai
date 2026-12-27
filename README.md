@@ -75,3 +75,14 @@ Local run par MP4 `output/<job_id>/reel.mp4` mein save hoti hai aur dashboard ke
 - `docs/` — GitHub Pages dashboard (`index.html`, `styles.css`, `app.js`), icons, sample reel
 - `scripts/github_uploader.py` — Zero-dependency GitHub repo creator/uploader for Android Termux
 - `tests/` — Unit tests (`python3 -m unittest discover -s tests`)
+
+
+## Carousel drafts
+
+Generate original, editable carousel slide copy and local PNG/ZIP exports:
+
+```bash
+python -m denza.cli carousel --topic "Your topic" --slides 6 --language hinglish --theme midnight
+```
+
+The carousel workflow validates slide text, applies a quality gate, and writes a manifest with file hashes. Outputs remain local drafts: manual fact-checking and human approval are required; this command does not publish or upload content.
