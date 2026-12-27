@@ -934,22 +934,54 @@
       requireConnection('Cloud video worker start karne ke liye GitHub Actions access chahiye.');
       return;
     }
-    const url = $('clips-video-url').value.trim();
-    let parsed;
-    try { parsed = new URL(url); } catch (_) { setFeedback('clips-feedback', 'Valid GitHub Release URL paste karo.', 'err'); return; }
-    if (parsed.protocol !== 'https:' || parsed.hostname !== 'github.com' || !parsed.pathname.includes('/releases/download/')) {
-      setFeedback('clips-feedback', 'Sirf HTTPS GitHub Release asset URL accepted hai.', 'err');
-      return;
+    let url = $('clips-video-url').value.trim();
+    const file = $('clips-video-file').files && $('clips-video-file').files[0];
+    const allowed = /\.(mp4|mov|mkv|webm)$/i;
+    if (file) {
+      if (file.size > 500 * 1024 * 1024) { setFeedback('clips-feedback', 'Video 500 MB se chhoti honi chahiye.', 'err'); return; }
+      if (!allowed.test(file.name)) { setFeedback('clips-feedback', 'Sirf MP4, MOV, MKV ya WebM supported hai.', 'err'); return; }
     }
-    if (!/\.(mp4|mov|mkv|webm)$/i.test(parsed.pathname)) {
-      setFeedback('clips-feedback', 'File extension MP4, MOV, MKV ya WebM honi chahiye.', 'err');
-      return;
+    let parsed = null;
+    if (!file) {
+      try { parsed = new URL(url); } catch (_) { setFeedback('clips-feedback', 'Video file choose karo ya valid GitHub Release URL paste karo.', 'err'); return; }
+      if (parsed.protocol !== 'https:' || parsed.hostname !== 'github.com' || !parsed.pathname.includes('/releases/download/') || !allowed.test(parsed.pathname)) {
+        setFeedback('clips-feedback', 'Sirf HTTPS GitHub Release asset URL accepted hai.', 'err');
+        return;
+      }
     }
     const btn = $('clips-run-btn');
     btn.disabled = true;
     btn.textContent = 'Starting…';
     setFeedback('clips-feedback', 'GitHub Actions worker trigger ho raha hai…', '');
     try {
+      if (file) {
+        setFeedback('clips-feedback', 'GitHub Release ban raha hai aur video upload ho rahi hai…', '');
+        const repoInfo = await ghRequest('/repos/' + state.settings.repo);
+        if (repoInfo.private) throw new Error('Direct upload ke liye public repository chahiye; private repo asset worker se download nahi ho sakta.');
+        const tag = 'denza-source-' + Date.now();
+        const release = await ghRequest('/repos/' + state.settings.repo + '/releases', {
+          method: 'POST',
+          body: { tag_name: tag, name: 'Denza source video ' + new Date().toLocaleString(), draft: false, prerelease: true }
+        });
+        const uploadBase = String(release.upload_url || '').split('{')[0];
+        if (!uploadBase) throw new Error('GitHub Release upload URL missing.');
+        const uploadResponse = await fetch(uploadBase + '?name=' + encodeURIComponent(file.name), {
+          method: 'POST',
+          headers: {
+            'Accept': 'application/vnd.github+json',
+            'Authorization': 'Bearer ' + state.settings.token,
+            'Content-Type': file.type || 'application/octet-stream',
+            'X-GitHub-Api-Version': '2022-11-28'
+          },
+          body: file
+        });
+        let uploaded = {};
+        try { uploaded = await uploadResponse.json(); } catch (_) {}
+        if (!uploadResponse.ok || !uploaded.browser_download_url) throw new Error((uploaded && uploaded.message) || 'Release asset upload failed.');
+        url = uploaded.browser_download_url;
+        $('clips-video-url').value = url;
+      }
+      parsed = new URL(url);
       await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/long-video-worker.yml/dispatches', {
         method: 'POST',
         body: { ref: state.settings.branch || 'main', inputs: {
