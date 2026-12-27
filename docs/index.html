@@ -62,6 +62,7 @@
           <button type="button" class="tab-btn" data-tab="brain">Brain</button>
           <button type="button" class="tab-btn" data-tab="run">New Run</button>
           <button type="button" class="tab-btn" data-tab="guide">Setup Guide</button>
+          <button type="button" class="tab-btn" data-tab="dm">DM Drafts</button>
         </nav>
 
         <!-- STUDIO VIEW -->
@@ -332,6 +333,28 @@
           </div>
         </section>
 
+        <!-- APPROVAL-ONLY DM DRAFT VIEW -->
+        <section class="view" id="view-dm" aria-labelledby="dm-heading">
+          <div class="section-head"><div><h2 id="dm-heading" class="page-title">Instagram DM Drafts</h2><p class="page-sub">Create and review link messages locally. This dashboard does not send DMs.</p></div></div>
+          <article class="panel dm-draft-panel">
+            <span class="hero-kicker">LOCAL DRAFT · NOT SENT</span>
+            <h3 class="block-title">Create a link message</h3>
+            <p class="job-meta">Account and recipient details are labels only. This form does not verify Instagram connection or messaging permissions. Contact only recipients you are authorized to message and follow Meta's rules.</p>
+            <form id="dm-draft-form" class="dm-draft-form">
+              <label class="field"><span>Account label</span><input id="dm-account" class="input" maxlength="120" required placeholder="My Instagram account"></label>
+              <label class="field"><span>Recipient reference</span><input id="dm-recipient" class="input" maxlength="200" required placeholder="Authorized recipient reference"></label>
+              <label class="field"><span>Message</span><textarea id="dm-message" class="input" rows="4" maxlength="2000" required placeholder="Write a relevant message…"></textarea></label>
+              <label class="field"><span>HTTPS link</span><input id="dm-link" class="input" type="url" maxlength="2048" required placeholder="https://example.com/resource"></label>
+              <div class="form-actions"><button type="submit" class="btn btn-primary">Create draft</button><button type="reset" class="btn btn-ghost">Clear</button></div>
+              <p id="dm-feedback" class="form-feedback" role="status" aria-live="polite"></p>
+            </form>
+            <section id="dm-preview" class="dm-preview" hidden aria-live="polite">
+              <h3 class="block-title">Review draft</h3><p id="dm-preview-meta" class="job-meta"></p><pre id="dm-preview-text" class="dm-preview-text"></pre>
+              <div class="form-actions"><button type="button" id="dm-copy-btn" class="btn btn-ghost">Copy message</button><span class="pill pill-review">Not sent · Approval required</span></div>
+            </section>
+          </article>
+        </section>
+
         <!-- GUIDE VIEW -->
         <section class="view" id="view-guide" aria-labelledby="guide-heading">
           <div class="section-head">
@@ -463,6 +486,7 @@
     <button type="button" class="bnav-btn" data-tab="brain"><svg class="ico"><use href="#i-brain"></use></svg><span>Brain</span></button>
     <button type="button" class="bnav-btn" data-tab="run"><svg class="ico"><use href="#i-zap"></use></svg><span>Run</span></button>
     <button type="button" class="bnav-btn" data-tab="guide"><svg class="ico"><use href="#i-book"></use></svg><span>Guide</span></button>
+    <button type="button" class="bnav-btn" data-tab="dm"><svg class="ico"><use href="#i-book"></use></svg><span>DM</span></button>
   </nav>
 
   <!-- Settings Modal -->
