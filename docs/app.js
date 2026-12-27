@@ -1029,7 +1029,79 @@
     if (review) handleClipReview(review);
     const retry = event.target.closest('[data-retry-video-job]');
     if (retry) retryVideoJob(retry.getAttribute('data-retry-video-job'), retry);
+    const resume = event.target.closest('[data-resume-live-job]');
+    if (resume) resumeLiveJob(resume.getAttribute('data-resume-live-job'), resume);
   });
+
+  async function resumeLiveJob(jobId, button) {
+    if (!state.settings.token || !state.settings.repo) {
+      requireConnection('Live artifact resume karne ke liye GitHub Actions access chahiye.');
+      return;
+    }
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(jobId || '')) {
+      toast('Invalid live job ID.');
+      return;
+    }
+    button.disabled = true;
+    const originalLabel = button.textContent;
+    button.textContent = 'Preparing resume…';
+    try {
+      const raw = await ghRequest('/repos/' + state.settings.repo + '/contents/data/video-jobs/' + encodeURIComponent(jobId) + '.json?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+      const sourceRecord = JSON.parse(b64DecodeUnicode(raw.content || ''));
+      if (sourceRecord.job_id !== jobId || sourceRecord.status !== 'completed' || sourceRecord.source_type !== 'authorized_hls_live') {
+        throw new Error('Sirf completed authorized live job resume ho sakta hai.');
+      }
+      if (!/^\\d+$/.test(String(sourceRecord.run_id || ''))) throw new Error('Original workflow run ID missing hai.');
+      let parsed;
+      try { parsed = new URL(sourceRecord.stream_url); } catch (_) { throw new Error('Saved live stream URL invalid hai.'); }
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error('Saved live stream URL must be HTTPS without credentials.');
+      const seconds = String(sourceRecord.capture_seconds || 300);
+      const maxClips = String(sourceRecord.max_clips || 5);
+      if (!['60', '180', '300', '600', '900'].includes(seconds) || !['1', '2', '3', '4', '5'].includes(maxClips)) {
+        throw new Error('Saved live capture options invalid hain.');
+      }
+      const artifactData = await ghRequest('/repos/' + state.settings.repo + '/actions/runs/' + encodeURIComponent(sourceRecord.run_id) + '/artifacts?per_page=10');
+      const artifact = (artifactData.artifacts || []).find(function (item) {
+        return item.name && item.name.indexOf('denza-live-clips-') === 0 && !item.expired;
+      });
+      if (!artifact) throw new Error('Original live capture artifact expire ya unavailable ho chuka hai.');
+      const newJobId = 'live-resume-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+      const now = new Date().toISOString();
+      const resumeRecord = {
+        job_id: newJobId,
+        status: 'queued',
+        source_type: 'authorized_hls_live',
+        stream_url: sourceRecord.stream_url,
+        capture_seconds: Number(seconds),
+        language: sourceRecord.language || '',
+        max_clips: Number(maxClips),
+        resume_run_id: String(sourceRecord.run_id),
+        resumed_from_job_id: jobId,
+        created_at: now,
+        updated_at: now,
+        requested_from: 'Denza Clips Library resume'
+      };
+      await writeRepoFile('data/video-jobs/' + newJobId + '.json', JSON.stringify(resumeRecord, null, 2), 'Resume Denza live job ' + newJobId);
+      await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/live-stream-worker.yml/dispatches', {
+        method: 'POST',
+        body: { ref: state.settings.branch || 'main', inputs: {
+          job_id: newJobId,
+          stream_url: sourceRecord.stream_url,
+          capture_seconds: seconds,
+          language: sourceRecord.language || '',
+          max_clips: maxClips,
+          resume_run_id: String(sourceRecord.run_id)
+        }}
+      });
+      toast('Captured live segments resume workflow mein dispatch ho gaye; naya capture start nahi hoga.');
+      await loadClipJobs();
+    } catch (err) {
+      toast('Resume nahi hua: ' + err.message);
+    } finally {
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
+  }
 
   async function retryVideoJob(jobId, button) {
     if (!state.settings.token || !state.settings.repo) {
@@ -1065,7 +1137,7 @@
       const maxClips = String(record.max_clips || 5);
       if (!['1', '2', '3', '4', '5'].includes(maxClips)) throw new Error('Saved max-clips setting invalid hai.');
       const inputs = isLive
-        ? { job_id: jobId, stream_url: source, capture_seconds: String(record.capture_seconds || 300), language: record.language || '', max_clips: maxClips }
+        ? { job_id: jobId, stream_url: source, capture_seconds: String(record.capture_seconds || 300), language: record.language || '', max_clips: maxClips, resume_run_id: record.resume_run_id || '' }
         : { job_id: jobId, video_url: source, language: record.language || '', max_clips: maxClips };
       if (isLive && !['60', '180', '300', '600', '900'].includes(inputs.capture_seconds)) {
         throw new Error('Saved capture duration invalid hai.');
