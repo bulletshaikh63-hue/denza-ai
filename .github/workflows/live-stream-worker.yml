@@ -78,7 +78,7 @@ jobs:
           STREAM_URL: ${{ inputs.stream_url }}
           JOB_ID: ${{ inputs.job_id }}
         run: |
-          python -m denza.cli validate-job-source --job-id "$JOB_ID" --source-url "$STREAM_URL" --source-field stream_url
+          python -m denza.cli validate-job-source --job-id "$JOB_ID" --source-url "$STREAM_URL" --source-field stream_url --resume-run-id "${{ inputs.resume_run_id }}"
       - name: Mark job as capturing
         if: inputs.resume_run_id == ''
         env:
