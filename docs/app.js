@@ -1138,7 +1138,7 @@
             } catch (_) { return null; }
           }));
         pendingQueueHtml = records.filter(function (record) {
-          return record && ['queued', 'running'].includes(record.status) && !activeIds.has(record.job_id);
+          return record && ['queued', 'running', 'capturing', 'processing'].includes(record.status) && !activeIds.has(record.job_id);
         }).map(function (record) {
           return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(record.job_id || 'Video job') + '</div><div class="run-row-sub">' + esc(record.source_type === 'authorized_hls_live' ? 'Authorized live stream' : 'Long video') + ' · ' + esc(formatDate(record.created_at)) + '</div></div><span class="pill pill-review">' + esc(record.status) + '</span></div>';
         }).join('');
