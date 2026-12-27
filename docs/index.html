@@ -364,9 +364,9 @@
               </div>
               <ul class="clean-list">
                 <li><code>GEMINI_API_KEY</code> — Google AI Studio se free (ya <code>GROQ_API_KEY</code> GroqConsole se free).</li>
-                <li><code>TELEGRAM_BOT_TOKEN</code> — Telegram mein <strong>@BotFather</strong> kholo → <code>/newbot</code> bhejo → token copy karo.</li>
-                <li><code>TELEGRAM_CHAT_ID</code> — Telegram mein <strong>@userinfobot</strong> ko <code>/start</code> bhejo → woh tumhara numeric Id dega.</li>
-                <li><strong>Zaroori:</strong> Apne bot ko Telegram par <code>/start</code> karke start karna mat bhoolna — warna bot message nahi bhej sakta.</li>
+                <li><code>TELEGRAM_BOT_TOKEN</code> (optional) — sirf text operational alerts ke liye; video kabhi Telegram par nahi bheji jaati.</li>
+                <li><code>TELEGRAM_CHAT_ID</code> (optional) — text alerts ke recipient ka chat ID.</li>
+                <li>Telegram integration optional hai; iska use sirf status alerts aur remote text commands ke liye hota hai.</li>
                 <li><code>PEXELS_API_KEY</code> (optional free) — real stock video clips ke liye; bina iske clean graphic cards render hote hain.</li>
               </ul>
             </article>
@@ -376,7 +376,7 @@
               <ol class="num-list">
                 <li>GitHub repo ka <strong>Actions</strong> tab kholo → agar banner aaye “Workflows aren’t being run” toh <strong>I understand my workflows, go ahead and enable them</strong> click karo.</li>
                 <li>Left side mein <strong>Denza Autopilot</strong> select karo → right side <strong>Run workflow</strong> dropdown → <strong>Run workflow</strong> green button.</li>
-                <li>5–8 minute mein rendered reel tumhare Telegram par aa jayegi QC score ke saath.</li>
+                <li>Rendered videos Denza dashboard ke Studio/Clips Library review flow mein rehti hain. Telegram par sirf text status alerts milte hain.</li>
               </ol>
               <a class="btn btn-primary btn-sm" id="link-actions" href="https://github.com" target="_blank" rel="noopener">
                 <svg class="ico"><use href="#i-zap"></use></svg><span>Open GitHub Actions tab</span>
@@ -392,7 +392,7 @@
             </article>
 
             <article class="guide-block">
-              <h3 class="block-title">4. Telegram se remote control</h3>
+              <h3 class="block-title">4. Optional Telegram text remote control</h3>
               <div class="cmd-list">
                 <div class="cmd-row"><code>/status</code><button type="button" class="copy-btn" data-copy="/status">Copy</button></div>
                 <div class="cmd-row"><code>/generate</code><button type="button" class="copy-btn" data-copy="/generate">Copy</button></div>
@@ -401,7 +401,7 @@
                 <div class="cmd-row"><code>/mode auto</code><button type="button" class="copy-btn" data-copy="/mode auto">Copy</button></div>
                 <div class="cmd-row"><code>/pause</code><button type="button" class="copy-btn" data-copy="/pause">Copy</button></div>
               </div>
-              <p class="hint-text">Text commands har 10 min ke listener workflow mein process hote hain. Instant result chahiye toh “Instant Approve / Reject Panel” link se yeh dashboard kholo.</p>
+              <p class="hint-text">Telegram sirf text commands aur operational alerts ke liye hai. Video files hamesha Denza Clips Library/review artifact mein rehti hain.</p>
             </article>
 
             <article class="guide-block">
