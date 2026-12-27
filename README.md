@@ -69,3 +69,6 @@ Short version:
 
 ## Private media vault
 Rendered reels can be stored under an opaque per-job media key with filesystem access checks. Production still requires a durable persistent volume, real authenticated user sessions, account-isolation testing and backup/restore verification. Read `docs/production-readiness-runbook.md` before deployment.
+
+## Instagram DM link drafts (approval-only)
+`denza.dm_drafts.draft_dm_link()` validates the selected connected account, the `instagram_manage_messages` permission, recipient/message bounds and credential-free HTTPS links. It creates a reviewable draft only: `send_enabled` is always false and the helper makes no network/API request. Actual messaging delivery, recipient eligibility, platform conversation-window checks and human-approved send integration are not implemented by this helper. Run `python -m unittest discover -s tests -v` to include its regression tests.
