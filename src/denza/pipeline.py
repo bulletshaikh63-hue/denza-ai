@@ -5,6 +5,8 @@ from pathlib import Path
 
 from . import publish, telegram
 from .agent import choose_topic, produce_script
+from .qc import evaluate_script
+from .team_runtime import run_team_for_script
 from .render import render_reel
 from .sources import evergreen_candidate, fetch_candidates
 from .util import load_json, root_dir, save_json, slugify
@@ -20,6 +22,7 @@ BRAIN_DEFAULTS = {
     "target_duration_sec": 38,
     "resolution": "720x1280",
     "mode": "approve",
+    "team_mode_enabled": False,
     "paused": False,
     "qc_min_score": 72,
     "daily_post_limit": 4,
@@ -143,7 +146,9 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
         telegram.send_message("Denza paused hai. Resume karne ke liye /resume bhejo ya Dashboard se Start Run dabao.")
         return []
 
-    mode = mode_override or brain.get("mode", "approve")
+    team_mode = brain.get("team_mode_enabled") is True
+    # Multi-agent mode is always approval-first; it cannot inherit auto-publish.
+    mode = "approve" if team_mode else (mode_override or brain.get("mode", "approve"))
     count = max(1, min(int(count or 1), int(brain.get("max_videos_per_run", 2))))
     created_jobs = []
 
@@ -151,7 +156,45 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
         job_id = f"{datetime.now(timezone.utc).strftime('%m%d%H%M')}-{uuid.uuid4().hex[:6]}"
         topic_info = _pick_topic(brain, state, topic_override=topic_override if i == 0 else "")
 
-        script, provider, qc, attempts = produce_script(topic_info, brain, history)
+        team_review = {}
+        try:
+            if team_mode:
+                script, team_review = run_team_for_script(topic_info, brain, history)
+                provider = "team:" + ",".join(sorted(set(team_review.get("provider_calls", []))))
+                qc = evaluate_script(script, brain, history, use_llm=True)
+                attempts = int(team_review.get("revision_rounds", 0)) + 1
+            else:
+                script, provider, qc, attempts = produce_script(topic_info, brain, history)
+        except Exception as exc:
+            blocked_job = {
+                "id": job_id,
+                "created_at": now_iso(),
+                "status": "rejected",
+                "mode": "approve",
+                "llm_provider": "team",
+                "attempts": 0,
+                "source_title": topic_info.get("title", ""),
+                "topic_kind": topic_info.get("kind", ""),
+                "video_url": "",
+                "thumbnail": "",
+                "publish_results": [],
+                "team_review": {
+                    "team_status": "blocked",
+                    "reason": str(exc)[:400],
+                    "human_approval_required": True,
+                    "published": False,
+                },
+                "error": "Multi-agent review did not complete; rendering and publishing were blocked.",
+            }
+            queue.insert(0, blocked_job)
+            save_queue(queue)
+            sync_dashboard()
+            try:
+                telegram.send_message(f"DENZA TEAM BLOCKED\nTopic: {topic_info.get('title', '')[:90]}\nNo render or publish attempted.")
+            except Exception:
+                pass
+            created_jobs.append(blocked_job)
+            continue
 
         job = {
             "id": job_id,
@@ -165,6 +208,7 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
             "video_url": "",
             "thumbnail": "",
             "publish_results": [],
+            "team_review": team_review,
         }
 
         if not qc["passed"]:
