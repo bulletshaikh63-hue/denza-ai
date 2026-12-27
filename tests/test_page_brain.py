@@ -32,5 +32,44 @@ class PageBrainTests(unittest.TestCase):
             validate_brain({"target_duration_sec": True})
 
 
+    def test_validates_and_persists_per_page_editing_style(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            save_page_brain(tmp, "pageA", {
+                "cut_style": "tight", "caption_font": "mono",
+                "caption_color": "#12abEF", "caption_size": "large",
+                "caption_position": "top", "aspect_ratio": "1:1",
+                "music_volume_percent": 25,
+            })
+            page_a = load_page_brain(tmp, "pageA")
+            page_b = load_page_brain(tmp, "pageB")
+            self.assertEqual(page_a["cut_style"], "tight")
+            self.assertEqual(page_a["caption_color"], "#12ABEF")
+            self.assertEqual(page_a["aspect_ratio"], "1:1")
+            self.assertEqual(page_b["cut_style"], "balanced")
+            self.assertEqual(page_b["caption_font"], "sans")
+
+    def test_rejects_invalid_style_values(self):
+        invalid = [
+            {"cut_style": "extreme"},
+            {"caption_font": "unknown"},
+            {"caption_color": "red"},
+            {"caption_size": "huge"},
+            {"caption_position": "outside"},
+            {"aspect_ratio": "4:3"},
+            {"music_volume_percent": True},
+            {"music_volume_percent": 101},
+        ]
+        for style in invalid:
+            with self.subTest(style=style):
+                with self.assertRaises(ValueError):
+                    validate_brain(style)
+
+    def test_page_id_must_be_a_string(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for value in (True, 123, None):
+                with self.subTest(value=value):
+                    with self.assertRaises(ValueError):
+                        load_page_brain(tmp, value)
+
 if __name__ == "__main__":
     unittest.main()
