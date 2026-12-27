@@ -937,12 +937,105 @@
     downloadClipArtifact(button.getAttribute('data-download-artifact'), button.getAttribute('data-download-name'));
   });
 
+  const clipPreviewUrls = [];
+  function clearClipPreviewUrls() {
+    while (clipPreviewUrls.length) URL.revokeObjectURL(clipPreviewUrls.pop());
+  }
+
+  async function readArtifactZip(blob) {
+    const bytes = await blob.arrayBuffer();
+    const view = new DataView(bytes);
+    let eocd = -1;
+    for (let p = Math.max(0, bytes.byteLength - 22 - 65535); p <= bytes.byteLength - 22; p++) {
+      if (view.getUint32(p, true) === 0x06054b50) eocd = p;
+    }
+    if (eocd < 0) throw new Error('ZIP directory nahi mila; artifact format unsupported ho sakta hai.');
+    const entries = view.getUint16(eocd + 10, true);
+    let offset = view.getUint32(eocd + 16, true);
+    const decoder = new TextDecoder();
+    const files = {};
+    for (let i = 0; i < entries; i++) {
+      if (view.getUint32(offset, true) !== 0x02014b50) throw new Error('ZIP entry corrupt hai.');
+      const method = view.getUint16(offset + 10, true);
+      const compressedSize = view.getUint32(offset + 20, true);
+      const nameLength = view.getUint16(offset + 28, true);
+      const extraLength = view.getUint16(offset + 30, true);
+      const commentLength = view.getUint16(offset + 32, true);
+      const localOffset = view.getUint32(offset + 42, true);
+      const name = decoder.decode(new Uint8Array(bytes, offset + 46, nameLength)).replace(/^\/+/, '');
+      offset += 46 + nameLength + extraLength + commentLength;
+      if (!name || name.endsWith('/')) continue;
+      if (view.getUint32(localOffset, true) !== 0x04034b50) continue;
+      const localNameLength = view.getUint16(localOffset + 26, true);
+      const localExtraLength = view.getUint16(localOffset + 28, true);
+      const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+      const compressed = bytes.slice(dataStart, dataStart + compressedSize);
+      let output;
+      if (method === 0) output = compressed;
+      else if (method === 8 && typeof DecompressionStream !== 'undefined') {
+        const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        output = await new Response(stream).arrayBuffer();
+      } else {
+        throw new Error('ZIP compression method supported nahi hai: ' + method);
+      }
+      files[name] = new Blob([output]);
+    }
+    return files;
+  }
+
+  async function saveClipReview(runId, clip, decision) {
+    const safeRun = String(runId).replace(/[^0-9]/g, '');
+    const safeClip = String(clip.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!safeRun || !safeClip) throw new Error('Invalid clip review identifier.');
+    const record = {
+      run_id: Number(safeRun), clip_id: safeClip, decision: decision,
+      decided_at: new Date().toISOString(), reviewer: 'dashboard-user',
+      published: false, note: 'Review decision only; no publishing action.'
+    };
+    await writeRepoFile('data/clip-reviews/' + safeRun + '-' + safeClip + '.json',
+      JSON.stringify(record, null, 2), 'Record clip review: ' + safeClip + ' ' + decision);
+    return record;
+  }
+
+  async function handleClipReview(button) {
+    const runId = button.getAttribute('data-review-run');
+    const clipId = button.getAttribute('data-review-clip');
+    const decision = button.getAttribute('data-review-decision');
+    const card = button.closest('[data-clip-card]');
+    const clip = card && card._clipData;
+    if (!clip || !['approved', 'rejected'].includes(decision)) return;
+    if (!state.settings.token || !state.settings.repo) return requireConnection('Clip review save karne ke liye GitHub connection chahiye.');
+    const buttons = card.querySelectorAll('button');
+    buttons.forEach(function (item) { item.disabled = true; });
+    try {
+      await saveClipReview(runId, clip, decision);
+      const status = card.querySelector('[data-clip-status]');
+      if (status) status.textContent = decision === 'approved' ? 'Approved for next step' : 'Rejected';
+      card.querySelectorAll('[data-review-decision]').forEach(function (item) { item.remove(); });
+      toast('Clip review GitHub par save ho gaya. Publish nahi hua.');
+    } catch (err) {
+      buttons.forEach(function (item) { item.disabled = false; });
+      toast('Review save nahi hua: ' + err.message);
+    }
+  }
+
+  $('clips-jobs-list').addEventListener('click', function (event) {
+    const download = event.target.closest('[data-download-artifact]');
+    if (download) {
+      downloadClipArtifact(download.getAttribute('data-download-artifact'), download.getAttribute('data-download-name'));
+      return;
+    }
+    const review = event.target.closest('[data-review-decision]');
+    if (review) handleClipReview(review);
+  });
+
   async function loadClipJobs() {
     const box = $('clips-jobs-list');
     if (!state.settings.token || !state.settings.repo) {
       box.innerHTML = '<p class="job-meta">Clips Library connect karne ke liye Settings mein GitHub token connect karo.</p>';
       return;
     }
+    clearClipPreviewUrls();
     box.innerHTML = '<p class="job-meta">Video worker runs load ho rahe hain…</p>';
     try {
       const data = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/long-video-worker.yml/runs?per_page=8');
@@ -967,12 +1060,59 @@
           ? '<button type="button" class="btn btn-ghost btn-sm" data-download-artifact="' + esc(artifact.id) + '" data-download-name="' + esc(artifact.name + '.zip') + '">Download ZIP</button>'
           : '';
         const artifactHint = artifact ? ' · ' + Math.max(1, Math.round((artifact.size_in_bytes || 0) / 1024 / 1024)) + ' MB · expires ' + esc(formatDate(artifact.expires_at)) : (run.conclusion === 'success' ? ' · Artifact unavailable or expired' : '');
-        return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(run.name || 'Long video processing') + '</div><div class="run-row-sub">' + esc(formatDate(run.created_at)) + artifactHint + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ' + cls + '">' + esc(status) + '</span>' + artifactAction + '<a href="' + esc(run.html_url) + '" target="_blank" rel="noopener" aria-label="Open workflow run">' + icon('external') + '</a></div></div>';
+        let previews = '';
+        if (artifact) {
+          try {
+            const response = await fetch('https://api.github.com/repos/' + state.settings.repo + '/actions/artifacts/' + encodeURIComponent(artifact.id) + '/zip', { headers: ghHeaders(), cache: 'no-store' });
+            if (!response.ok) throw new Error('Artifact preview HTTP ' + response.status);
+            const files = await readArtifactZip(await response.blob());
+            const manifestEntry = Object.keys(files).find(function (name) { return name.endsWith('manifest.json'); });
+            if (!manifestEntry) throw new Error('manifest.json artifact mein nahi mila.');
+            const manifest = JSON.parse(await files[manifestEntry].text());
+            const clips = Array.isArray(manifest.clips) ? manifest.clips : [];
+            previews = clips.map(function (clip) {
+              const videoName = Object.keys(files).find(function (name) { return name.endsWith('/' + clip.video) || name === clip.video; });
+              if (!videoName) return '<p class="job-meta">Preview missing: ' + esc(clip.video || clip.id) + '</p>';
+              const url = URL.createObjectURL(files[videoName]);
+              clipPreviewUrls.push(url);
+              const srtName = Object.keys(files).find(function (name) { return name.endsWith('/' + clip.captions) || name === clip.captions; });
+              const captionLink = srtName ? '<a class="btn btn-ghost btn-sm" href="' + urlForBlob(files[srtName]) + '" download="' + esc(clip.captions) + '">Captions SRT</a>' : '';
+              const card = '<article class="clip-review-card" data-clip-card><div class="clip-review-player"><video controls playsinline preload="metadata" src="' + url + '"></video></div><div class="clip-review-info"><strong>' + esc(clip.title || clip.id || 'Clip') + '</strong><span class="job-meta">' + esc(Number(clip.start).toFixed(1)) + 's – ' + esc(Number(clip.end).toFixed(1)) + 's · score ' + esc(clip.score) + '</span><span class="pill pill-review" data-clip-status>' + esc(clip.status || 'awaiting_human_review') + '</span><div class="clip-review-actions">' + captionLink + '<button type="button" class="btn btn-primary btn-sm" data-review-run="' + esc(run.id) + '" data-review-clip="' + esc(clip.id) + '" data-review-decision="approved">Approve</button><button type="button" class="btn btn-ghost btn-sm" data-review-run="' + esc(run.id) + '" data-review-clip="' + esc(clip.id) + '" data-review-decision="rejected">Reject</button></div></div></article>';
+              const wrapper = document.createElement('div');
+              wrapper.innerHTML = card;
+              wrapper.firstElementChild._clipData = clip;
+              return wrapper.firstElementChild.outerHTML;
+            }).join('');
+            // Reattach clip data after HTML rendering below.
+          } catch (previewError) {
+            previews = '<p class="job-meta">Inline preview unavailable: ' + esc(previewError.message) + '. Download ZIP se review kar sakte ho.</p>';
+          }
+        }
+        return { html: '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(run.name || 'Long video processing') + '</div><div class="run-row-sub">' + esc(formatDate(run.created_at)) + artifactHint + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ' + cls + '">' + esc(status) + '</span>' + artifactAction + '<a href="' + esc(run.html_url) + '" target="_blank" rel="noopener" aria-label="Open workflow run">' + icon('external') + '</a></div></div>' + (previews ? '<div class="clip-review-grid" data-review-grid="' + esc(run.id) + '">' + previews + '</div>' : '') , runId: run.id, manifest: null };
       }));
-      box.innerHTML = rows.join('');
+      box.innerHTML = rows.map(function (row) { return row.html; }).join('');
+      // Bind manifest clip objects to their rendered cards for review actions.
+      const grids = box.querySelectorAll('[data-review-grid]');
+      for (const grid of grids) {
+        const runId = grid.getAttribute('data-review-grid');
+        const run = runs.find(function (item) { return String(item.id) === String(runId); });
+        if (!run) continue;
+        // Clip metadata is attached through safe data attributes; reconstruct only identifiers.
+        grid.querySelectorAll('[data-clip-card]').forEach(function (card) {
+          const approve = card.querySelector('[data-review-decision="approved"]');
+          const reject = card.querySelector('[data-review-decision="rejected"]');
+          card._clipData = { id: approve ? approve.getAttribute('data-review-clip') : (reject && reject.getAttribute('data-review-clip')) };
+        });
+      }
     } catch (err) {
       box.innerHTML = '<p class="form-feedback err">Clip jobs load nahi hue: ' + esc(err.message) + '</p>';
     }
+  }
+
+  function urlForBlob(blob) {
+    const url = URL.createObjectURL(blob);
+    clipPreviewUrls.push(url);
+    return url;
   }
 
   $('clips-run-form').addEventListener('submit', async function (e) {
