@@ -1203,7 +1203,7 @@
         }
         return { html: '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(displayName) + '</div><div class="run-row-sub">' + esc(formatDate(run.created_at)) + artifactHint + (executionProgress ? '<br>' + executionProgress : '') + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ' + cls + '">' + esc(status) + '</span>' + retryAction + artifactAction + '<a href="' + esc(run.html_url) + '" target="_blank" rel="noopener" aria-label="Open workflow run">' + icon('external') + '</a></div></div>' + (previews ? '<div class="clip-review-grid" data-review-grid="' + esc(run.id) + '">' + previews + '</div>' : '') , runId: run.id, manifest: null };
       }));
-      let pendingQueueHtml = '';
+      let queueHistoryHtml = '';
       try {
         const queueFiles = await ghRequest('/repos/' + state.settings.repo + '/contents/data/video-jobs?ref=' + encodeURIComponent(state.settings.branch || 'main'));
         const activeIds = new Set(runs.map(function (run) {
@@ -1219,20 +1219,42 @@
               return JSON.parse(b64DecodeUnicode(raw.content || ''));
             } catch (_) { return null; }
           }));
-        pendingQueueHtml = records.filter(function (record) {
-          return record && ['queued', 'running', 'capturing', 'processing'].includes(record.status) && !activeIds.has(record.job_id);
-        }).map(function (record) {
-          const ageMs = Date.now() - new Date(record.created_at || 0).getTime();
-          const staleQueued = record.status === 'queued' && Number.isFinite(ageMs) && ageMs > 5 * 60 * 1000;
+        const history = records.filter(function (record) { return record && record.job_id && !activeIds.has(record.job_id); })
+          .sort(function (a, b) { return new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0); });
+        const historyRows = await Promise.all(history.map(async function (record) {
+          let actions = '';
           const sourceReady = record.source_type === 'authorized_hls_live' ? record.stream_url : record.source_url;
-          const dispatchAction = staleQueued && sourceReady
-            ? '<button type="button" class="btn btn-ghost btn-sm" data-retry-video-job="' + esc(record.job_id) + '" data-retry-status="queued">Dispatch queued job</button>'
+          if (record.status === 'failed' && sourceReady) {
+            actions += '<button type="button" class="btn btn-ghost btn-sm" data-retry-video-job="' + esc(record.job_id) + '">Retry failed job</button>';
+          } else if (record.status === 'queued') {
+            const ageMs = Date.now() - new Date(record.created_at || 0).getTime();
+            if (Number.isFinite(ageMs) && ageMs > 5 * 60 * 1000 && sourceReady) {
+              actions += '<button type="button" class="btn btn-ghost btn-sm" data-retry-video-job="' + esc(record.job_id) + '" data-retry-status="queued">Dispatch queued job</button>';
+            }
+          }
+          let artifactHint = '';
+          if (record.status === 'completed' && /^\\d+$/.test(String(record.run_id || ''))) {
+            try {
+              const artifactData = await ghRequest('/repos/' + state.settings.repo + '/actions/runs/' + encodeURIComponent(record.run_id) + '/artifacts?per_page=10');
+              const artifact = (artifactData.artifacts || []).find(function (item) {
+                return item.name && (item.name.indexOf('denza-clips-') === 0 || item.name.indexOf('denza-live-clips-') === 0) && !item.expired;
+              });
+              if (artifact) {
+                actions += '<button type="button" class="btn btn-ghost btn-sm" data-download-artifact="' + esc(artifact.id) + '" data-download-name="' + esc(artifact.name + '.zip') + '">Download ZIP</button>';
+                artifactHint = ' · ' + Math.max(1, Math.round((artifact.size_in_bytes || 0) / 1024 / 1024)) + ' MB · expires ' + formatDate(artifact.expires_at);
+              } else artifactHint = ' · Artifact unavailable or expired';
+            } catch (_) { artifactHint = ' · Artifact lookup unavailable'; }
+          }
+          const runLink = /^\\d+$/.test(String(record.run_id || ''))
+            ? '<a href="https://github.com/' + esc(state.settings.repo) + '/actions/runs/' + encodeURIComponent(record.run_id) + '" target="_blank" rel="noopener">Open run</a>'
             : '';
           const updated = record.updated_at ? ' · updated ' + formatDate(record.updated_at) : '';
-          return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(record.job_id || 'Video job') + '</div><div class="run-row-sub">' + esc(record.source_type === 'authorized_hls_live' ? 'Authorized live stream' : 'Long video') + ' · ' + esc(formatDate(record.created_at)) + esc(updated) + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill pill-review">' + esc(record.status) + '</span>' + dispatchAction + '</div></div>';
-        }).join('');
+          const statusClass = record.status === 'completed' ? 'pill-posted' : (record.status === 'failed' ? 'pill-sample' : 'pill-review');
+          return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(record.job_id) + '</div><div class="run-row-sub">' + esc(record.source_type === 'authorized_hls_live' ? 'Authorized live stream' : 'Long video') + ' · ' + esc(formatDate(record.created_at)) + esc(updated) + esc(artifactHint) + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ' + statusClass + '">' + esc(record.status) + '</span>' + actions + runLink + '</div></div>';
+        }));
+        queueHistoryHtml = historyRows.join('');
       } catch (_) {}
-      box.innerHTML = rows.map(function (row) { return row.html; }).join('') + pendingQueueHtml;
+      box.innerHTML = rows.map(function (row) { return row.html; }).join('') + queueHistoryHtml;
       // Bind manifest clip objects to their rendered cards for review actions.
       const grids = box.querySelectorAll('[data-review-grid]');
       for (const grid of grids) {
