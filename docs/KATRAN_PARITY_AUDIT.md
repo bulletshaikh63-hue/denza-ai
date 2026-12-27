@@ -59,9 +59,9 @@ The prior repository audit recorded **0/12 capabilities as strictly complete on 
 ## Clips Library source-video privacy checkpoint
 
 - Dashboard source upload and pasted Release URL require an unchecked-by-default explicit confirmation explaining that asset access follows repository visibility and that the uploader has permission to upload it.
-- The long-video worker now resolves private repository release assets through the GitHub API with its short-lived workflow GITHUB_TOKEN; public assets remain publicly accessible. Redirect-host and 500 MB checks remain enforced.
+- The long-video worker resolves private repository release assets through the GitHub API with its short-lived workflow GITHUB_TOKEN, rejects URLs outside the workflow repository, requires HTTPS redirects to approved hosts, and enforces the 500 MB cap. Public repository assets remain publicly accessible.
 - The submit handler blocks before any GitHub write unless the confirmation is checked; the browser integration test asserts that an unchecked submission creates no GitHub writes.
-- Documentation explicitly states this is an accidental-disclosure safeguard, not private storage. Confidential or personal footage must not be uploaded through this public-release workflow.
+- Documentation explains the public/private visibility distinction and recommends a private repository for non-public source footage. Private repository access is controlled by GitHub permissions; it is not end-to-end encryption or a dedicated object-storage service.
 - GitHub private-repository asset access is now supported, but private object storage, encryption-at-rest controls beyond GitHub's platform, and automated asset deletion/retention cleanup remain future hardening work. Do not describe this as end-to-end encrypted storage.
 
 ## Verified additions on PR #53
@@ -76,12 +76,12 @@ The prior repository audit recorded **0/12 capabilities as strictly complete on 
 
 ## Latest verification checkpoint
 
-GitHub Actions run #52104065813 on PR #53 commit 208b6a2e completed successfully:
+GitHub Actions run #52105713481 on PR #53 commit 4b59b095 completed successfully:
 - Dashboard JavaScript syntax check: passed.
 - Playwright browser integration test: passed.
-- Complete Python unit test suite: passed.
+- Complete Python unit test suite, including private asset scope and HTTPS downgrade regression tests: passed.
 
-Android debug APK build #52103398856 also completed successfully, including signing, output verification and artifact upload. The four commits after that APK build changed only the Python workflow and browser test; docs/app.js and docs/index.html were unchanged, so the successful APK covers the current dashboard application code. PR #53 remains open and unmerged.
+Android debug APK build #52105645583 on commit 2880bb43 completed successfully, including Gradle build, signing, output verification and artifact upload. This build includes the latest dashboard JS and HTML changes; subsequent changes were limited to the Python downloader and its tests. PR #53 remains open and unmerged.
 
 ## Next gaps
 
