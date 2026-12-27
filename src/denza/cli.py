@@ -7,6 +7,13 @@ from pathlib import Path
 from .pipeline import handle_control, listen_telegram, load_queue, run_pipeline, sync_dashboard
 
 
+def _live_segment_index(path, fallback):
+    import re
+    match = re.search(r"(\d+)", Path(path).stem)
+    return int(match.group(1)) if match else fallback
+
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="denza", description="Denza AI — Zero-subscription reel studio")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -130,8 +137,7 @@ def main(argv=None):
                 processed.append(cached)
                 print(f"Skipped already-completed live segment {path.name}", flush=True)
                 return
-            match = __import__("re").search(r"(\\d+)", path.stem)
-            index = int(match.group(1)) if match else len(processed) + len(failures)
+            index = _live_segment_index(path, len(processed) + len(failures))
             last_error = None
             for attempt in range(3):
                 try:
@@ -179,8 +185,7 @@ def main(argv=None):
                 if cached is not None:
                     processed.append(cached)
                     continue
-                match = __import__("re").search(r"(\\d+)", path.stem)
-                index = int(match.group(1)) if match else len(processed) + len(failures)
+                index = _live_segment_index(path, len(processed) + len(failures))
                 last_error = None
                 for attempt in range(3):
                     try:
