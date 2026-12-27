@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 import sys
+from pathlib import Path
 
 from .pipeline import handle_control, listen_telegram, load_queue, run_pipeline, sync_dashboard
 
@@ -102,7 +103,7 @@ def main(argv=None):
     elif args.cmd == "process-live-segments":
         from .long_video import create_live_segment_clips
         try:
-            files = sorted(__import__("pathlib").Path(args.input_dir).glob("live_segment_*.mp4"))
+            files = sorted(Path(args.input_dir).glob("live_segment_*.mp4"))
             result = create_live_segment_clips(files, args.output, max_clips=args.max_clips,
                 language=args.language or None)
         except Exception as exc:
