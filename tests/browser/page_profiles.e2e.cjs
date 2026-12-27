@@ -47,8 +47,12 @@ async function main() {
       }));
     });
 
+    const githubWrites = [];
     await context.route('https://api.github.com/**', async route => {
       const request = route.request();
+      if (request.method() === 'POST' || request.method() === 'PUT') {
+        githubWrites.push({ method: request.method(), url: request.url() });
+      }
       const url = new URL(request.url());
       const path = url.pathname;
       const method = request.method();
@@ -127,7 +131,16 @@ async function main() {
     assert.equal(dispatchPayload.inputs.page_id, PROFILE_ID);
     assert.equal(dispatchPayload.inputs.topic, 'Browser integration test topic');
 
-    console.log('PASS: dashboard profile save → reload → restore → selected-page workflow dispatch');
+    // Public source-video disclosure must be explicitly accepted before any GitHub write.
+    await page.locator('.tab-btn[data-tab="clips"]').click();
+    assert.equal(await page.locator('#clips-public-consent').isChecked(), false);
+    await page.locator('#clips-video-url').fill('https://github.com/owner/denza-ai/releases/download/v1/source.mp4');
+    await page.locator('#clips-run-btn').click();
+    await page.waitForFunction(() => document.querySelector('#clips-feedback')?.textContent.includes('public GitHub Release'));
+    assert.equal(githubWrites.length, 1, 'privacy gate must block all GitHub writes before consent');
+    assert.equal(githubWrites[0].url.includes('/actions/workflows/autopilot.yml/dispatches'), true);
+
+    console.log('PASS: profile save/reload/dispatch + public source-video consent gate blocks upload/queue without consent');
   } finally {
     if (browser) await browser.close();
     server.kill();
