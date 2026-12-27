@@ -176,12 +176,91 @@ def _filter_path(path: Path) -> str:
     return str(path.resolve()).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
 
 
+def _build_crop_x_expression(points: list[tuple[float, float]], max_x: float) -> str:
+    """Build a time-interpolated FFmpeg crop expression from face-center samples."""
+    if not points:
+        return f"{max(0.0, max_x / 2):.3f}"
+    ordered = sorted((max(0.0, float(t)), min(max(0.0, float(x)), max_x)) for t, x in points)
+    expression = f"{ordered[-1][1]:.3f}"
+    for index in range(len(ordered) - 2, -1, -1):
+        t0, x0 = ordered[index]
+        t1, x1 = ordered[index + 1]
+        if t1 <= t0:
+            continue
+        linear = f"({x0:.3f}+({x1 - x0:.3f})*(t-{t0:.3f})/{t1 - t0:.3f})"
+        expression = f"if(lt(t\\,{t1:.3f})\\,{linear}\\,{expression})"
+    return expression
+
+
+def _face_crop_expression(video_path: str | Path, window: ClipWindow, crop_width: float) -> str | None:
+    """Sample face centers with OpenCV; return None to use the safe center-crop fallback."""
+    try:
+        import cv2
+    except ImportError:
+        return None
+    capture = cv2.VideoCapture(str(video_path))
+    if not capture.isOpened():
+        capture.release()
+        return None
+    try:
+        frame_width = float(capture.get(cv2.CAP_PROP_FRAME_WIDTH) or 0)
+        if frame_width <= crop_width or frame_width <= 0:
+            return None
+        classifier_path = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+        classifier = cv2.CascadeClassifier(classifier_path)
+        if classifier.empty():
+            return None
+        duration = max(0.0, window.end - window.start)
+        sample_times = []
+        current = 0.0
+        while current < duration:
+            sample_times.append(current)
+            current += 1.5
+        sample_times.append(duration)
+        max_x = frame_width - crop_width
+        points = []
+        for relative_time in sorted(set(sample_times)):
+            capture.set(cv2.CAP_PROP_POS_MSEC, (window.start + relative_time) * 1000.0)
+            ok, frame = capture.read()
+            if not ok:
+                continue
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            faces = classifier.detectMultiScale(gray, scaleFactor=1.1, minNeighbors=4, minSize=(48, 48))
+            if len(faces):
+                x, y, face_w, face_h = max(faces, key=lambda item: int(item[2]) * int(item[3]))
+                center = float(x) + float(face_w) / 2.0
+                crop_x = min(max(0.0, center - crop_width / 2.0), max_x)
+            else:
+                crop_x = max_x / 2.0
+            points.append((relative_time, crop_x))
+        if len(points) < 2 or all(abs(point[1] - max_x / 2.0) < 1.0 for point in points):
+            return None
+        return _build_crop_x_expression(points, max_x)
+    finally:
+        capture.release()
+
+
 def export_vertical_clip(video_path: str | Path, window: ClipWindow, output_path: Path,
-                         subtitle_path: Path, width: int = 1080, height: int = 1920) -> None:
+                         subtitle_path: Path, width: int = 1080, height: int = 1920, smart_reframe: bool = True) -> None:
     if width < 360 or height < 640 or width % 2 or height % 2:
         raise LongVideoError("Vertical export dimensions must be even and at least 360x640.")
-    vf = (f"scale={width}:{height}:force_original_aspect_ratio=increase,"
-          f"crop={width}:{height},fps=30,format=yuv420p,subtitles='{_filter_path(subtitle_path)}'")
+    crop_expression = None
+    if smart_reframe:
+        try:
+            import cv2
+            capture = cv2.VideoCapture(str(video_path))
+            source_height = float(capture.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
+            capture.release()
+            if source_height > 0:
+                crop_expression = _face_crop_expression(video_path, window, source_height * 9.0 / 16.0)
+        except (ImportError, AttributeError):
+            crop_expression = None
+    if crop_expression:
+        vf = (f"crop=w='ih*9/16':h=ih:x='{crop_expression}':y=0:eval=frame,"
+              f"scale={width}:{height},fps=30,format=yuv420p,subtitles='{_filter_path(subtitle_path)}'")
+    else:
+        vf = (f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+              f"crop={width}:{height},fps=30,format=yuv420p,subtitles='{_filter_path(subtitle_path)}'")
     _run([
         "ffmpeg", "-y", "-v", "error", "-ss", f"{window.start:.3f}", "-i", str(video_path),
         "-t", f"{window.end - window.start:.3f}", "-map", "0:v:0", "-map", "0:a?",
