@@ -59,6 +59,7 @@
           <button type="button" class="tab-btn active" data-tab="studio">Studio</button>
           <button type="button" class="tab-btn" data-tab="brain">Brain</button>
           <button type="button" class="tab-btn" data-tab="run">New Run</button>
+          <button type="button" class="tab-btn" data-tab="carousel">Carousel</button>
           <button type="button" class="tab-btn" data-tab="guide">Setup Guide</button>
         </nav>
 
@@ -383,6 +384,32 @@
           </div>
         </section>
 
+        <!-- CAROUSEL STUDIO VIEW -->
+        <section class="view" id="view-carousel" aria-labelledby="carousel-heading">
+          <div class="section-head">
+            <div>
+              <h2 id="carousel-heading" class="page-title">Carousel Studio</h2>
+              <p class="page-sub">Topic se original slides, quality checks aur downloadable PNG/ZIP draft.</p>
+            </div>
+          </div>
+          <article class="panel carousel-launch-panel">
+            <span class="hero-kicker">APPROVAL-REQUIRED DRAFT WORKFLOW</span>
+            <h3 class="block-title">Generate a carousel from your topic</h3>
+            <p>GitHub Actions form mein topic, 3–10 slides, language aur visual theme select karo. DENZA original copy banayega, quality checks chaleyga, phir PNG slides aur ZIP artifact dega.</p>
+            <ul class="clean-list">
+              <li>Gemini first, Groq fallback — repository secrets required.</li>
+              <li>Failed quality check par image export ruk jaata hai.</li>
+              <li>Output local draft artifact hai; Instagram, YouTube ya Telegram par kuch publish nahi hota.</li>
+              <li>Final fact-check aur approval manually required hai.</li>
+            </ul>
+            <a class="btn btn-primary btn-lg" href="https://github.com/bulletshaikh63-hue/denza-ai/actions/workflows/carousel.yml" target="_blank" rel="noopener noreferrer">
+              <svg class="ico"><use href="#i-external"></use></svg><span>Open Carousel Studio in GitHub Actions</span>
+            </a>
+            <p class="form-feedback">Availability note: this workflow is still in draft PR #38. The Actions link becomes runnable after the workflow is merged into the repository's default branch. GitHub sign-in and repository access are required.</p>
+            <a href="https://github.com/bulletshaikh63-hue/denza-ai/pull/38" target="_blank" rel="noopener noreferrer">View workflow implementation and CI status</a>
+          </article>
+        </section>
+
         <!-- GUIDE VIEW -->
         <section class="view" id="view-guide" aria-labelledby="guide-heading">
           <div class="section-head">
@@ -510,6 +537,7 @@
     <button type="button" class="bnav-btn active" data-tab="studio"><svg class="ico"><use href="#i-grid"></use></svg><span>Studio</span></button>
     <button type="button" class="bnav-btn" data-tab="brain"><svg class="ico"><use href="#i-brain"></use></svg><span>Brain</span></button>
     <button type="button" class="bnav-btn" data-tab="run"><svg class="ico"><use href="#i-zap"></use></svg><span>Run</span></button>
+    <button type="button" class="bnav-btn" data-tab="carousel"><svg class="ico"><use href="#i-grid"></use></svg><span>Carousel</span></button>
     <button type="button" class="bnav-btn" data-tab="guide"><svg class="ico"><use href="#i-book"></use></svg><span>Guide</span></button>
   </nav>
 
