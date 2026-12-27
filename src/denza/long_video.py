@@ -240,9 +240,10 @@ def write_clip_srt(segments: Iterable[TranscriptSegment], window: ClipWindow, pa
     entries = []
     duration = window.end - window.start
     keep = keep_intervals or [(0.0, duration)]
+    rows = _coerce_segments(segments)
     elapsed = 0.0
     for keep_start, keep_end in keep:
-        for segment in segments:
+        for segment in rows:
             start = max(segment.start, window.start + keep_start)
             end = min(segment.end, window.start + keep_end)
             if end <= start:
@@ -348,10 +349,10 @@ def export_vertical_clip(video_path: str | Path, window: ClipWindow, output_path
         except (ImportError, AttributeError):
             crop_expression = None
     if crop_expression:
-        base_video_filter = (f"crop=w='ih*9/16':h=ih:x='{crop_expression}':y=0:eval=frame,"
+        base_video_filter = (f"setpts=PTS-STARTPTS,crop=w='ih*9/16':h=ih:x='{crop_expression}':y=0:eval=frame,"
                              f"scale={width}:{height},fps=30,format=yuv420p")
     else:
-        base_video_filter = (f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+        base_video_filter = (f"setpts=PTS-STARTPTS,scale={width}:{height}:force_original_aspect_ratio=increase,"
                              f"crop={width}:{height},fps=30,format=yuv420p")
     duration = window.end - window.start
     keep = keep_intervals or [(0.0, duration)]
@@ -378,12 +379,16 @@ def export_vertical_clip(video_path: str | Path, window: ClipWindow, output_path
         source_v = f"[vsrc{index}]" if len(keep) > 1 else "[0:v]"
         source_a = f"[asrc{index}]" if len(keep) > 1 else "[0:a]"
         graph.append(f"{source_v}{base_video_filter},trim=start={start:.3f}:end={end:.3f},setpts=PTS-STARTPTS[v{index}]")
-        graph.append(f"{source_a}atrim=start={start:.3f}:end={end:.3f},asetpts=PTS-STARTPTS[a{index}]")
+        graph.append(f"{source_a}asetpts=PTS-STARTPTS,atrim=start={start:.3f}:end={end:.3f},asetpts=PTS-STARTPTS[a{index}]")
         video_labels.append(f"[v{index}]")
         audio_labels.append(f"[a{index}]")
-    graph.append("".join(video_labels) + f"concat=n={len(keep)}:v=1:a=0[vcat]")
+    if len(keep) > 1:
+        graph.append("".join(video_labels) + f"concat=n={len(keep)}:v=1:a=0[vcat]")
+        graph.append("".join(audio_labels) + f"concat=n={len(keep)}:v=0:a=1[aout]")
+    else:
+        graph.append("[v0]null[vcat]")
+        graph.append("[a0]anull[aout]")
     graph.append(f"[vcat]subtitles='{_filter_path(subtitle_path)}'[vout]")
-    graph.append("".join(audio_labels) + f"concat=n={len(keep)}:v=0:a=1[aout]")
     _run([
         "ffmpeg", "-y", "-v", "error", "-ss", f"{window.start:.3f}", "-i", str(video_path),
         "-t", f"{duration:.3f}", "-filter_complex", ";".join(graph),
