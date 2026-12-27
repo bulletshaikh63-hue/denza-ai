@@ -121,6 +121,20 @@ class CarouselTests(unittest.TestCase):
             complete.assert_not_called()
 
     @patch("denza.carousel.complete_json")
+    def test_missing_source_context_uses_fallback_without_llm(self, complete):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = create_carousel(
+                "A practical topic",
+                {"brand_name": "Denza", "language": "english"},
+                Path(tmp) / "carousel",
+                "https://example.com/source",
+                ""
+            )
+            self.assertEqual(result["provider"], "fallback_no_source_context")
+            self.assertEqual(result["slide_count"], 6)
+            complete.assert_not_called()
+
+    @patch("denza.carousel.complete_json")
     def test_rejects_non_https_source_before_model_call(self, complete):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaisesRegex(ValueError, "HTTPS"):
