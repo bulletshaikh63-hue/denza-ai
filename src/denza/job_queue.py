@@ -18,7 +18,7 @@ def update_job_record(job_id: str, status: str, repository: str, token: str,
                       branch: str = "main", details: dict | None = None) -> dict:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", job_id or ""):
         raise VideoJobRecordError("Invalid job ID.")
-    if status not in {"running", "completed", "failed"}:
+    if status not in {"running", "capturing", "processing", "completed", "failed"}:
         raise VideoJobRecordError("Invalid job status.")
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository or ""):
         raise VideoJobRecordError("Invalid GitHub repository.")
