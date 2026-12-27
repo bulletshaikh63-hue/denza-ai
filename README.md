@@ -12,6 +12,10 @@ Denza ek **₹0/month subscription-free** AI short-video (Instagram Reels / YouT
    - Telegram par sirf text notification aur dashboard link aata hai; video preview, approval aur download **DENZA Dashboard ke andar** rehte hain.
    - **Mobile Web Dashboard** (GitHub Pages par `/docs` folder) — Pipeline board, Brain editor, Cloud Run trigger, workflow runs monitor aur instant Approve/Reject buttons.
 
+## AI agent team
+
+The optional **Team Mode** runs five specialist stages — Scout, Strategist, Creator, Editor and Publisher — followed by two independent judges, Sentinel (safety/factual integrity) and Oracle (editorial quality). Judge revisions are fed back through a bounded retry loop. A blocked agent or a judge rejection prevents the draft from entering the render queue. Even when both judges approve, the result remains subject to the existing human approval and platform publishing gates. Publisher prepares metadata only; it does not publish. Team mode is opt-in and disabled by default. The job record stores the team status, revision count and judge evidence for review.
+
 ## Dashboard features
 - **Studio:** Status filter chips, search, QC score pills, expandable QC report + script + caption, video preview modal, MP4 download.
 - **Brain:** Niche, language, TTS voice, duration slider, resolution, Approve-first/Full Auto mode, banned-word chips, custom instructions, RSS sources aur YouTube/Instagram toggles edit karke direct GitHub par `brain.json` commit karta hai.
