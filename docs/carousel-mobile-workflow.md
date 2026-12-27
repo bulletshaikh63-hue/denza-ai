@@ -15,3 +15,8 @@ Required repository secrets: `GEMINI_API_KEY` or `GROQ_API_KEY`. The dashboard d
 ## Input boundary
 
 The CLI validates and trims the topic before making any provider request. Topics must be text containing 1–500 characters; invalid or oversized input fails before provider usage. Provider output remains bounded by the carousel draft contract and must pass the quality gate before any PNG/ZIP export.
+
+
+## Dashboard shortcut
+
+The mobile dashboard now includes a Carousel tab linking to the manual GitHub Actions workflow and its implementation PR. The dashboard explicitly warns that PR #38 is still a draft and the workflow-dispatch page becomes runnable only after the workflow file is merged into the repository's default branch. No GitHub token is embedded in browser code.
