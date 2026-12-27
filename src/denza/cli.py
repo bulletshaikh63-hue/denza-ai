@@ -52,6 +52,13 @@ def main(argv=None):
     p_live_process.add_argument("--max-clips", type=int, default=5)
     p_live_process.add_argument("--language", default="")
 
+    p_resume = sub.add_parser("resume-live-processing", help="Resume processing from a restored live-worker artifact")
+    p_resume.add_argument("--job-id", default="")
+    p_resume.add_argument("--input-dir", default="worker-input/live-segments")
+    p_resume.add_argument("--output", default="output/clips")
+    p_resume.add_argument("--max-clips", type=int, default=5)
+    p_resume.add_argument("--language", default="")
+
     p_process_segments = sub.add_parser("process-live-segments", help="Rank clips across rolling live segments")
     p_process_segments.add_argument("--input-dir", default="worker-input/live-segments")
     p_process_segments.add_argument("--output", default="output/clips")
@@ -150,6 +157,52 @@ def main(argv=None):
             result["segment_processing_failures"] = failures
         except Exception as exc:
             print(f"Incremental live processing failed: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.cmd == "resume-live-processing":
+        from .long_video import LongVideoError, finalize_incremental_live_manifest, process_live_segment_incremental
+        from .live_checkpoint import completed_result, load_checkpoint, save_completed_segment, save_failed_segment
+        checkpoint_path = Path(args.output) / "live-processing-checkpoint.json"
+        checkpoint = load_checkpoint(checkpoint_path)
+        processed = []
+        failures = []
+        try:
+            files = sorted(Path(args.input_dir).glob("live_segment_*.mp4"))
+            if not files:
+                raise RuntimeError("Restored artifact contains no live segments.")
+            if args.job_id:
+                from .job_queue import update_job_record
+                update_job_record(args.job_id, "processing", os.environ.get("GITHUB_REPOSITORY", ""),
+                    os.environ.get("GITHUB_TOKEN", ""), os.environ.get("GITHUB_REF_NAME", "main"))
+            for path in files:
+                cached = completed_result(checkpoint, path, args.output)
+                if cached is not None:
+                    processed.append(cached)
+                    continue
+                match = __import__("re").search(r"(\\d+)", path.stem)
+                index = int(match.group(1)) if match else len(processed) + len(failures)
+                last_error = None
+                for attempt in range(3):
+                    try:
+                        item = process_live_segment_incremental(path, args.output, index,
+                            language=args.language or None)
+                        checkpoint = save_completed_segment(checkpoint_path, path, item)
+                        processed.append(item)
+                        last_error = None
+                        break
+                    except LongVideoError as exc:
+                        last_error = exc
+                        checkpoint = save_failed_segment(checkpoint_path, path, str(exc))
+                        if attempt < 2:
+                            import time
+                            time.sleep(2 ** attempt)
+                if last_error is not None:
+                    failures.append({"segment": path.name, "error": str(last_error)})
+            result = finalize_incremental_live_manifest(processed, args.output, args.max_clips)
+            result["capture_segments"] = len(files)
+            result["segment_processing_failures"] = failures
+        except Exception as exc:
+            print(f"Live artifact resume failed: {exc}", file=sys.stderr)
             sys.exit(1)
         print(json.dumps(result, ensure_ascii=False, indent=2))
     elif args.cmd == "capture-live-segments":
