@@ -54,3 +54,8 @@ Before captioning/export, each selected clip trims quiet leading/trailing margin
 ## Internal silence removal
 
 The worker detects pauses of at least 650 ms below -35 dB, builds the non-silent interval list, and applies matching video trim/setpts and audio atrim/asetpts chains before concatenation. Captions are split across retained speech intervals and retimed to the concatenated timeline. Short kept fragments are discarded; if detection fails or the source has no audio, the original clip timing is preserved. These defaults are conservative and can be tuned in the Python worker.
+
+
+## Persistent job queue
+
+Each dashboard submission first commits a job record under data/video-jobs/<job-id>.json with status queued, then dispatches a uniquely named GitHub Actions run. GitHub Actions queues runs when runner capacity is busy; no custom concurrency group replaces or cancels pending jobs. The worker marks each record running, completed or failed using the workflow GITHUB_TOKEN with contents:write permission. The Clips Library shows queued records before the workflow run appears and reads the persistent status alongside recent runs. If dispatch fails after the record commit, the record remains visibly queued for diagnosis/retry.
