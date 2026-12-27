@@ -989,6 +989,23 @@
       const checksHtml = (qc.checks || []).map(function (c) {
         return '<li class="' + (c.passed ? 'ok' : 'bad') + '"><strong>' + esc(c.name) + ':</strong> ' + esc(c.detail) + '</li>';
       }).join('');
+      const teamReview = j.team_review && typeof j.team_review === 'object' ? j.team_review : null;
+      const judgeResults = teamReview && teamReview.judge_results && typeof teamReview.judge_results === 'object'
+        ? teamReview.judge_results : {};
+      const judgeHtml = Object.keys(judgeResults).map(function (name) {
+        const review = judgeResults[name] || {};
+        return '<li><strong>' + esc(name) + ':</strong> ' + esc(review.decision || 'unknown') +
+          (review.evidence ? ' — ' + esc(String(review.evidence).slice(0, 500)) : '') + '</li>';
+      }).join('');
+      const teamHtml = teamReview
+        ? '<div class="caption-box"><strong>AI Team Review</strong>' +
+          '<p>' + esc(teamReview.team_status || 'Team review complete') + ' · ' +
+          esc(teamReview.revision_rounds || 0) + ' revision rounds</p>' +
+          '<p>Agents: ' + esc((Array.isArray(teamReview.agents) ? teamReview.agents : []).join(', ')) + '</p>' +
+          '<ul>' + judgeHtml + '</ul><p>' +
+          (teamReview.human_approval_required ? 'Human approval required.' : 'Approval state unavailable.') +
+          (teamReview.published ? ' Published.' : ' Not published by the AI team.') + '</p></div>'
+        : '';
       const canApprove = j.status === 'awaiting_approval' || j.status === 'approved' || j.is_sample;
       return '<article class="job-card" data-jobcard="' + esc(j.id) + '">' +
         '<button type="button" class="job-thumb-btn" data-play="' + esc(j.id) + '"' + (videoUrl ? '' : ' disabled') + ' aria-label="' + (videoUrl ? 'Watch reel preview: ' : 'Private preview unavailable: ') + esc(sc.headline || sc.topic || '') + '">' +
@@ -1011,6 +1028,7 @@
           '<details class="job-details"><summary>QC report, script &amp; caption</summary>' +
             '<p class="job-meta"><strong>Spoken hook:</strong> ' + esc(sc.hook || '') + '</p>' +
             '<ul class="qc-list">' + checksHtml + '</ul>' +
+            teamHtml +
             '<div class="caption-box">' + esc(sc.caption || '') + '\n\n' + esc((sc.hashtags || []).map(function (t) { return '#' + t; }).join(' ')) + '</div>' +
           '</details>' +
         '</div>' +
@@ -1492,6 +1510,55 @@
     $('clip-transcript').value = ''; $('clip-results').innerHTML = '<div class="empty-state"><h3>No clip drafts yet</h3><p>Paste a timestamped transcript to create heuristic candidate windows.</p></div>';
     $('clip-feedback').textContent = ''; $('clip-feedback').className = 'form-feedback';
   });
+
+
+  // Approval-only Instagram DM composer. It creates a local draft and never sends.
+  const dmForm = $('dm-draft-form');
+  if (dmForm) {
+    let currentDmText = '';
+    dmForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      const account = $('dm-account').value.trim();
+      const recipient = $('dm-recipient').value.trim();
+      const message = $('dm-message').value.trim();
+      const link = $('dm-link').value.trim();
+      const feedback = $('dm-feedback');
+      try {
+        if (!account || account.length > 120) throw new Error('Account label required (max 120 characters).');
+        if (!recipient || recipient.length > 200) throw new Error('Recipient reference required (max 200 characters).');
+        if (!message || message.length > 2000) throw new Error('Message must be 1–2000 characters.');
+        if (link.length > 2048) throw new Error('Link is too long.');
+        const parsed = new URL(link);
+        if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) throw new Error('Only credential-free HTTPS links are accepted.');
+        currentDmText = message + '\n\n' + link;
+        $('dm-preview-text').textContent = currentDmText;
+        $('dm-preview-meta').textContent = 'Account: ' + account + ' · Recipient: ' + recipient + ' · Local draft only; account permissions are not verified.';
+        $('dm-preview').hidden = false;
+        feedback.textContent = 'Draft created in this page only. Nothing was sent or saved to an account.';
+        feedback.className = 'form-feedback ok';
+      } catch (error) {
+        $('dm-preview').hidden = true;
+        feedback.textContent = error.message || 'Could not create draft.';
+        feedback.className = 'form-feedback err';
+      }
+    });
+    dmForm.addEventListener('reset', function () {
+      currentDmText = '';
+      $('dm-preview').hidden = true;
+      $('dm-feedback').textContent = '';
+    });
+    $('dm-copy-btn').addEventListener('click', async function () {
+      if (!currentDmText) return;
+      try {
+        await navigator.clipboard.writeText(currentDmText);
+        $('dm-feedback').textContent = 'Draft copied. It has not been sent.';
+        $('dm-feedback').className = 'form-feedback ok';
+      } catch (_) {
+        $('dm-feedback').textContent = 'Clipboard unavailable. Select and copy the preview text manually.';
+        $('dm-feedback').className = 'form-feedback err';
+      }
+    });
+  }
 
   async function boot() {
     applyTheme();

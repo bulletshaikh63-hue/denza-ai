@@ -12,6 +12,10 @@ Denza ek **₹0/month subscription-free** AI short-video (Instagram Reels / YouT
    - Telegram par sirf text notification aur dashboard link aata hai; video preview, approval aur download **DENZA Dashboard ke andar** rehte hain.
    - **Mobile Web Dashboard** (GitHub Pages par `/docs` folder) — Pipeline board, Brain editor, Cloud Run trigger, workflow runs monitor aur instant Approve/Reject buttons.
 
+## AI agent team
+
+The optional **Team Mode** runs five specialist stages — Scout, Strategist, Creator, Editor and Publisher — followed by two independent judges, Sentinel (safety/factual integrity) and Oracle (editorial quality). Judge revisions are fed back through a bounded retry loop. A blocked agent or a judge rejection prevents the draft from entering the render queue. Even when both judges approve, the result remains subject to the existing human approval and platform publishing gates. Publisher prepares metadata only; it does not publish. Team mode is opt-in and disabled by default. The job record stores the team status, revision count and judge evidence, and the Studio job detail panel displays each judge's decision and evidence.
+
 ## Dashboard features
 - **Studio:** Status filter chips, search, QC score pills, expandable QC report + script + caption, video preview modal, MP4 download.
 - **Brain:** Niche, language, TTS voice, duration slider, resolution, Approve-first/Full Auto mode, banned-word chips, custom instructions, RSS sources aur YouTube/Instagram toggles edit karke direct GitHub par `brain.json` commit karta hai.
@@ -65,3 +69,9 @@ Short version:
 
 ## Private media vault
 Rendered reels can be stored under an opaque per-job media key with filesystem access checks. Production still requires a durable persistent volume, real authenticated user sessions, account-isolation testing and backup/restore verification. Read `docs/production-readiness-runbook.md` before deployment.
+
+## Instagram DM link drafts (approval-only)
+`denza.dm_drafts.draft_dm_link()` validates the selected connected account, the `instagram_manage_messages` permission, recipient/message bounds and credential-free HTTPS links. It creates a reviewable draft only: `send_enabled` is always false and the helper makes no network/API request. Actual messaging delivery, recipient eligibility, platform conversation-window checks and human-approved send integration are not implemented by this helper. Run `python -m unittest discover -s tests -v` to include its regression tests.
+
+### Dashboard DM draft workspace
+The dashboard includes a local-only Instagram DM draft composer. It validates message length and HTTPS links, displays a review preview, and offers copy-to-clipboard. It does not verify a connected Instagram account, validate Meta permissions, persist drafts, call Instagram APIs, or send messages. Treat it as a drafting aid only; use the official Meta messaging flow and honor recipient eligibility and messaging-window rules.
