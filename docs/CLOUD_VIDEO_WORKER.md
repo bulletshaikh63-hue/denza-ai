@@ -2,15 +2,16 @@
 
 ## Source-video privacy gate
 
-The Clips Library requires an explicit, unchecked-by-default confirmation before any source URL is queued or a local file is uploaded. The confirmation states that source media placed in a public GitHub Release can be accessed by anyone with the link and that the uploader has permission to share it publicly. This is an accidental-disclosure safeguard, **not private storage**: the source remains public. Do not upload confidential, personal, or otherwise non-public footage. A genuinely private source workflow still requires a private storage backend and authenticated worker download; that integration is not yet implemented.
+The Clips Library requires an explicit, unchecked-by-default confirmation before any source URL is queued or a local file is uploaded. Source assets are stored as GitHub Release assets, so access follows repository visibility: assets in public repositories are publicly accessible; assets in private repositories require repository access. The worker now resolves private release assets through the GitHub API using its short-lived workflow GITHUB_TOKEN, then validates redirect hosts and enforces the 500 MB limit. Use a private repository for non-public source footage; this is access control provided by GitHub, not end-to-end encryption or a dedicated private object-storage service.
 
 ## Run
 
 Open the dashboard's **Clips Library** tab. Select a local MP4/MOV/MKV/WebM
 file up to 500 MB, or paste an HTTPS GitHub Release asset URL. Direct upload
-creates a public prerelease in the connected public repository, uploads the
-source asset, and dispatches the worker. Files uploaded to a public repository
-release are publicly accessible. For a manual Actions dispatch, first create the job record through the dashboard; then supply that same job ID and release asset URL to **Denza Long Video Worker**. The downloader
+creates a prerelease in the connected repository, uploads the source asset,
+and dispatches the worker. Public repository release assets are publicly
+accessible; private repository release assets require repository access and
+are downloaded by the worker using its workflow token. For a manual Actions dispatch, first create the job record through the dashboard; then supply that same job ID and release asset URL to **Denza Long Video Worker**. The downloader
 checks the release URL and redirect host and enforces the same 500 MB limit.
 
 The worker installs FFmpeg and faster-whisper, transcribes locally on the
@@ -29,7 +30,7 @@ Denza's Clips Library/review artifact flow and are never sent through Telegram.
 
 ## Remaining integration
 
-The dashboard can upload a selected source video to a public GitHub Release,
+The dashboard can upload a selected source video to a GitHub Release,
 trigger the worker, and list recent worker runs. Clips Library lists each run's artifact size and expiry and provides an authenticated
 **Download ZIP** action. The ZIP contains MP4 clips, SRT caption sidecars and
 manifest.json. Inline MP4 preview and per-clip SRT downloads are available in supported browsers; Download ZIP remains the fallback. Artifact links expire with GitHub's configured retention. Smart face-aware reframing, synchronized silence removal, persistent cloud queue and live-stream capture are implemented on the feature branch; automatic artifact-to-dashboard indexing remains future work. GitHub Actions runtime, storage and artifact retention
