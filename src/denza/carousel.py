@@ -86,3 +86,49 @@ def create_carousel_draft(
         raise CarouselDraftError("slide titles must be distinct")
 
     return CarouselDraft(topic=clean_topic, slides=tuple(slides))
+
+
+def generate_carousel_draft(
+    topic: str,
+    *,
+    slide_count: int = 6,
+    language: str = "hinglish",
+    provider_call=None,
+) -> tuple[CarouselDraft, str]:
+    """Generate original slide copy with the configured Gemini/Groq JSON provider."""
+    if language not in {"hinglish", "hindi", "english"}:
+        raise CarouselDraftError("language must be hinglish, hindi, or english")
+
+    if provider_call is None:
+        from .llm import complete_json
+        provider_call = complete_json
+    if not callable(provider_call):
+        raise CarouselDraftError("a configured JSON provider is required")
+
+    system = (
+        "You write original, useful social-media carousel copy. Return JSON only with "
+        "{\"slides\":[{\"title\":\"...\",\"body\":\"...\",\"visual_hint\":\"...\"}]}. "
+        "Create exactly the requested number of slides. Write in the requested language. "
+        "Use fresh wording; do not imitate a named creator or reproduce a reference script. "
+        "Avoid unsupported statistics, medical/financial promises, guarantees and invented facts. "
+        "Make every slide understandable on its own and keep the final slide a concise takeaway."
+    )
+    user = (
+        f"Topic: {topic}\nLanguage: {language}\nSlide count: {slide_count}\n"
+        "Return original, editable slide copy. Visual hints should describe simple original graphics, "
+        "not copied artwork or external assets."
+    )
+    try:
+        data, provider = provider_call(system, user, temperature=0.55, max_tokens=2200)
+    except Exception as exc:
+        raise CarouselDraftError("carousel content provider failed") from exc
+    if not isinstance(data, Mapping) or not isinstance(data.get("slides"), Sequence):
+        raise CarouselDraftError("no valid carousel response from configured providers")
+    draft = create_carousel_draft(
+        topic,
+        generator=lambda _topic, _count: data["slides"],
+        slide_count=slide_count,
+    )
+    if provider not in {"gemini", "groq"}:
+        raise CarouselDraftError("carousel provider identity could not be verified")
+    return draft, provider
