@@ -1,4 +1,4 @@
-# Katran parity checkpoint — 27 December 2026 (refreshed after live-worker recovery work)
+# Katran parity checkpoint — 27 December 2026 (refreshed after per-page style profile implementation)
 
 ## Evidence rules
 
@@ -27,17 +27,17 @@ That same status table labels Google Drive import and automatic posting at plann
 
 ## Denza AI — 12-capability audit
 
-The prior repository audit recorded **0/12 capabilities as strictly complete on canonical main**; some had foundations or partial implementations. PR #51 and PR #52 are still open and unmerged, so their work is not yet part of canonical main.
+The prior repository audit recorded **0/12 capabilities as strictly complete on canonical main**. PR #51, PR #52 and PR #53 remain open and unmerged; branch implementations must not be represented as shipped on canonical main.
 
 | # | Capability | Denza status at this checkpoint |
 |---|---|---|
-| 1 | Niche research and ideas | Partial foundation; not completed end-to-end in this batch. |
+| 1 | Niche research and ideas | Partial foundation; not completed end-to-end. |
 | 2 | Reel scripting and editing | Existing pipeline foundation; full quality and publishing acceptance still needs audit. |
-| 3 | Semantic highlight selection | Implemented on the PR #51/#52 feature branches: transcript-centered ranking and non-overlapping clip windows. Not merged to main. |
+| 3 | Semantic highlight selection | Implemented on PR #51/#52 feature branches: transcript-centered ranking and non-overlapping clip windows. Not merged to main. |
 | 4 | Reference-reel editing | Not implemented/verified. |
 | 5 | Live-stream clipping while the stream runs | Implemented on PR #52 branch: authorized HLS allowlist, rolling MP4 segments, incremental processing while capture continues, ranked review manifest, checkpointed retry and optional cross-run artifact resume. Not merged to main; real-source end-to-end acceptance remains pending. |
 | 6 | Voiceover-to-video | Partial foundation; not verified as Katran-equivalent end-to-end. |
-| 7 | Per-page style brain | Partial settings/configuration foundation; multi-page persistence and learning loop remain incomplete. |
+| 7 | Per-page style brain | Implemented on PR #53 branch: validated persistent page profiles, dashboard selector/editor, workflow-to-CLI page ID propagation, renderer style overrides, legacy Brain isolation and reload/save browser regression coverage. CI passes; style-learning loop remains incomplete. Not merged to main. |
 | 8 | Instagram/YouTube OAuth | Partial/manual integration foundation; complete user-facing OAuth and token lifecycle not verified. |
 | 9 | Approval and scheduling | Partial. Per-clip Approve/Reject review records exist on PR #52; no integrated posting scheduler/approval-to-publish workflow is complete. |
 | 10 | Comment-to-DM | Partial/unverified; no complete platform integration acceptance test. |
@@ -52,19 +52,43 @@ The prior repository audit recorded **0/12 capabilities as strictly complete on 
 - Inline artifact MP4 preview and per-clip SRT download.
 - Per-clip Approve/Reject records saved to data/clip-reviews/; these records do not publish clips.
 - OpenCV Haar face-aware crop with a center-crop fallback.
-- Transcript/VAD-based trimming of quiet clip beginnings/endings; internal pauses are not removed yet.
+- Transcript/VAD-based trimming of quiet clip beginnings/endings and internal pauses, with synchronized video/audio cuts and SRT timeline remapping.
 - Authorized live HLS capture with incremental segment processing, SHA-256 checkpoints, bounded per-segment retries, and cross-run resume from a retained Actions artifact.
-- Internal pause removal with synchronized video/audio cuts and SRT timeline remapping.
 - Telegram remains text-only for operational alerts; video assets stay in the Clips Library/artifacts.
 
-The latest test run covering face-aware reframing and quiet-edge trimming passed the JavaScript syntax check and complete Python unit test suite. The README-only documentation update followed that tested code commit.
+## Clips Library source-video privacy checkpoint
+
+- Dashboard source upload and pasted Release URL require an unchecked-by-default explicit confirmation explaining that asset access follows repository visibility and that the uploader has permission to upload it.
+- The long-video worker resolves private repository release assets through the GitHub API with its short-lived workflow GITHUB_TOKEN, rejects URLs outside the workflow repository, requires HTTPS redirects to approved hosts, and enforces the 500 MB cap. Public repository assets remain publicly accessible.
+- The submit handler blocks before any GitHub write unless the confirmation is checked; the browser integration test asserts that an unchecked submission creates no GitHub writes.
+- Documentation explains the public/private visibility distinction and recommends a private repository for non-public source footage. Private repository access is controlled by GitHub permissions; it is not end-to-end encryption or a dedicated object-storage service.
+- GitHub private-repository asset access is now supported, but private object storage, encryption-at-rest controls beyond GitHub's platform, and automated asset deletion/retention cleanup remain future hardening work. Do not describe this as end-to-end encrypted storage.
+
+## Verified additions on PR #53
+
+- Page profiles stored independently at data/pages/<page_id>/style.json with validation and atomic persistence.
+- Dashboard multi-page profile editor and selector, with GitHub Contents API load/save.
+- Selected page ID passed through workflow dispatch, Autopilot, CLI and generation pipeline.
+- Per-page framing, still-image motion pace, subtitle font, size, color, position and footer overrides.
+- Legacy root brain.json remains the fallback and is not mutated by page profile overlays.
+- Regression tests cover profile persistence, validation, page isolation, legacy non-mutation and CLI/workflow propagation.
+- Headless Chromium browser test saves a profile, reloads the dashboard, restores the saved profile through the selector and verifies workflow dispatch includes the selected page ID.
+
+## Latest verification checkpoint
+
+GitHub Actions run #52105713481 on PR #53 commit 4b59b095 completed successfully:
+- Dashboard JavaScript syntax check: passed.
+- Playwright browser integration test: passed.
+- Complete Python unit test suite, including private asset scope and HTTPS downgrade regression tests: passed.
+
+Android debug APK build #52105645583 on commit 2880bb43 completed successfully, including Gradle build, signing, output verification and artifact upload. This build includes the latest dashboard JS and HTML changes; subsequent changes were limited to the Python downloader and its tests. PR #53 remains open and unmerged.
 
 ## Next gaps
 
 1. Complete real-source end-to-end acceptance for live capture, worker dispatch, artifact restore and resume; PR #52 is still unmerged.
-2. Complete per-page style profiles and reference-reel workflows.
+2. Implement and test reference-reel editing.
 3. Complete OAuth, scheduling, comment-to-DM and connected analytics integrations.
 4. Build topic-to-carousel generation and review.
-5. Bring PR #51/#52 changes into canonical main before claiming shipped parity.
+5. Bring PR #51, then PR #52, then PR #53 into canonical main in dependency order before claiming shipped parity.
 
 Do not quote a single parity percentage until every capability has explicit acceptance tests on the canonical main branch.

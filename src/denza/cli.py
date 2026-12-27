@@ -16,6 +16,7 @@ def main(argv=None):
     p_run.add_argument("--topic", type=str, default="")
     p_run.add_argument("--mode", type=str, default="", choices=["", "approve", "auto"])
     p_run.add_argument("--force", action="store_true")
+    p_run.add_argument("--page-id", type=str, default="", help="Use a persistent page-specific style profile")
 
     p_ctl = sub.add_parser("control", help="Approve / reject / regenerate a job")
     p_ctl.add_argument("--action", type=str, default="")
@@ -74,7 +75,7 @@ def main(argv=None):
 
     args = parser.parse_args(argv)
     if args.cmd == "run":
-        jobs = run_pipeline(count=args.count, topic_override=args.topic, mode_override=args.mode, force=args.force)
+        jobs = run_pipeline(count=args.count, topic_override=args.topic, mode_override=args.mode, force=args.force, page_id=args.page_id)
         print(json.dumps([{"id": j["id"], "status": j["status"], "qc": j.get("qc", {}).get("score")} for j in jobs], ensure_ascii=False, indent=2))
     elif args.cmd == "control":
         action, job_id = args.action, args.job_id
