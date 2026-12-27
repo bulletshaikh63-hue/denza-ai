@@ -1075,7 +1075,7 @@
         method: 'POST',
         body: { ref: state.settings.branch || 'main', inputs: inputs }
       });
-      toast('Failed job retry dispatch ho gaya. Existing human review/approval flow unchanged hai.');
+      toast(expectedStatus === 'queued' ? 'Stale queued job dispatch ho gaya.' : 'Failed job retry dispatch ho gaya. Existing human review/approval flow unchanged hai.');
       await loadClipJobs();
     } catch (err) {
       toast('Retry nahi hua: ' + err.message);
