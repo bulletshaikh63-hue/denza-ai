@@ -72,3 +72,6 @@ Rendered reels can be stored under an opaque per-job media key with filesystem a
 
 ## Instagram DM link drafts (approval-only)
 `denza.dm_drafts.draft_dm_link()` validates the selected connected account, the `instagram_manage_messages` permission, recipient/message bounds and credential-free HTTPS links. It creates a reviewable draft only: `send_enabled` is always false and the helper makes no network/API request. Actual messaging delivery, recipient eligibility, platform conversation-window checks and human-approved send integration are not implemented by this helper. Run `python -m unittest discover -s tests -v` to include its regression tests.
+
+### Dashboard DM draft workspace
+The dashboard includes a local-only Instagram DM draft composer. It validates message length and HTTPS links, displays a review preview, and offers copy-to-clipboard. It does not verify a connected Instagram account, validate Meta permissions, persist drafts, call Instagram APIs, or send messages. Treat it as a drafting aid only; use the official Meta messaging flow and honor recipient eligibility and messaging-window rules.
