@@ -246,6 +246,26 @@ class JobQueueTests(unittest.TestCase):
 
         self.assertEqual(record["stream_url"], original["stream_url"])
 
+    @patch("denza.job_queue.requests.get")
+    def test_rejects_source_validation_before_worker_is_running(self, get):
+        original = {
+            "job_id": "job-source-queued",
+            "status": "queued",
+            "source_url": "https://github.com/acme/demo/releases/download/v1/source.mp4",
+        }
+        response = MagicMock()
+        response.status_code = 200
+        response.json.return_value = {
+            "content": base64.b64encode(json.dumps(original).encode()).decode(),
+            "sha": "queued-sha",
+        }
+        get.return_value = response
+
+        with self.assertRaisesRegex(VideoJobRecordError, "must be running"):
+            validate_job_source(
+                "job-source-queued", original["source_url"], "acme/denza-ai", "token"
+            )
+
 
 
 if __name__ == "__main__":
