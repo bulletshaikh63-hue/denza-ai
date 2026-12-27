@@ -21,3 +21,7 @@ A style profile only affects draft generation/render preferences. It does not gr
 ## Dashboard editor and renderer
 
 The Brain dashboard lists page IDs under `data/pages/`, loads each `style.json`, and saves edits through the connected GitHub Contents API. The Run screen passes the selected page ID through workflow dispatch and the CLI into generation. Page-specific renderer settings control output framing, still-image motion pace, and subtitle font, size, color, placement, and footer. The shared root `brain.json` remains unchanged.
+
+## Automated regression coverage
+
+The Python test suite checks profile persistence, validation, renderer style application, and legacy Brain isolation. `tests/test_page_profile_integration.py` additionally verifies that the CLI forwards a selected page ID, omitted IDs preserve the legacy default, the dashboard saves and dispatches the selected profile, and the Autopilot workflow passes that ID to the CLI. CI also runs `node --check docs/app.js` before the Python unit suite.
