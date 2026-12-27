@@ -1,0 +1,70 @@
+import json
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from unittest.mock import patch
+
+from PIL import Image
+
+from denza.carousel import create_carousel, normalize_carousel
+
+
+class CarouselTests(unittest.TestCase):
+    def test_partial_model_output_uses_safe_six_slide_fallback(self):
+        result = normalize_carousel(
+            {"title": "Topic", "slides": [{"heading": "Only one", "body": "Not enough"}]},
+            "Topic", "Source summary", "english"
+        )
+        self.assertEqual(len(result["slides"]), 6)
+        self.assertEqual(result["slides"][0]["heading"], "Topic")
+
+    def test_normalizes_model_slide_text_and_limits(self):
+        raw = {
+            "title": "A title",
+            "slides": [
+                {"label": "POINT", "heading": "H" * 100, "body": "B" * 400, "takeaway": "T" * 120}
+                for _ in range(6)
+            ],
+        }
+        result = normalize_carousel(raw, "Topic", "", "english")
+        self.assertEqual(len(result["slides"]), 6)
+        self.assertEqual(len(result["slides"][0]["heading"]), 70)
+        self.assertEqual(len(result["slides"][0]["body"]), 260)
+        self.assertEqual(len(result["slides"][0]["takeaway"]), 90)
+
+    @patch("denza.carousel.complete_json", return_value=(None, "fallback"))
+    def test_creates_six_slide_pngs_manifest_and_zip(self, complete):
+        with tempfile.TemporaryDirectory() as tmp:
+            result = create_carousel(
+                "AI tools for creators",
+                {"brand_name": "Denza", "language": "english"},
+                Path(tmp) / "carousel",
+                "https://example.com/source",
+                "A source summary with useful context."
+            )
+            self.assertEqual(result["slide_count"], 6)
+            self.assertTrue(result["approval_required"])
+            self.assertFalse(result["published"])
+            manifest = json.loads(Path(result["manifest_path"]).read_text(encoding="utf-8"))
+            self.assertEqual(len(manifest["slides"]), 6)
+            self.assertEqual(manifest["source_url"], "https://example.com/source")
+            with zipfile.ZipFile(result["zip_path"]) as archive:
+                names = archive.namelist()
+                self.assertIn("manifest.json", names)
+                self.assertEqual(len([name for name in names if name.endswith(".png")]), 6)
+            first_slide = Path(result["manifest_path"]).parent / "slides" / "slide-01.png"
+            with Image.open(first_slide) as image:
+                self.assertEqual(image.size, (1080, 1350))
+            complete.assert_called_once()
+
+    @patch("denza.carousel.complete_json")
+    def test_rejects_non_https_source_before_model_call(self, complete):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(ValueError, "HTTPS"):
+                create_carousel("Topic", {}, Path(tmp), "http://example.com/source", "summary")
+            complete.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
