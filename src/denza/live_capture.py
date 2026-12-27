@@ -173,19 +173,26 @@ def capture_hls_segments_incremental(url: str, destination_dir: str | Path,
     last_error = ""
     for attempt in range(3):
         try:
-            process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+            process = subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
             while process.poll() is None:
                 files = sorted(target.glob("live_segment_*.mp4"))
                 # The newest file may still be written by FFmpeg; only process earlier closed files.
                 ready = [item for item in files[:-1] if item not in processed and item.is_file() and item.stat().st_size > 0]
                 for item in ready:
                     if on_segment:
-                        on_segment(item)
+                        try:
+                            on_segment(item)
+                        except Exception:
+                            process.terminate()
+                            try:
+                                process.wait(timeout=10)
+                            except subprocess.TimeoutExpired:
+                                process.kill()
+                            raise
                     processed.add(item)
                 time.sleep(max(0.1, min(float(poll_seconds), 5.0)))
-            stderr = process.stderr.read() if process.stderr else ""
             if process.returncode != 0:
-                last_error = (stderr or "FFmpeg exited unsuccessfully.")[-1200:]
+                last_error = "FFmpeg exited unsuccessfully."
             files = sorted(target.glob("live_segment_*.mp4"))
             for item in files:
                 if item not in processed and item.is_file() and item.stat().st_size > 0:
