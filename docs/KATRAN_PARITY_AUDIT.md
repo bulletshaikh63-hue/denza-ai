@@ -56,6 +56,13 @@ The prior repository audit recorded **0/12 capabilities as strictly complete on 
 - Authorized live HLS capture with incremental segment processing, SHA-256 checkpoints, bounded per-segment retries, and cross-run resume from a retained Actions artifact.
 - Telegram remains text-only for operational alerts; video assets stay in the Clips Library/artifacts.
 
+## Clips Library source-video privacy checkpoint
+
+- Dashboard source upload and pasted Release URL now require an unchecked-by-default explicit confirmation that the source will be publicly accessible through a public GitHub Release and that the uploader has permission to share it.
+- The submit handler blocks before any GitHub write unless the confirmation is checked; the browser integration test asserts that an unchecked submission creates no GitHub writes.
+- Documentation explicitly states this is an accidental-disclosure safeguard, not private storage. Confidential or personal footage must not be uploaded through this public-release workflow.
+- A genuinely private source-video path remains open work: private object storage plus authenticated worker retrieval (or an equivalent access-controlled backend) has not yet been implemented. Do not describe the current workflow as private.
+
 ## Verified additions on PR #53
 
 - Page profiles stored independently at data/pages/<page_id>/style.json with validation and atomic persistence.
