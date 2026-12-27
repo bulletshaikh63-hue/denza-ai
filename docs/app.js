@@ -1027,7 +1027,57 @@
     }
     const review = event.target.closest('[data-review-decision]');
     if (review) handleClipReview(review);
+    const retry = event.target.closest('[data-retry-video-job]');
+    if (retry) retryVideoJob(retry.getAttribute('data-retry-video-job'), retry);
   });
+
+  async function retryVideoJob(jobId, button) {
+    if (!state.settings.token || !state.settings.repo) {
+      requireConnection('Failed video job retry karne ke liye GitHub Actions access chahiye.');
+      return;
+    }
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(jobId || '')) {
+      toast('Invalid video job ID.');
+      return;
+    }
+    button.disabled = true;
+    const originalLabel = button.textContent;
+    button.textContent = 'Retrying…';
+    try {
+      const path = 'data/video-jobs/' + jobId + '.json';
+      const raw = await ghRequest('/repos/' + state.settings.repo + '/contents/' + path + '?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+      const record = JSON.parse(b64DecodeUnicode(raw.content || ''));
+      if (record.job_id !== jobId || record.status !== 'failed') {
+        throw new Error('Sirf matching failed job ko retry kiya ja sakta hai. Refresh karke status check karo.');
+      }
+      const isLive = record.source_type === 'authorized_hls_live';
+      const source = isLive ? record.stream_url : record.source_url;
+      let parsed;
+      try { parsed = new URL(source); } catch (_) { throw new Error('Saved source URL missing ya invalid hai.'); }
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+        throw new Error('Saved source URL HTTPS hona chahiye aur credentials allowed nahi hain.');
+      }
+      const maxClips = String(record.max_clips || 5);
+      if (!['1', '2', '3', '4', '5'].includes(maxClips)) throw new Error('Saved max-clips setting invalid hai.');
+      const inputs = isLive
+        ? { job_id: jobId, stream_url: source, capture_seconds: String(record.capture_seconds || 300), language: record.language || '', max_clips: maxClips }
+        : { job_id: jobId, video_url: source, language: record.language || '', max_clips: maxClips };
+      if (isLive && !['60', '180', '300', '600', '900'].includes(inputs.capture_seconds)) {
+        throw new Error('Saved capture duration invalid hai.');
+      }
+      const workflow = isLive ? 'live-stream-worker.yml' : 'long-video-worker.yml';
+      await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/' + workflow + '/dispatches', {
+        method: 'POST',
+        body: { ref: state.settings.branch || 'main', inputs: inputs }
+      });
+      toast('Failed job retry dispatch ho gaya. Existing human review/approval flow unchanged hai.');
+      await loadClipJobs();
+    } catch (err) {
+      toast('Retry nahi hua: ' + err.message);
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
+  }
 
   async function loadClipJobs() {
     const box = $('clips-jobs-list');
@@ -1069,11 +1119,13 @@
         const displayName = run.display_title || run.name || 'Long video processing';
         const jobMatch = String(displayName).match(/(?:Denza video|Denza live capture) ([A-Za-z0-9_-]+)/i);
         let queueHint = '';
+        let queueRecord = null;
         if (jobMatch) {
           try {
             const recordData = await ghRequest('/repos/' + state.settings.repo + '/contents/data/video-jobs/' + encodeURIComponent(jobMatch[1]) + '.json?ref=' + encodeURIComponent(state.settings.branch || 'main'));
-            const record = JSON.parse(b64DecodeUnicode(recordData.content || ''));
-            queueHint = ' · ' + jobMatch[1] + ' · queue ' + String(record.status || 'unknown');
+            queueRecord = JSON.parse(b64DecodeUnicode(recordData.content || ''));
+            if (queueRecord.job_id !== jobMatch[1]) queueRecord = null;
+            queueHint = ' · ' + jobMatch[1] + ' · queue ' + String(queueRecord && queueRecord.status || 'unknown');
           } catch (_) { queueHint = ' · ' + jobMatch[1]; }
         }
         let artifact = null;
@@ -1089,6 +1141,11 @@
         const cls = run.conclusion === 'success' ? 'pill-posted' : (run.status === 'queued' || run.status === 'in_progress' ? 'pill-review' : 'pill-sample');
         const artifactAction = artifact
           ? '<button type="button" class="btn btn-ghost btn-sm" data-download-artifact="' + esc(artifact.id) + '" data-download-name="' + esc(artifact.name + '.zip') + '">Download ZIP</button>'
+          : '';
+        const retryAction = run.status === 'completed' && run.conclusion === 'failure' &&
+          queueRecord && queueRecord.status === 'failed' &&
+          (queueRecord.source_type === 'authorized_hls_live' ? queueRecord.stream_url : queueRecord.source_url)
+          ? '<button type="button" class="btn btn-ghost btn-sm" data-retry-video-job="' + esc(queueRecord.job_id) + '">Retry failed job</button>'
           : '';
         const artifactHint = esc(queueHint) + (artifact ? ' · ' + Math.max(1, Math.round((artifact.size_in_bytes || 0) / 1024 / 1024)) + ' MB · expires ' + esc(formatDate(artifact.expires_at)) : (run.conclusion === 'success' ? ' · Artifact unavailable or expired' : ''));
         let previews = '';
@@ -1119,7 +1176,7 @@
             previews = '<p class="job-meta">Inline preview unavailable: ' + esc(previewError.message) + '. Download ZIP se review kar sakte ho.</p>';
           }
         }
-        return { html: '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(displayName) + '</div><div class="run-row-sub">' + esc(formatDate(run.created_at)) + artifactHint + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ' + cls + '">' + esc(status) + '</span>' + artifactAction + '<a href="' + esc(run.html_url) + '" target="_blank" rel="noopener" aria-label="Open workflow run">' + icon('external') + '</a></div></div>' + (previews ? '<div class="clip-review-grid" data-review-grid="' + esc(run.id) + '">' + previews + '</div>' : '') , runId: run.id, manifest: null };
+        return { html: '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(displayName) + '</div><div class="run-row-sub">' + esc(formatDate(run.created_at)) + artifactHint + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ' + cls + '">' + esc(status) + '</span>' + retryAction + artifactAction + '<a href="' + esc(run.html_url) + '" target="_blank" rel="noopener" aria-label="Open workflow run">' + icon('external') + '</a></div></div>' + (previews ? '<div class="clip-review-grid" data-review-grid="' + esc(run.id) + '">' + previews + '</div>' : '') , runId: run.id, manifest: null };
       }));
       let pendingQueueHtml = '';
       try {
