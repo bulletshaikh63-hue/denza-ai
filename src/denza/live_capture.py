@@ -94,3 +94,40 @@ def capture_hls_stream(url: str, destination: str | Path, duration_seconds: int 
         detail = (result.stderr or "No output was produced.")[-1200:]
         raise LiveCaptureError(f"FFmpeg could not capture this HLS stream: {detail}")
     return target
+
+def capture_hls_segments(url: str, destination_dir: str | Path, duration_seconds: int = 300,
+                         segment_seconds: int = 60,
+                         allowed_hosts: set[str] | None = None) -> list[Path]:
+    """Capture an HLS stream into short MP4 chunks for rolling review processing."""
+    if isinstance(duration_seconds, bool) or not isinstance(duration_seconds, int) or not 30 <= duration_seconds <= MAX_CAPTURE_SECONDS:
+        raise LiveCaptureError(f"Capture duration must be between 30 and {MAX_CAPTURE_SECONDS} seconds.")
+    if isinstance(segment_seconds, bool) or not isinstance(segment_seconds, int) or not 30 <= segment_seconds <= 180:
+        raise LiveCaptureError("Segment duration must be between 30 and 180 seconds.")
+    stream_url, _ = validate_hls_playlist(url, allowed_hosts=allowed_hosts)
+    target = Path(destination_dir)
+    target.mkdir(parents=True, exist_ok=True)
+    pattern = target / "live_segment_%03d.mp4"
+    command = [
+        "ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error",
+        "-rw_timeout", "15000000", "-protocol_whitelist", "https,tls,tcp,crypto",
+        "-i", stream_url, "-t", str(duration_seconds), "-map", "0:v:0", "-map", "0:a?",
+        "-c", "copy", "-f", "segment", "-segment_time", str(segment_seconds),
+        "-reset_timestamps", "1", "-segment_format", "mp4",
+        "-segment_format_options", "movflags=+faststart", str(pattern),
+    ]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True,
+                                timeout=duration_seconds + 120, check=False)
+    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+        for item in target.glob("live_segment_*.mp4"):
+            item.unlink(missing_ok=True)
+        raise LiveCaptureError(f"FFmpeg segmented live capture failed or timed out: {exc}") from exc
+    files = sorted(target.glob("live_segment_*.mp4"))
+    files = [item for item in files if item.is_file() and item.stat().st_size > 0]
+    if result.returncode != 0 or not files:
+        for item in target.glob("live_segment_*.mp4"):
+            item.unlink(missing_ok=True)
+        detail = (result.stderr or "No usable segments were produced.")[-1200:]
+        raise LiveCaptureError(f"FFmpeg could not create live segments: {detail}")
+    return files
+
