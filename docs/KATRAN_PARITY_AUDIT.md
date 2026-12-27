@@ -59,9 +59,10 @@ The prior repository audit recorded **0/12 capabilities as strictly complete on 
 - Inline artifact MP4 preview and per-clip SRT download.
 - Per-clip Approve/Reject records saved to data/clip-reviews/; these records do not publish clips.
 - OpenCV Haar face-aware crop with a center-crop fallback.
-- Transcript/VAD-based trimming of quiet clip beginnings/endings; internal pauses are not removed yet.
-- Authorized live HLS capture with incremental segment processing, SHA-256 checkpoints, bounded per-segment retries, and cross-run resume from a retained Actions artifact.
+- Transcript/VAD-based trimming of quiet clip beginnings/endings.
+- Authorized live HLS capture with bounded 2 MiB playlist streaming, incremental segment processing, SHA-256 checkpoints, bounded per-segment retries, and cross-run resume from a retained Actions artifact.
 - Internal pause removal with synchronized video/audio cuts and SRT timeline remapping.
+- Persistent video-job status writes retry bounded GitHub content-SHA conflicts by re-reading the latest record, with regression coverage for concurrent updates.
 - Telegram remains text-only for operational alerts; video assets stay in the Clips Library/artifacts.
 
 The latest test run covering face-aware reframing and quiet-edge trimming passed the JavaScript syntax check and complete Python unit test suite. The README-only documentation update followed that tested code commit.
