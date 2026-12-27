@@ -1,0 +1,68 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from denza.long_video import (
+    ClipWindow, LongVideoError, TranscriptSegment, _srt_time,
+    create_long_video_clips, select_clip_windows, write_clip_srt,
+)
+
+
+class LongVideoTests(unittest.TestCase):
+    def setUp(self):
+        self.segments = [
+            TranscriptSegment(0, 8, "Here is why this important change matters?"),
+            TranscriptSegment(8, 18, "The solution is actually simpler than expected."),
+            TranscriptSegment(70, 82, "Another useful point because this mistake is common."),
+            TranscriptSegment(82, 95, "Remember the important lesson and apply it."),
+        ]
+
+    def test_selects_ranked_non_overlapping_windows(self):
+        clips = select_clip_windows(self.segments, 140, max_clips=3,
+                                    min_clip_seconds=20, max_clip_seconds=40)
+        self.assertTrue(clips)
+        self.assertLessEqual(len(clips), 3)
+        for left, right in zip(clips, clips[1:]):
+            self.assertLessEqual(left.end, right.start)
+
+    def test_rejects_empty_transcript_and_bad_limits(self):
+        with self.assertRaises(LongVideoError):
+            select_clip_windows([], 100)
+        with self.assertRaises(LongVideoError):
+            select_clip_windows(self.segments, 100, min_clip_seconds=60, max_clip_seconds=20)
+
+    def test_srt_is_relative_to_clip_window(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = write_clip_srt(self.segments, ClipWindow(5, 25, 1, "Title"), Path(tmp) / "clip.srt")
+            content = path.read_text(encoding="utf-8")
+            self.assertIn("00:00:00,000 --> 00:00:03,000", content)
+            self.assertIn("00:00:03,000 --> 00:00:13,000", content)
+
+    def test_timestamp_format(self):
+        self.assertEqual(_srt_time(61.25), "00:01:01,250")
+
+    @patch("denza.long_video.export_vertical_clip")
+    @patch("denza.long_video.probe_duration", return_value=140.0)
+    def test_pipeline_writes_review_manifest_and_srt(self, _probe, export):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "source.mp4"
+            source.write_bytes(b"test")
+            out = Path(tmp) / "clips"
+            manifest = create_long_video_clips(source, out, transcriber=lambda _p: self.segments,
+                                               max_clips=2, min_clip_seconds=20, max_clip_seconds=40)
+            self.assertEqual(manifest["clip_count"], 2)
+            self.assertTrue(manifest["approval_required"])
+            self.assertFalse(manifest["published"])
+            self.assertTrue((out / "manifest.json").is_file())
+            self.assertTrue(list(out.glob("*.srt")))
+            self.assertEqual(export.call_count, 2)
+
+    def test_missing_source_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(LongVideoError):
+                create_long_video_clips(Path(tmp) / "missing.mp4", Path(tmp) / "out")
+
+
+if __name__ == "__main__":
+    unittest.main()
