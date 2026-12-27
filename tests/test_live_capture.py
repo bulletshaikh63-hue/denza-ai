@@ -94,6 +94,23 @@ class LiveCaptureTests(unittest.TestCase):
             validate_hls_playlist("https://media.example/live/index.m3u8", {"media.example"})
 
     @patch("denza.live_capture.requests.get")
+    def test_rejects_segment_urls_using_custom_ports_or_credentials(self, get):
+        for segment in (
+            "https://media.example:8443/segment.ts",
+            "https://user:pass@media.example/segment.ts",
+            "https://media.example:invalid/segment.ts",
+        ):
+            response = MagicMock()
+            response.__enter__.return_value = response
+            response.encoding = "utf-8"
+            response.headers = {}
+            response.status_code = 200
+            response.iter_content.return_value = [PLAYLIST.replace("segment-001.ts", segment).encode()]
+            get.return_value = response
+            with self.subTest(segment=segment), self.assertRaises(LiveCaptureError):
+                validate_hls_playlist("https://media.example/live/index.m3u8", {"media.example"})
+
+    @patch("denza.live_capture.requests.get")
     def test_rejects_master_playlist(self, get):
         response = MagicMock()
         response.__enter__.return_value = response
