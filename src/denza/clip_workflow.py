@@ -14,6 +14,20 @@ from .clipper import ClipCandidate, SemanticJudge, rank_clip_candidates
 from .transcription import Transcriber, transcribe_authorized_media
 
 
+_CUT_STYLE_BOUNDS = {
+    "tight": (10.0, 35.0),
+    "balanced": (15.0, 60.0),
+    "relaxed": (25.0, 90.0),
+}
+
+
+def cut_style_duration_bounds(cut_style: str) -> tuple[float, float]:
+    """Return bounded candidate windows for a validated page editing style."""
+    if not isinstance(cut_style, str) or cut_style not in _CUT_STYLE_BOUNDS:
+        raise ValueError("cut_style must be tight, balanced, or relaxed")
+    return _CUT_STYLE_BOUNDS[cut_style]
+
+
 @dataclass(frozen=True)
 class ClipDraftBatch:
     source_name: str
@@ -37,8 +51,11 @@ def create_clip_drafts(
     min_duration: float = 15.0,
     max_duration: float = 60.0,
     limit: int = 10,
+    cut_style: str | None = None,
 ) -> ClipDraftBatch:
     """Transcribe one authorized local file and return ranked, unapproved drafts."""
+    if cut_style is not None:
+        min_duration, max_duration = cut_style_duration_bounds(cut_style)
     transcript = transcribe_authorized_media(
         media_path,
         authorized=authorized,
