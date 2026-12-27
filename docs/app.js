@@ -1185,8 +1185,13 @@
       let allWorkflowRuns = data.workflow_runs || [];
       try {
         const liveData = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/live-stream-worker.yml/runs?per_page=100');
-        allWorkflowRuns = allWorkflowRuns.concat(liveData.workflow_runs || []).sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
+        allWorkflowRuns = allWorkflowRuns.concat(liveData.workflow_runs || []);
       } catch (_) {}
+      try {
+        const carouselData = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/carousel-worker.yml/runs?per_page=100');
+        allWorkflowRuns = allWorkflowRuns.concat(carouselData.workflow_runs || []);
+      } catch (_) {}
+      allWorkflowRuns.sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
       let runs = allWorkflowRuns.slice(0, 8);
       if (!runs.length) {
         try {
@@ -1247,7 +1252,7 @@
           try {
             const result = await ghRequest('/repos/' + state.settings.repo + '/actions/runs/' + run.id + '/artifacts?per_page=10');
             artifact = (result.artifacts || []).find(function (item) {
-              return item.name && (item.name.indexOf('denza-clips-') === 0 || item.name.indexOf('denza-live-clips-') === 0) && !item.expired;
+              return item.name && (item.name.indexOf('denza-clips-') === 0 || item.name.indexOf('denza-live-clips-') === 0 || item.name.indexOf('denza-carousel-') === 0) && !item.expired;
             }) || null;
           } catch (_) { artifact = null; }
         }
