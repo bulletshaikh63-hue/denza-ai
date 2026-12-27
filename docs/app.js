@@ -601,15 +601,137 @@
       link.href = run.html_url;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
-      link.textContent = 'View artifact';
-      link.setAttribute('aria-label', 'Open carousel workflow run and downloadable artifacts');
+      link.textContent = 'Open run';
+      link.setAttribute('aria-label', 'Open carousel workflow run on GitHub');
       actions.appendChild(status);
       actions.appendChild(link);
+      if (run.status === 'completed' && run.conclusion === 'success') {
+        const previewButton = document.createElement('button');
+        previewButton.type = 'button';
+        previewButton.className = 'btn btn-ghost btn-sm';
+        previewButton.textContent = 'Preview & download';
+        previewButton.addEventListener('click', function () { loadCarouselArtifact(run); });
+        actions.appendChild(previewButton);
+      }
       row.appendChild(main);
       row.appendChild(actions);
       box.appendChild(row);
     });
   }
+
+  function readZipEntry(bytes, entry) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const offset = entry.localHeaderOffset;
+    if (view.getUint32(offset, true) !== 0x04034b50) throw new Error('Artifact ZIP entry header invalid hai.');
+    const nameLength = view.getUint16(offset + 26, true);
+    const extraLength = view.getUint16(offset + 28, true);
+    const start = offset + 30 + nameLength + extraLength;
+    const compressed = bytes.slice(start, start + entry.compressedSize);
+    if (entry.method === 0) return Promise.resolve(compressed);
+    if (entry.method !== 8 || typeof DecompressionStream === 'undefined') {
+      throw new Error('Is browser mein ZIP preview compression supported nahi hai. ZIP download karke open karo.');
+    }
+    return new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer().then(function (buffer) {
+      return new Uint8Array(buffer);
+    });
+  }
+
+  async function readCarouselZip(bytes) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let end = -1;
+    for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+      if (view.getUint32(i, true) === 0x06054b50) { end = i; break; }
+    }
+    if (end < 0) throw new Error('ZIP directory nahi mila. Artifact incomplete ho sakta hai.');
+    const count = view.getUint16(end + 10, true);
+    let cursor = view.getUint32(end + 16, true);
+    const entries = [];
+    for (let i = 0; i < count; i++) {
+      if (view.getUint32(cursor, true) !== 0x02014b50) throw new Error('ZIP directory entry invalid hai.');
+      const method = view.getUint16(cursor + 10, true);
+      const compressedSize = view.getUint32(cursor + 20, true);
+      const nameLength = view.getUint16(cursor + 28, true);
+      const extraLength = view.getUint16(cursor + 30, true);
+      const commentLength = view.getUint16(cursor + 32, true);
+      const localHeaderOffset = view.getUint32(cursor + 42, true);
+      const nameBytes = bytes.slice(cursor + 46, cursor + 46 + nameLength);
+      const name = new TextDecoder().decode(nameBytes);
+      entries.push({ name: name, method: method, compressedSize: compressedSize, localHeaderOffset: localHeaderOffset });
+      cursor += 46 + nameLength + extraLength + commentLength;
+    }
+    const files = {};
+    for (const entry of entries) {
+      if (entry.name.endsWith('/') || entry.name.indexOf('..') !== -1 || entry.name.startsWith('/')) continue;
+      files[entry.name.split('/').pop()] = await readZipEntry(bytes, entry);
+    }
+    return files;
+  }
+
+  async function loadCarouselArtifact(run) {
+    const panel = $('carousel-preview');
+    const meta = $('carousel-preview-meta');
+    panel.hidden = false;
+    $('carousel-preview-title').textContent = run.display_title || 'Carousel draft preview';
+    $('carousel-preview-image').hidden = true;
+    $('carousel-preview-slides').textContent = '';
+    $('carousel-download-link').hidden = true;
+    meta.textContent = 'GitHub artifact fetch ho raha hai…';
+    try {
+      const data = await ghRequest('/repos/' + state.settings.repo + '/actions/runs/' + encodeURIComponent(run.id) + '/artifacts');
+      const artifacts = (data.artifacts || []).filter(function (a) { return !a.expired; });
+      const artifact = artifacts.find(function (a) { return a.name === 'denza-carousel-' + run.id; }) || artifacts[0];
+      if (!artifact) throw new Error('Is run ka artifact available nahi hai ya expire ho chuka hai.');
+      const response = await fetch(artifact.archive_download_url, {
+        headers: ghHeaders(),
+        cache: 'no-store'
+      });
+      if (!response.ok) throw new Error('Artifact download fail hua (HTTP ' + response.status + '). Token mein Actions: read permission check karo.');
+      const zipBlob = await response.blob();
+      const zipBytes = new Uint8Array(await zipBlob.arrayBuffer());
+      const files = await readCarouselZip(zipBytes);
+      const manifestBytes = files['manifest.json'];
+      if (manifestBytes) {
+        const manifest = JSON.parse(new TextDecoder().decode(manifestBytes));
+        const titles = Array.isArray(manifest.slide_titles) ? manifest.slide_titles : [];
+        titles.forEach(function (title, index) {
+          const item = document.createElement('li');
+          item.textContent = 'Slide ' + (index + 1) + ': ' + String(title);
+          $('carousel-preview-slides').appendChild(item);
+        });
+        meta.textContent = (manifest.topic || 'Carousel draft') + ' · ' + (manifest.slide_count || titles.length) + ' slides · Approval required';
+      } else {
+        meta.textContent = 'Manifest missing; previewing available PNG files only.';
+      }
+      const pngName = Object.keys(files).filter(function (name) { return /^slide[_-]?0?1\.png$/i.test(name) || /^01[_-].*\.png$/i.test(name); }).sort()[0]
+        || Object.keys(files).filter(function (name) { return /\.png$/i.test(name); }).sort()[0];
+      if (pngName) {
+        const imageBlob = new Blob([files[pngName]], { type: 'image/png' });
+        const image = $('carousel-preview-image');
+        if (image.dataset.objectUrl) URL.revokeObjectURL(image.dataset.objectUrl);
+        image.dataset.objectUrl = URL.createObjectURL(imageBlob);
+        image.src = image.dataset.objectUrl;
+        image.hidden = false;
+      }
+      const download = $('carousel-download-link');
+      download.href = URL.createObjectURL(zipBlob);
+      download.download = artifact.name + '.zip';
+      download.hidden = false;
+      meta.textContent += ' · ZIP ready (' + Math.round(zipBlob.size / 1024) + ' KB)';
+    } catch (err) {
+      meta.textContent = 'Preview load nahi hua: ' + err.message;
+    }
+  }
+
+  $('carousel-preview-close').addEventListener('click', function () {
+    const image = $('carousel-preview-image');
+    if (image.dataset.objectUrl) URL.revokeObjectURL(image.dataset.objectUrl);
+    image.dataset.objectUrl = '';
+    image.removeAttribute('src');
+    const download = $('carousel-download-link');
+    if (download.href && download.href.indexOf('blob:') === 0) URL.revokeObjectURL(download.href);
+    download.removeAttribute('href');
+    $('carousel-preview').hidden = true;
+  });
 
   async function loadCarouselRuns(workflowId) {
     const box = $('carousel-runs-list');
