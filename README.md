@@ -76,3 +76,6 @@ Local run par MP4 `output/<job_id>/reel.mp4` mein save hoti hai aur dashboard ke
 - `docs/` — GitHub Pages dashboard (`index.html`, `styles.css`, `app.js`), icons, sample reel
 - `scripts/github_uploader.py` — Zero-dependency GitHub repo creator/uploader for Android Termux
 - `tests/` — Unit tests (`python3 -m unittest discover -s tests`)
+
+
+The Clips Library now supports in-dashboard MP4 previews from successful worker artifacts, per-clip SRT download, and persistent approve/reject review records under `data/clip-reviews/`. Review decisions do not publish videos.
