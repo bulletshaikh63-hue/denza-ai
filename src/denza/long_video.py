@@ -169,13 +169,89 @@ def _srt_time(seconds: float) -> str:
     return f"{hours:02d}:{minutes:02d}:{secs:02d},{ms:03d}"
 
 
-def write_clip_srt(segments: Iterable[TranscriptSegment], window: ClipWindow, path: Path) -> Path:
+def build_keep_intervals(duration: float, silence_intervals: Iterable[tuple[float, float]],
+                        minimum_keep_seconds: float = 0.18) -> list[tuple[float, float]]:
+    """Return the non-silent timeline complement, relative to a clip."""
+    if duration <= 0:
+        return []
+    silences = []
+    for start, end in silence_intervals:
+        left, right = max(0.0, float(start)), min(duration, float(end))
+        if right > left:
+            silences.append((left, right))
+    silences.sort()
+    merged = []
+    for start, end in silences:
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    keep = []
+    cursor = 0.0
+    for start, end in merged:
+        if start - cursor >= minimum_keep_seconds:
+            keep.append((round(cursor, 3), round(start, 3)))
+        cursor = max(cursor, end)
+    if duration - cursor >= minimum_keep_seconds:
+        keep.append((round(cursor, 3), round(duration, 3)))
+    return keep or [(0.0, round(duration, 3))]
+
+
+def detect_silence_intervals(video_path: str | Path, window: ClipWindow,
+                             noise_db: float = -35.0, minimum_silence_seconds: float = 0.65
+                             ) -> list[tuple[float, float]] | None:
+    """Detect audio silence with FFmpeg; None means no usable audio stream."""
+    duration = window.end - window.start
+    command = [
+        "ffmpeg", "-hide_banner", "-nostats", "-ss", f"{window.start:.3f}",
+        "-t", f"{duration:.3f}", "-i", str(video_path), "-map", "0:a:0",
+        "-af", f"silencedetect=noise={noise_db}dB:d={minimum_silence_seconds}",
+        "-f", "null", "-",
+    ]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=180, check=False)
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode != 0:
+        return None
+    log = (result.stderr or "") + "\n" + (result.stdout or "")
+    starts = re.findall(r"silence_start:\s*([0-9.]+)", log)
+    ends = re.findall(r"silence_end:\s*([0-9.]+)", log)
+    intervals = []
+    pending = None
+    end_index = 0
+    for start_text in starts:
+        start = max(0.0, min(duration, float(start_text)))
+        pending = start
+        while end_index < len(ends):
+            end = max(0.0, min(duration, float(ends[end_index])))
+            end_index += 1
+            if end > start:
+                intervals.append((start, end))
+                pending = None
+                break
+    if pending is not None and duration > pending:
+        intervals.append((pending, duration))
+    return intervals
+
+
+def write_clip_srt(segments: Iterable[TranscriptSegment], window: ClipWindow, path: Path,
+                   keep_intervals: list[tuple[float, float]] | None = None) -> Path:
     entries = []
-    for segment in segments:
-        start, end = max(segment.start, window.start), min(segment.end, window.end)
-        if end <= start:
-            continue
-        entries.append((start - window.start, end - window.start, segment.text))
+    duration = window.end - window.start
+    keep = keep_intervals or [(0.0, duration)]
+    elapsed = 0.0
+    for keep_start, keep_end in keep:
+        for segment in segments:
+            start = max(segment.start, window.start + keep_start)
+            end = min(segment.end, window.start + keep_end)
+            if end <= start:
+                continue
+            mapped_start = elapsed + (start - (window.start + keep_start))
+            mapped_end = elapsed + (end - (window.start + keep_start))
+            entries.append((mapped_start, mapped_end, segment.text))
+        elapsed += keep_end - keep_start
+    entries.sort(key=lambda item: item[0])
     if not entries:
         raise LongVideoError("Selected clip has no subtitle entries.")
     body = []
@@ -255,7 +331,9 @@ def _face_crop_expression(video_path: str | Path, window: ClipWindow, crop_width
 
 
 def export_vertical_clip(video_path: str | Path, window: ClipWindow, output_path: Path,
-                         subtitle_path: Path, width: int = 1080, height: int = 1920, smart_reframe: bool = True) -> None:
+                         subtitle_path: Path, width: int = 1080, height: int = 1920,
+                         smart_reframe: bool = True,
+                         keep_intervals: list[tuple[float, float]] | None = None) -> None:
     if width < 360 or height < 640 or width % 2 or height % 2:
         raise LongVideoError("Vertical export dimensions must be even and at least 360x640.")
     crop_expression = None
@@ -270,16 +348,48 @@ def export_vertical_clip(video_path: str | Path, window: ClipWindow, output_path
         except (ImportError, AttributeError):
             crop_expression = None
     if crop_expression:
-        vf = (f"crop=w='ih*9/16':h=ih:x='{crop_expression}':y=0:eval=frame,"
-              f"scale={width}:{height},fps=30,format=yuv420p,subtitles='{_filter_path(subtitle_path)}'")
+        base_video_filter = (f"crop=w='ih*9/16':h=ih:x='{crop_expression}':y=0:eval=frame,"
+                             f"scale={width}:{height},fps=30,format=yuv420p")
     else:
-        vf = (f"scale={width}:{height}:force_original_aspect_ratio=increase,"
-              f"crop={width}:{height},fps=30,format=yuv420p,subtitles='{_filter_path(subtitle_path)}'")
+        base_video_filter = (f"scale={width}:{height}:force_original_aspect_ratio=increase,"
+                             f"crop={width}:{height},fps=30,format=yuv420p")
+    duration = window.end - window.start
+    keep = keep_intervals or [(0.0, duration)]
+    keep = [(max(0.0, start), min(duration, end)) for start, end in keep if end > start]
+    if not keep:
+        keep = [(0.0, duration)]
+    if len(keep) == 1 and keep[0][0] <= 0.001 and keep[0][1] >= duration - 0.001:
+        vf = base_video_filter + f",subtitles='{_filter_path(subtitle_path)}'"
+        _run([
+            "ffmpeg", "-y", "-v", "error", "-ss", f"{window.start:.3f}", "-i", str(video_path),
+            "-t", f"{duration:.3f}", "-map", "0:v:0", "-map", "0:a?",
+            "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+            "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(output_path),
+        ], timeout=1200)
+        return
+
+    graph = []
+    video_labels = []
+    audio_labels = []
+    if len(keep) > 1:
+        graph.append("[0:v]split=" + str(len(keep)) + "".join(f"[vsrc{i}]" for i in range(len(keep))))
+        graph.append("[0:a]asplit=" + str(len(keep)) + "".join(f"[asrc{i}]" for i in range(len(keep))))
+    for index, (start, end) in enumerate(keep):
+        source_v = f"[vsrc{index}]" if len(keep) > 1 else "[0:v]"
+        source_a = f"[asrc{index}]" if len(keep) > 1 else "[0:a]"
+        graph.append(f"{source_v}{base_video_filter},trim=start={start:.3f}:end={end:.3f},setpts=PTS-STARTPTS[v{index}]")
+        graph.append(f"{source_a}atrim=start={start:.3f}:end={end:.3f},asetpts=PTS-STARTPTS[a{index}]")
+        video_labels.append(f"[v{index}]")
+        audio_labels.append(f"[a{index}]")
+    graph.append("".join(video_labels) + f"concat=n={len(keep)}:v=1:a=0[vcat]")
+    graph.append(f"[vcat]subtitles='{_filter_path(subtitle_path)}'[vout]")
+    graph.append("".join(audio_labels) + f"concat=n={len(keep)}:v=0:a=1[aout]")
     _run([
         "ffmpeg", "-y", "-v", "error", "-ss", f"{window.start:.3f}", "-i", str(video_path),
-        "-t", f"{window.end - window.start:.3f}", "-map", "0:v:0", "-map", "0:a?",
-        "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-        "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(output_path),
+        "-t", f"{duration:.3f}", "-filter_complex", ";".join(graph),
+        "-map", "[vout]", "-map", "[aout]", "-c:v", "libx264", "-preset", "veryfast",
+        "-crf", "23", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart",
+        str(output_path),
     ], timeout=1200)
 
 
@@ -304,9 +414,12 @@ def create_long_video_clips(video_path: str | Path, output_dir: str | Path,
     clips = []
     for index, window in enumerate(windows, 1):
         stem = f"clip_{index:02d}"
-        srt = write_clip_srt(segments, window, output / f"{stem}.srt")
+        silence = detect_silence_intervals(source, window)
+        keep_intervals = build_keep_intervals(window.end - window.start, silence) if silence is not None else None
+        srt = write_clip_srt(segments, window, output / f"{stem}.srt", keep_intervals=keep_intervals)
         mp4 = output / f"{stem}.mp4"
-        export_vertical_clip(source, window, mp4, srt, width=width, height=height)
+        export_vertical_clip(source, window, mp4, srt, width=width, height=height,
+                             keep_intervals=keep_intervals)
         clips.append({"id": stem, **asdict(window), "video": mp4.name, "captions": srt.name,
                       "status": "awaiting_human_review"})
     manifest = {"source_name": source.name, "source_duration_sec": round(duration, 3),
