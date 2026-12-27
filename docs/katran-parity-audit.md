@@ -101,3 +101,37 @@ Next priority order:
 6. Complete OAuth consent, token lifecycle, account linking and approval-first publishing with provider-owned test accounts before claiming production connectivity.
 
 Rechecked official sources: https://solodac.com/katran ; https://katran.solodac.com/ ; https://katran.solodac.com/docs ; https://katran.solodac.com/privacy .
+
+
+## Re-audit update (2026-12-27, four-feature checkpoint: PRs #35–#38)
+
+Official public pages were rechecked:
+- SoloDac's product page says Katran is in private use and opening to creators in batches. It advertises reference-reel analysis, live-stream link clipping, voiceover-to-16:9 output, topic-to-carousel generation and per-page brains. These are product claims, not independently verified implementation.
+- Katran's separate marketing site shows an illustrative approval-first board, style controls and sample metrics; its Business matrix lists up-to-20 batch uploads, upload-first/page-later, own-footage auto-edit, per-page style, approval-based planning and long-video clipping as working today. Google Drive ingestion and automatic posting at planned times are marked coming soon.
+- Current docs say every video waits for approval; Instagram autopilot can be enabled after 10 consecutive approvals, while YouTube uploads always require approval.
+- The current terms say account managers must be at least 18 and describe the service as a pilot. Any DENZA deployment must independently apply platform eligibility, consent, privacy and account-owner authorization rules; do not build age-gate bypasses.
+- The privacy page describes encrypted Meta/Google tokens, Instagram publishing permissions and YouTube account data. DENZA must request least-privilege scopes and separate live metrics from sample/demo metrics.
+
+DENZA checkpoint:
+- PR #34: applies page cut-style settings to clip selection.
+- PR #35: account/page-isolated analytics with explicit live/sample separation.
+- PR #36: owner-authorized batch local-media ingestion with per-file results.
+- PR #37: carousel quality gate before rendering.
+- PR #38: phone-accessible manual GitHub Actions workflow for carousel generation; the dashboard does not yet dispatch it directly.
+- PR #39: validates and trims carousel topics before any provider request; CI is pending at this checkpoint.
+- These are stacked draft PRs. No claim of merge into `main` or production readiness is made.
+
+Priority:
+1. Verify CI for PRs #35–#39 and resolve failures before marking them complete.
+2. Integrate batch upload, page selector/style editor and carousel artifact retrieval into the mobile dashboard with authenticated, account-scoped APIs.
+3. Complete live provider-backed analytics and clearly label sample metrics.
+4. Complete OAuth consent/session/token lifecycle and platform-owned integration tests before enabling any publishing path.
+5. Keep live-stream URL capture out of scope until a compliant, explicitly authorized provider/export interface is verified.
+6. Keep approval gates enabled; do not infer permission to publish from draft generation or a passing quality score.
+
+Official sources rechecked:
+- https://solodac.com/katran
+- https://katran.solodac.com/
+- https://katran.solodac.com/docs
+- https://katran.solodac.com/privacy
+- https://katran.solodac.com/terms

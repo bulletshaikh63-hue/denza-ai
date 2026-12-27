@@ -34,6 +34,26 @@ class GenerateCarouselDraftTests(unittest.TestCase):
                     generate_carousel_draft("Topic", provider_call=provider, **kwargs)
         self.assertEqual(calls, [])
 
+    def test_rejects_invalid_topic_before_provider_call(self):
+        calls = []
+        def provider(*args, **kwargs):
+            calls.append(True)
+            return {"slides": self.slides}, "gemini"
+        for topic in (None, 123, "", " " * 3, "x" * 501, "bad\x00topic"):
+            with self.subTest(topic=repr(topic)):
+                with self.assertRaises(CarouselDraftError):
+                    generate_carousel_draft(topic, provider_call=provider)
+        self.assertEqual(calls, [])
+
+    def test_trims_topic_before_provider_and_draft_storage(self):
+        seen = []
+        def provider(system, user, **kwargs):
+            seen.append(user)
+            return {"slides": self.slides}, "gemini"
+        draft, _ = generate_carousel_draft("  Science basics  ", provider_call=provider)
+        self.assertIn("Topic: Science basics", seen[0])
+        self.assertEqual(draft.topic, "Science basics")
+
     def test_fails_closed_when_provider_is_unavailable_or_unverified(self):
         with self.assertRaises(CarouselDraftError):
             generate_carousel_draft(
