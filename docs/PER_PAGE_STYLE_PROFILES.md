@@ -25,3 +25,7 @@ The Brain dashboard lists page IDs under `data/pages/`, loads each `style.json`,
 ## Automated regression coverage
 
 The Python test suite checks profile persistence, validation, renderer style application, and legacy Brain isolation. `tests/test_page_profile_integration.py` additionally verifies that the CLI forwards a selected page ID, omitted IDs preserve the legacy default, the dashboard saves and dispatches the selected profile, and the Autopilot workflow passes that ID to the CLI. CI also runs `node --check docs/app.js` before the Python unit suite.
+
+## Browser-level regression test
+
+`tests/browser/page_profiles.e2e.cjs` runs the dashboard in headless Chromium with a mocked GitHub API. It exercises the actual page-profile editor to save a new profile, reload the dashboard and restore the saved values, then dispatch a cloud run and assert the selected page ID is included in the workflow inputs. The Python CI workflow installs Playwright/Chromium and runs this test before the Python unit suite. The test validates the browser-to-API contract without using live repository credentials or changing repository data.
