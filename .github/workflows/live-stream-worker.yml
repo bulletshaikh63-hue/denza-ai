@@ -53,13 +53,16 @@ jobs:
         env:
           PYTHONPATH: src
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status running
+          JOB_ID: ${{ inputs.job_id }}
+        run: python -m denza.cli job-status --job-id "$JOB_ID" --status running
       - name: Capture authorized HLS stream
         env:
           PYTHONPATH: src
           DENZA_LIVE_ALLOWED_HOSTS: ${{ vars.DENZA_LIVE_ALLOWED_HOSTS }}
+          STREAM_URL: ${{ inputs.stream_url }}
+          CAPTURE_SECONDS: ${{ inputs.capture_seconds }}
         run: |
-          python -m denza.cli capture-live --url "${{ inputs.stream_url }}" --output worker-input/live-capture.mp4 --seconds "${{ inputs.capture_seconds }}"
+          python -m denza.cli capture-live --url "$STREAM_URL" --output worker-input/live-capture.mp4 --seconds "$CAPTURE_SECONDS"
       - name: Generate transcript, clips and captions
         env:
           PYTHONPATH: src
@@ -81,12 +84,14 @@ jobs:
         env:
           PYTHONPATH: src
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JOB_ID: ${{ inputs.job_id }}
         run: |
-          python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status completed --details '{"run_id": ${{ github.run_id }}, "artifact_name": "denza-live-clips-${{ github.run_number }}"}'
+          python -m denza.cli job-status --job-id "$JOB_ID" --status completed --details '{"run_id": ${{ github.run_id }}, "artifact_name": "denza-live-clips-${{ github.run_number }}"}'
       - name: Mark job failed
         if: failure()
         env:
           PYTHONPATH: src
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JOB_ID: ${{ inputs.job_id }}
         run: |
-          python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status failed --details '{"run_id": ${{ github.run_id }}, "failure": "Live capture or processing step failed"}'
+          python -m denza.cli job-status --job-id "$JOB_ID" --status failed --details '{"run_id": ${{ github.run_id }}, "failure": "Live capture or processing step failed"}'
