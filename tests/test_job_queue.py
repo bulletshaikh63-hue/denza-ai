@@ -1,0 +1,59 @@
+import base64
+import json
+import unittest
+from unittest.mock import MagicMock, patch
+
+from denza.job_queue import VideoJobRecordError, update_job_record
+
+
+class JobQueueTests(unittest.TestCase):
+    @patch("denza.job_queue.requests.put")
+    @patch("denza.job_queue.requests.get")
+    def test_updates_persistent_job_status(self, get, put):
+        original = {
+            "job_id": "job-123",
+            "status": "queued",
+            "source_url": "https://github.com/acme/demo/releases/download/v1/source.mp4",
+            "created_at": "2026-12-27T00:00:00+00:00",
+        }
+        get_response = MagicMock()
+        get_response.status_code = 200
+        get_response.json.return_value = {
+            "content": base64.b64encode(json.dumps(original).encode()).decode(),
+            "sha": "old-sha",
+        }
+        get.return_value = get_response
+        put_response = MagicMock()
+        put_response.status_code = 200
+        put.return_value = put_response
+
+        updated = update_job_record(
+            "job-123", "completed", "acme/denza-ai", "token", "main",
+            {"run_id": 42, "artifact_name": "denza-clips-42", "source_url": "https://invalid.example/"},
+        )
+
+        self.assertEqual(updated["status"], "completed")
+        self.assertEqual(updated["run_id"], 42)
+        self.assertEqual(updated["artifact_name"], "denza-clips-42")
+        self.assertEqual(updated["source_url"], original["source_url"])
+        self.assertTrue(updated["updated_at"])
+        body = put.call_args.kwargs["json"]
+        saved = json.loads(base64.b64decode(body["content"]).decode())
+        self.assertEqual(saved["status"], "completed")
+        self.assertEqual(body["sha"], "old-sha")
+
+    @patch("denza.job_queue.requests.get")
+    def test_rejects_invalid_job_id_before_network_access(self, get):
+        with self.assertRaises(VideoJobRecordError):
+            update_job_record("../secret", "running", "acme/denza-ai", "token")
+        get.assert_not_called()
+
+    @patch("denza.job_queue.requests.get")
+    def test_rejects_missing_token(self, get):
+        with self.assertRaises(VideoJobRecordError):
+            update_job_record("job-123", "running", "acme/denza-ai", "")
+        get.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
