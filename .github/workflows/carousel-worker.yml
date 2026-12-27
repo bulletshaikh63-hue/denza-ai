@@ -1,0 +1,92 @@
+name: Denza Carousel Worker
+run-name: Denza carousel ${{ inputs.job_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "Persistent carousel job ID created by the dashboard"
+        required: true
+        type: string
+      topic:
+        description: "Carousel topic saved in the persistent job record"
+        required: true
+        type: string
+      source_url:
+        description: "HTTPS source URL"
+        required: true
+        type: string
+      source_summary:
+        description: "Short source summary supplied for grounded slide copy"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install carousel dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y fonts-dejavu-core fonts-noto-core
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Mark queued job as running
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status running --details '{"run_id": ${{ github.run_id }}}'
+      - name: Validate saved source and topic
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SOURCE_URL: ${{ inputs.source_url }}
+          TOPIC: ${{ inputs.topic }}
+        run: |
+          python -m denza.cli validate-job-source --job-id "${{ inputs.job_id }}" --source-url "$SOURCE_URL" --source-field source_url --topic "$TOPIC"
+      - name: Mark job as processing
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status processing
+      - name: Generate six-slide carousel
+        env:
+          PYTHONPATH: src
+          TOPIC: ${{ inputs.topic }}
+          SOURCE_URL: ${{ inputs.source_url }}
+          SOURCE_SUMMARY: ${{ inputs.source_summary }}
+        run: |
+          python -m denza.cli create-carousel --topic "$TOPIC" --source-url "$SOURCE_URL" --source-summary "$SOURCE_SUMMARY" --output output/carousel
+      - name: Upload carousel review artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: denza-carousel-${{ github.run_number }}
+          path: output/carousel/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Mark job completed
+        if: success()
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status completed --details '{"run_id": ${{ github.run_id }}, "artifact_name": "denza-carousel-${{ github.run_number }}"}'
+      - name: Mark job failed
+        if: failure()
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status failed --details '{"run_id": ${{ github.run_id }}, "failure": "Carousel generation step failed"}'
