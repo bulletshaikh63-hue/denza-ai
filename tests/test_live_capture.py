@@ -21,9 +21,11 @@ class LiveCaptureTests(unittest.TestCase):
         response = MagicMock()
         response.__enter__.return_value = response
         response.encoding = "utf-8"
+        response.headers = {}
         response.status_code = 200
         response.headers = {"Content-Length": str(len(PLAYLIST.encode()))}
         response.encoding = "utf-8"
+        response.headers = {}
         response.iter_content.return_value = [PLAYLIST.encode()]
         get.return_value = response
         url, host = validate_hls_playlist("https://media.example/live/index.m3u8", {"media.example"})
@@ -36,10 +38,12 @@ class LiveCaptureTests(unittest.TestCase):
         response = MagicMock()
         response.__enter__.return_value = response
         response.encoding = "utf-8"
+        response.headers = {}
         response.status_code = 200
         response.headers = {"Content-Length": str(2 * 1024 * 1024 + 1)}
         response.__enter__.return_value = response
         response.encoding = "utf-8"
+        response.headers = {}
         get.return_value = response
         with self.assertRaises(LiveCaptureError):
             validate_hls_playlist("https://media.example/live/index.m3u8", {"media.example"})
@@ -50,11 +54,13 @@ class LiveCaptureTests(unittest.TestCase):
         response = MagicMock()
         response.__enter__.return_value = response
         response.encoding = "utf-8"
+        response.headers = {}
         response.status_code = 200
         response.headers = {}
         response.iter_content.return_value = [b"#EXTM3U", b"x" * (2 * 1024 * 1024 + 1)]
         response.__enter__.return_value = response
         response.encoding = "utf-8"
+        response.headers = {}
         get.return_value = response
         with self.assertRaises(LiveCaptureError):
             validate_hls_playlist("https://media.example/live/index.m3u8", {"media.example"})
@@ -78,6 +84,7 @@ class LiveCaptureTests(unittest.TestCase):
         response = MagicMock()
         response.__enter__.return_value = response
         response.encoding = "utf-8"
+        response.headers = {}
         response.status_code = 200
         response.content = PLAYLIST.encode()
         response.text = PLAYLIST.replace("segment-001.ts", "https://evil.example/segment.ts")
@@ -90,6 +97,7 @@ class LiveCaptureTests(unittest.TestCase):
         response = MagicMock()
         response.__enter__.return_value = response
         response.encoding = "utf-8"
+        response.headers = {}
         response.status_code = 200
         response.content = b"#EXTM3U"
         response.text = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nvariant.m3u8"
@@ -102,6 +110,7 @@ class LiveCaptureTests(unittest.TestCase):
         response = MagicMock()
         response.__enter__.return_value = response
         response.encoding = "utf-8"
+        response.headers = {}
         response.status_code = 302
         get.return_value = response
         with self.assertRaises(LiveCaptureError):
@@ -113,6 +122,7 @@ class LiveCaptureTests(unittest.TestCase):
         response = MagicMock()
         response.__enter__.return_value = response
         response.encoding = "utf-8"
+        response.headers = {}
         response.status_code = 200
         response.content = PLAYLIST.encode()
         response.text = PLAYLIST
@@ -140,6 +150,7 @@ class LiveCaptureTests(unittest.TestCase):
         response = MagicMock()
         response.__enter__.return_value = response
         response.encoding = "utf-8"
+        response.headers = {}
         response.status_code = 200
         response.content = PLAYLIST.encode()
         response.text = PLAYLIST
@@ -175,6 +186,7 @@ class LiveCaptureTests(unittest.TestCase):
         response = MagicMock()
         response.__enter__.return_value = response
         response.encoding = "utf-8"
+        response.headers = {}
         response.status_code = 200
         response.content = PLAYLIST.encode()
         response.text = PLAYLIST
@@ -203,6 +215,7 @@ class LiveCaptureTests(unittest.TestCase):
         response = MagicMock()
         response.__enter__.return_value = response
         response.encoding = "utf-8"
+        response.headers = {}
         response.status_code = 200
         response.content = PLAYLIST.encode()
         response.text = PLAYLIST
@@ -229,6 +242,7 @@ class LiveCaptureTests(unittest.TestCase):
         response = MagicMock()
         response.__enter__.return_value = response
         response.encoding = "utf-8"
+        response.headers = {}
         response.status_code = 200
         response.content = PLAYLIST.encode()
         response.text = PLAYLIST
@@ -255,6 +269,7 @@ class LiveCaptureTests(unittest.TestCase):
         response = MagicMock()
         response.__enter__.return_value = response
         response.encoding = "utf-8"
+        response.headers = {}
         response.status_code = 200
         response.content = PLAYLIST.encode()
         response.text = PLAYLIST
