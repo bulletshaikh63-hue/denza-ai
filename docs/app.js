@@ -1053,6 +1053,11 @@
     button.disabled = true;
     button.textContent = 'Saving…';
     try {
+      const rawJob = await ghRequest('/repos/' + state.settings.repo + '/contents/data/video-jobs/' + encodeURIComponent(jobId) + '.json?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+      const job = JSON.parse(b64DecodeUnicode(rawJob.content || ''));
+      if (job.job_id !== jobId || job.source_type !== 'topic_carousel' || job.status !== 'completed') {
+        throw new Error('Sirf completed carousel job ke slides review ho sakte hain.');
+      }
       const review = {
         job_id: jobId,
         slide_id: slideId,
