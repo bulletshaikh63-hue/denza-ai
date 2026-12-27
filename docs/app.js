@@ -1280,20 +1280,36 @@
             const manifestEntry = Object.keys(files).find(function (name) { return name.endsWith('manifest.json'); });
             if (!manifestEntry) throw new Error('manifest.json artifact mein nahi mila.');
             const manifest = JSON.parse(await files[manifestEntry].text());
-            const clips = Array.isArray(manifest.clips) ? manifest.clips : [];
-            previews = clips.map(function (clip) {
-              const videoName = Object.keys(files).find(function (name) { return name.endsWith('/' + clip.video) || name === clip.video; });
-              if (!videoName) return '<p class="job-meta">Preview missing: ' + esc(clip.video || clip.id) + '</p>';
-              const url = URL.createObjectURL(files[videoName]);
-              clipPreviewUrls.push(url);
-              const srtName = Object.keys(files).find(function (name) { return name.endsWith('/' + clip.captions) || name === clip.captions; });
-              const captionLink = srtName ? '<a class="btn btn-ghost btn-sm" href="' + urlForBlob(files[srtName]) + '" download="' + esc(clip.captions) + '">Captions SRT</a>' : '';
-              const card = '<article class="clip-review-card" data-clip-card><div class="clip-review-player"><video controls playsinline preload="metadata" src="' + url + '"></video></div><div class="clip-review-info"><strong>' + esc(clip.title || clip.id || 'Clip') + '</strong><span class="job-meta">' + esc(Number(clip.start).toFixed(1)) + 's – ' + esc(Number(clip.end).toFixed(1)) + 's · score ' + esc(clip.score) + '</span><span class="pill pill-review" data-clip-status>' + esc(clip.status || 'awaiting_human_review') + '</span><div class="clip-review-actions">' + captionLink + '<button type="button" class="btn btn-primary btn-sm" data-review-run="' + esc(run.id) + '" data-review-clip="' + esc(clip.id) + '" data-review-decision="approved">Approve</button><button type="button" class="btn btn-ghost btn-sm" data-review-run="' + esc(run.id) + '" data-review-clip="' + esc(clip.id) + '" data-review-decision="rejected">Reject</button></div></div></article>';
-              const wrapper = document.createElement('div');
-              wrapper.innerHTML = card;
-              wrapper.firstElementChild._clipData = clip;
-              return wrapper.firstElementChild.outerHTML;
-            }).join('');
+            const slides = Array.isArray(manifest.slides) ? manifest.slides : [];
+            if (slides.length) {
+              const slideFiles = Array.isArray(manifest.slide_files) ? manifest.slide_files : [];
+              previews = slides.map(function (slide, index) {
+                const filename = slideFiles[index] || ('slide-' + String(index + 1).padStart(2, '0') + '.png');
+                const imageName = Object.keys(files).find(function (name) { return name.endsWith('/' + filename) || name === filename; });
+                if (!imageName) return '<p class="job-meta">Slide preview missing: ' + esc(filename) + '</p>';
+                const imageUrl = URL.createObjectURL(files[imageName]);
+                clipPreviewUrls.push(imageUrl);
+                const slideId = 'slide-' + String(index + 1);
+                const jobId = queueRecord && queueRecord.job_id ? queueRecord.job_id : (jobMatch ? jobMatch[1] : '');
+                const card = '<article class="clip-review-card" data-carousel-slide><div class="clip-review-player"><img src="' + imageUrl + '" alt="' + esc(slide.heading || ('Slide ' + (index + 1))) + '" style="width:100%;height:auto;display:block" /></div><div class="clip-review-info"><strong>' + esc(slide.label || ('Slide ' + (index + 1))) + ' · ' + esc(slide.heading || '') + '</strong><span class="job-meta">' + esc(slide.body || '') + '</span><span class="pill pill-review" data-carousel-status>awaiting_human_review</span><div class="clip-review-actions"><button type="button" class="btn btn-primary btn-sm" data-carousel-review-job="' + esc(jobId) + '" data-carousel-review-slide="' + esc(slideId) + '" data-carousel-review-decision="approved">Approve</button><button type="button" class="btn btn-ghost btn-sm" data-carousel-review-job="' + esc(jobId) + '" data-carousel-review-slide="' + esc(slideId) + '" data-carousel-review-decision="rejected">Reject</button></div></div></article>';
+                return card;
+              }).join('');
+            } else {
+              const clips = Array.isArray(manifest.clips) ? manifest.clips : [];
+              previews = clips.map(function (clip) {
+                const videoName = Object.keys(files).find(function (name) { return name.endsWith('/' + clip.video) || name === clip.video; });
+                if (!videoName) return '<p class="job-meta">Preview missing: ' + esc(clip.video || clip.id) + '</p>';
+                const url = URL.createObjectURL(files[videoName]);
+                clipPreviewUrls.push(url);
+                const srtName = Object.keys(files).find(function (name) { return name.endsWith('/' + clip.captions) || name === clip.captions; });
+                const captionLink = srtName ? '<a class="btn btn-ghost btn-sm" href="' + urlForBlob(files[srtName]) + '" download="' + esc(clip.captions) + '">Captions SRT</a>' : '';
+                const card = '<article class="clip-review-card" data-clip-card><div class="clip-review-player"><video controls playsinline preload="metadata" src="' + url + '"></video></div><div class="clip-review-info"><strong>' + esc(clip.title || clip.id || 'Clip') + '</strong><span class="job-meta">' + esc(Number(clip.start).toFixed(1)) + 's – ' + esc(Number(clip.end).toFixed(1)) + 's · score ' + esc(clip.score) + '</span><span class="pill pill-review" data-clip-status>' + esc(clip.status || 'awaiting_human_review') + '</span><div class="clip-review-actions">' + captionLink + '<button type="button" class="btn btn-primary btn-sm" data-review-run="' + esc(run.id) + '" data-review-clip="' + esc(clip.id) + '" data-review-decision="approved">Approve</button><button type="button" class="btn btn-ghost btn-sm" data-review-run="' + esc(run.id) + '" data-review-clip="' + esc(clip.id) + '" data-review-decision="rejected">Reject</button></div></div></article>';
+                const wrapper = document.createElement('div');
+                wrapper.innerHTML = card;
+                wrapper.firstElementChild._clipData = clip;
+                return wrapper.firstElementChild.outerHTML;
+              }).join('');
+            }
             // Reattach clip data after HTML rendering below.
           } catch (previewError) {
             previews = '<p class="job-meta">Inline preview unavailable: ' + esc(previewError.message) + '. Download ZIP se review kar sakte ho.</p>';
