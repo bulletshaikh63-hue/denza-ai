@@ -39,3 +39,8 @@ limits apply.
 ## Inline clip review
 
 After a successful worker run, the Clips Library downloads the authenticated Actions artifact in-browser, reads its ZIP directory (stored/deflate entries), loads `manifest.json`, and previews each MP4 in an individual player. SRT sidecars can be downloaded from each card. Approve/Reject writes a separate JSON decision under `data/clip-reviews/` on the configured branch. These decisions are review metadata only: they do not publish clips or alter the worker manifest. The browser needs support for the `DecompressionStream('deflate-raw')` API; if unavailable, use Download ZIP and review locally.
+
+
+## Smart face reframing
+
+Vertical export samples frames across each selected clip with OpenCV's bundled Haar face detector, follows the largest detected face with a time-interpolated FFmpeg crop, and keeps the subject near the center of the 9:16 frame. If OpenCV is unavailable, no face is detected, or the source is already too narrow for a horizontal crop, export falls back to the existing center-crop pipeline. This is lightweight face detection, not identity recognition or multi-person tracking.
