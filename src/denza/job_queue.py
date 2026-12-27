@@ -77,3 +77,39 @@ def update_job_record(job_id: str, status: str, repository: str, token: str,
         except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
             raise VideoJobRecordError(f"GitHub job record update failed: {exc}") from exc
     raise VideoJobRecordError("Job record changed repeatedly; retry the status update.")
+
+
+def validate_job_source(job_id: str, source_url: str, repository: str, token: str,
+                        branch: str = "main", source_field: str = "source_url") -> dict:
+    """Ensure a worker dispatch uses the exact source stored in its queue record."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", job_id or ""):
+        raise VideoJobRecordError("Invalid job ID.")
+    if source_field not in {"source_url", "stream_url"}:
+        raise VideoJobRecordError("Invalid source field.")
+    if not source_url or not token:
+        raise VideoJobRecordError("Source URL and GITHUB_TOKEN are required.")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository or ""):
+        raise VideoJobRecordError("Invalid GitHub repository.")
+    path = "data/video-jobs/" + job_id + ".json"
+    url = "https://api.github.com/repos/" + repository + "/contents/" + quote(path, safe="/")
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": "Bearer " + token,
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    try:
+        response = requests.get(url, headers=headers, params={"ref": branch}, timeout=20)
+        if response.status_code != 200:
+            raise VideoJobRecordError(f"Could not read queued job record (HTTP {response.status_code}).")
+        payload = response.json()
+        raw = base64.b64decode(payload.get("content", "").replace("\\n", ""))
+        record = json.loads(raw.decode("utf-8"))
+    except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
+        raise VideoJobRecordError(f"GitHub job source validation failed: {exc}") from exc
+    if record.get("job_id") != job_id:
+        raise VideoJobRecordError("Job record ID does not match.")
+    if record.get("status") != "running":
+        raise VideoJobRecordError("Job must be running before source validation.")
+    if record.get(source_field) != source_url:
+        raise VideoJobRecordError("Dispatched source does not match the persistent job record.")
+    return record
