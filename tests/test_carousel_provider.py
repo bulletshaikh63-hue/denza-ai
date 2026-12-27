@@ -39,7 +39,7 @@ class GenerateCarouselDraftTests(unittest.TestCase):
         def provider(*args, **kwargs):
             calls.append(True)
             return {"slides": self.slides}, "gemini"
-        for topic in (None, 123, "", " " * 3, "x" * 501, "bad\\x00topic"):
+        for topic in (None, 123, "", " " * 3, "x" * 501, "bad\x00topic"):
             with self.subTest(topic=repr(topic)):
                 with self.assertRaises(CarouselDraftError):
                     generate_carousel_draft(topic, provider_call=provider)
