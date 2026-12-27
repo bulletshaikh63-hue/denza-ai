@@ -80,7 +80,8 @@ def update_job_record(job_id: str, status: str, repository: str, token: str,
 
 
 def validate_job_source(job_id: str, source_url: str, repository: str, token: str,
-                        branch: str = "main", source_field: str = "source_url") -> dict:
+                        branch: str = "main", source_field: str = "source_url",
+                        resume_run_id: str = "") -> dict:
     """Ensure a worker dispatch uses the exact source stored in its queue record."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", job_id or ""):
         raise VideoJobRecordError("Invalid job ID.")
@@ -118,6 +119,10 @@ def validate_job_source(job_id: str, source_url: str, repository: str, token: st
     is_live_job = source_type == "authorized_hls_live"
     if (source_field == "stream_url") != is_live_job:
         raise VideoJobRecordError("Worker type does not match the persistent job record.")
+    if resume_run_id and (not is_live_job or not re.fullmatch(r"\\d+", str(resume_run_id))):
+        raise VideoJobRecordError("Invalid live resume run ID.")
+    if str(record.get("resume_run_id") or "") != str(resume_run_id or ""):
+        raise VideoJobRecordError("Dispatched resume run does not match the persistent job record.")
     if record.get(source_field) != source_url:
         raise VideoJobRecordError("Dispatched source does not match the persistent job record.")
     return record
