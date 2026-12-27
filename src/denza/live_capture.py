@@ -125,9 +125,8 @@ def capture_hls_segments(url: str, destination_dir: str | Path, duration_seconds
         try:
             result = subprocess.run(command, capture_output=True, text=True,
                                     timeout=duration_seconds + 120, check=False)
-            if result.returncode == 0:
-                break
-            last_error = (result.stderr or "FFmpeg exited unsuccessfully.")[-1200:]
+            if result.returncode != 0:
+                last_error = (result.stderr or "FFmpeg exited unsuccessfully.")[-1200:]
         except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
             last_error = str(exc)
         # A transient failure is retried only when no usable segment exists.
