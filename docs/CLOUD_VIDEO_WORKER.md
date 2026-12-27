@@ -69,3 +69,8 @@ Live capture retains the captured source MP4 and generated review clips in a 14-
 ### Interrupted stream recovery
 
 If the live source disconnects or FFmpeg exits non-zero after writing one or more valid MP4 segments, Denza preserves and processes those completed segments rather than discarding the whole capture. A failure before any usable segment is produced still marks the job failed.
+
+
+### Job progress states and retries
+
+The persistent queue exposes `queued`, `running`, `capturing`, `processing`, `completed` and `failed`. The dashboard shows queued records before a workflow run appears, then the current capture or processing state. FFmpeg capture retries up to two times with bounded exponential backoff when a transient failure occurs before any usable segment is written. If the source disconnects after producing valid segments, those segments are retained and processed rather than discarded.
