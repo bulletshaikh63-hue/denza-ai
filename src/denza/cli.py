@@ -44,6 +44,7 @@ def main(argv=None):
 
     p_live_process = sub.add_parser("run-live-processing", help="Capture HLS and process completed segments while capture continues")
     p_live_process.add_argument("--url", required=True)
+    p_live_process.add_argument("--job-id", default="")
     p_live_process.add_argument("--input-dir", default="worker-input/live-segments")
     p_live_process.add_argument("--output", default="output/clips")
     p_live_process.add_argument("--seconds", type=int, default=300)
@@ -106,7 +107,14 @@ def main(argv=None):
         from .long_video import LongVideoError, finalize_incremental_live_manifest, process_live_segment_incremental
         processed = []
         failures = []
+        processing_status_updated = False
         def process_one(path):
+            nonlocal processing_status_updated
+            if args.job_id and not processing_status_updated:
+                from .job_queue import update_job_record
+                update_job_record(args.job_id, "processing", os.environ.get("GITHUB_REPOSITORY", ""),
+                    os.environ.get("GITHUB_TOKEN", ""), os.environ.get("GITHUB_REF_NAME", "main"))
+                processing_status_updated = True
             index = len(processed) + len(failures)
             try:
                 item = process_live_segment_incremental(path, args.output, index,
