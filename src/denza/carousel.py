@@ -38,7 +38,7 @@ def fallback_carousel(topic, summary, language):
     if language == "english":
         lines = [
             ("THE IDEA", topic, "A quick, source-aware overview of the topic.", "Start with the core idea."),
-            ("CONTEXT", "What is happening?", _clean(summary, 260) or "The available source provides limited detail. Check the original context.", "Context matters."),
+            ("CONTEXT", "What is happening?", "The source provides context for this topic. Check the original page for exact scope and details.", "Context matters."),
             ("POINT 01", "The first key point", "Separate what the source states from what remains uncertain.", "Check the evidence."),
             ("POINT 02", "What to consider", "Look for the conditions, limits and audience this information applies to.", "Avoid overgeneralising."),
             ("PRACTICAL", "How to assess it", "Compare the claim with primary documentation before making a decision.", "Verify before acting."),
@@ -47,7 +47,7 @@ def fallback_carousel(topic, summary, language):
     else:
         lines = [
             ("CORE IDEA", topic, "Is topic ko simple aur source-aware tareeke se samajhte hain.", "Pehle main idea samjho."),
-            ("CONTEXT", "Kya samajhna zaroori hai?", _clean(summary, 260) or "Available source mein details limited hain. Original context check karo.", "Context important hai."),
+            ("CONTEXT", "Kya samajhna zaroori hai?", "Source mein is topic ka context diya gaya hai. Exact scope aur details original page par verify karo.", "Context important hai."),
             ("POINT 01", "Pehli important baat", "Source kya kehta hai aur kya abhi confirm nahi hai, dono alag rakho.", "Evidence check karo."),
             ("POINT 02", "Kin baaton par dhyan dein?", "Is information ki conditions, limits aur audience samajhna zaroori hai.", "Har claim sab par apply nahi hota."),
             ("PRACTICAL", "Kaise verify karein?", "Decision se pehle primary documentation aur original source compare karo.", "Verify karke hi aage badho."),
