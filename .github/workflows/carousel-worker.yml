@@ -67,6 +67,9 @@ jobs:
           TOPIC: ${{ inputs.topic }}
           SOURCE_URL: ${{ inputs.source_url }}
           SOURCE_SUMMARY: ${{ inputs.source_summary }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
         run: |
           python -m denza.cli create-carousel --topic "$TOPIC" --source-url "$SOURCE_URL" --source-summary "$SOURCE_SUMMARY" --output output/carousel
       - name: Upload carousel review artifact
