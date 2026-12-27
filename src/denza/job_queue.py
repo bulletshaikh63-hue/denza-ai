@@ -102,7 +102,7 @@ def validate_job_source(job_id: str, source_url: str, repository: str, token: st
         if response.status_code != 200:
             raise VideoJobRecordError(f"Could not read queued job record (HTTP {response.status_code}).")
         payload = response.json()
-        raw = base64.b64decode(payload.get("content", "").replace("\\n", ""))
+        raw = base64.b64decode(payload.get("content", "").replace("\n", ""))
         record = json.loads(raw.decode("utf-8"))
     except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
         raise VideoJobRecordError(f"GitHub job source validation failed: {exc}") from exc
