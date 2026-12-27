@@ -137,7 +137,7 @@ async function main() {
     assert.equal(await page.locator('#clips-public-consent').isChecked(), false);
     await page.locator('#clips-video-url').fill('https://github.com/owner/denza-ai/releases/download/v1/source.mp4');
     await page.locator('#clips-run-btn').click();
-    await page.waitForFunction(() => document.querySelector('#clips-feedback')?.textContent.includes('public GitHub Release') || document.querySelector('#clips-feedback')?.textContent.includes('GitHub Release asset'));
+    await page.waitForFunction(() => document.querySelector('#clips-feedback')?.textContent.includes('repository ki public/private visibility'));
     assert.equal(githubWrites.length, writesBeforePrivacyCheck, 'privacy gate must block all GitHub writes before consent');
 
     console.log('PASS: profile save/reload/dispatch + public source-video consent gate blocks upload/queue without consent');
