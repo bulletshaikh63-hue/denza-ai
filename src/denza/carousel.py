@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 import re
-import textwrap
 import zipfile
 from pathlib import Path
 from urllib.parse import urlparse
@@ -39,7 +38,7 @@ def fallback_carousel(topic, summary, language):
     if language == "english":
         lines = [
             ("THE IDEA", topic, "A quick, source-aware overview of the topic.", "Start with the core idea."),
-            ("CONTEXT", "What is happening?", summary or "The available source provides limited detail. Check the original context.", "Context matters."),
+            ("CONTEXT", "What is happening?", _clean(summary, 260) or "The available source provides limited detail. Check the original context.", "Context matters."),
             ("POINT 01", "The first key point", "Separate what the source states from what remains uncertain.", "Check the evidence."),
             ("POINT 02", "What to consider", "Look for the conditions, limits and audience this information applies to.", "Avoid overgeneralising."),
             ("PRACTICAL", "How to assess it", "Compare the claim with primary documentation before making a decision.", "Verify before acting."),
@@ -48,7 +47,7 @@ def fallback_carousel(topic, summary, language):
     else:
         lines = [
             ("CORE IDEA", topic, "Is topic ko simple aur source-aware tareeke se samajhte hain.", "Pehle main idea samjho."),
-            ("CONTEXT", "Kya samajhna zaroori hai?", summary or "Available source mein details limited hain. Original context check karo.", "Context important hai."),
+            ("CONTEXT", "Kya samajhna zaroori hai?", _clean(summary, 260) or "Available source mein details limited hain. Original context check karo.", "Context important hai."),
             ("POINT 01", "Pehli important baat", "Source kya kehta hai aur kya abhi confirm nahi hai, dono alag rakho.", "Evidence check karo."),
             ("POINT 02", "Kin baaton par dhyan dein?", "Is information ki conditions, limits aur audience samajhna zaroori hai.", "Har claim sab par apply nahi hota."),
             ("PRACTICAL", "Kaise verify karein?", "Decision se pehle primary documentation aur original source compare karo.", "Verify karke hi aage badho."),
@@ -142,11 +141,6 @@ def render_slide(index, slide, title, brand, out_path):
     if slide.get("takeaway"):
         draw.rounded_rectangle((110, 1030, 970, 1180), radius=24, fill=bg)
         take_font = _font(30, True)
-        for line in _wrap(draw, slide["takeaway"], take_font, 770)[:3]:
-            draw.text((145, 1060), line, font=take_font, fill=accent)
-            y = 1060
-            # Keep line placement independent from body text.
-            break
         take_lines = _wrap(draw, slide["takeaway"], take_font, 770)[:3]
         for i, line in enumerate(take_lines):
             draw.text((145, 1060 + i * 40), line, font=take_font, fill=accent)
