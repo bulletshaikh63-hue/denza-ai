@@ -26,6 +26,7 @@ def render_reel(script: dict, topic_info: dict, brain: dict, out_dir: Path) -> d
     rate = brain.get("voice_rate", "+8%")
 
     segment_files = []
+    media_credits = []
     global_cues = []
     offset = 0.0
 
@@ -41,7 +42,8 @@ def render_reel(script: dict, topic_info: dict, brain: dict, out_dir: Path) -> d
             global_cues.append((offset + s, min(offset + seg_dur, offset + e), label))
         offset += seg_dur
 
-        media_path, kind = resolve_scene_visual(scene, idx, topic_info, brain, seg_dir / "media", width, height)
+        media_path, kind, attribution = resolve_scene_visual(scene, idx, topic_info, brain, seg_dir / "media", width, height)
+        media_credits.append({"scene": idx + 1, "kind": kind, "query": scene.get("visual_query") or scene.get("on_screen", ""), "attribution": attribution})
         seg_mp4 = seg_dir / f"seg_{idx:02d}.mp4"
 
         if kind == "video":
@@ -104,14 +106,36 @@ def render_reel(script: dict, topic_info: dict, brain: dict, out_dir: Path) -> d
 
     ass_filter_path = str(ass_path.resolve()).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
     final_mp4 = out_dir / "reel.mp4"
+    music_path = Path(brain.get("background_music_path") or "assets/music/overdrive-signal-lost.mp3")
+    has_music = music_path.is_file()
+    if brain.get("require_background_music", True) and not has_music:
+        raise RuntimeError(
+            f"Background music asset missing: {music_path}. "
+            "The cloud workflow must download the licensed CC0 music asset before rendering."
+        )
+
     final_cmd = [
         "ffmpeg", "-y", "-v", "error",
         "-f", "concat", "-safe", "0", "-i", str(concat_file),
-        "-vf", f"ass='{ass_filter_path}'",
-        "-af", "loudnorm=I=-16:TP=-1.5:LRA=11",
+    ]
+    if has_music:
+        final_cmd += [
+            "-stream_loop", "-1", "-i", str(music_path),
+            "-filter_complex",
+            "[0:a]volume=1.0[voice];"
+            "[1:a]volume=0.13,afade=t=in:st=0:d=1.2[bgm];"
+            "[voice][bgm]amix=inputs=2:duration=first:dropout_transition=2,"
+            "loudnorm=I=-16:TP=-1.5:LRA=11[aout]",
+            "-map", "0:v:0", "-map", "[aout]",
+        ]
+    else:
+        final_cmd += ["-vf", f"ass='{ass_filter_path}'", "-af", "loudnorm=I=-16:TP=-1.5:LRA=11"]
+    if has_music:
+        final_cmd += ["-vf", f"ass='{ass_filter_path}'"]
+    final_cmd += [
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "24",
         "-pix_fmt", "yuv420p", "-r", "30",
-        "-c:a", "aac", "-b:a", "128k", "-ar", "48000",
+        "-c:a", "aac", "-b:a", "160k", "-ar", "48000",
         "-movflags", "+faststart",
         str(final_mp4),
     ]
@@ -124,10 +148,15 @@ def render_reel(script: dict, topic_info: dict, brain: dict, out_dir: Path) -> d
         timeout=60,
     )
     duration = round(media_duration(final_mp4), 2)
+    credits_path = out_dir / "media_credits.json"
+    credits_path.write_text(__import__("json").dumps({"visuals": media_credits, "background_music": {"title": "Overdrive Signal Lost", "artist": "AERIS MUSIC", "license": "CC0 1.0", "source": "https://github.com/farmmer938-lgtm/aeris-cc0-music"} if has_music else None}, ensure_ascii=False, indent=2), encoding="utf-8")
     return {
         "video_path": str(final_mp4),
         "cover_path": str(cover),
         "duration_sec": duration,
         "resolution": f"{width}x{height}",
         "size_mb": round(final_mp4.stat().st_size / (1024 * 1024), 2),
+        "background_music": has_music,
+        "media_credits_path": str(credits_path),
+        "visual_coverage": round(sum(1 for item in media_credits if item["kind"] in ("video", "image")) / max(1, len(media_credits)), 2),
     }
