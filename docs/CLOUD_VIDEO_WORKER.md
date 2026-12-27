@@ -64,3 +64,8 @@ The separate **Denza Authorized Live Stream Capture** workflow accepts a publicl
 Before use, add a repository Actions variable named `DENZA_LIVE_ALLOWED_HOSTS` containing the exact permitted hostname(s), comma-separated (for example, `media.example`). No host is trusted by default. The initial playlist must be HTTPS, must not redirect, and must be a media playlist rather than a master playlist. Segment and key references must stay on the same allow-listed host. FFmpeg writes one-minute MP4 chunks; clip selection ranks candidates across all chunks and caps the final review set at five. FFmpeg is restricted to network protocols and capture time is capped at 15 minutes. DRM-protected streams, authentication/cookie workflows, master playlists, private/unlisted hostnames and arbitrary network destinations are intentionally unsupported. Only capture streams you own or are authorized to record.
 
 Live capture retains the captured source MP4 and generated review clips in a 14-day GitHub Actions artifact. The source may contain third-party material; keep repository visibility and artifact access in mind. The workflow does not publish or distribute captured content.
+
+
+### Interrupted stream recovery
+
+If the live source disconnects or FFmpeg exits non-zero after writing one or more valid MP4 segments, Denza preserves and processes those completed segments rather than discarding the whole capture. A failure before any usable segment is produced still marks the job failed.
