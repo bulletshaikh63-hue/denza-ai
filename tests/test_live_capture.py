@@ -117,6 +117,31 @@ class LiveCaptureTests(unittest.TestCase):
         self.assertEqual(command[command.index("-segment_time") + 1], "60")
         self.assertIn("segment", command)
 
+    @patch("denza.live_capture.time.sleep")
+    @patch("denza.live_capture.subprocess.run")
+    @patch("denza.live_capture.requests.get")
+    def test_retries_transient_capture_failure_before_any_segment(self, get, run, sleep):
+        response = MagicMock()
+        response.status_code = 200
+        response.content = PLAYLIST.encode()
+        response.text = PLAYLIST
+        get.return_value = response
+
+        def fake_run(command, **kwargs):
+            if run.call_count == 1:
+                return MagicMock(returncode=1, stderr="temporary network reset")
+            Path(command[-1].replace("%03d", "000")).write_bytes(b"recovered-segment")
+            return MagicMock(returncode=0, stderr="")
+        run.side_effect = fake_run
+        with TemporaryDirectory() as tmp:
+            files = capture_hls_segments(
+                "https://media.example/live/index.m3u8", Path(tmp) / "segments",
+                duration_seconds=120, segment_seconds=60, allowed_hosts={"media.example"})
+            self.assertEqual(len(files), 1)
+            self.assertEqual(files[0].read_bytes(), b"recovered-segment")
+        self.assertEqual(run.call_count, 2)
+        sleep.assert_called_once_with(1)
+
     @patch("denza.live_capture.subprocess.run")
     @patch("denza.live_capture.requests.get")
     def test_preserves_completed_segments_when_live_source_disconnects(self, get, run):
