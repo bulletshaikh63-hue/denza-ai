@@ -30,8 +30,10 @@ manifest = create_long_video_clips(
 
 Each output folder contains `clip_NN.mp4`, matching `clip_NN.srt` sidecars,
 and `manifest.json`. Clips are marked `awaiting_human_review`; the manifest
-sets `approval_required=true` and `published=false`. This first milestone is a
-local processing engine, not yet a dashboard upload UI or cloud worker integration.
+sets `approval_required=true` and `published=false`. This module remains the
+local processing engine. Dashboard upload, cloud worker orchestration, Clips
+Library review handoff, and authorized live HLS capture are documented in
+`CLOUD_VIDEO_WORKER.md`. These integrations do not bypass human approval.
 
 ## Limits
 
