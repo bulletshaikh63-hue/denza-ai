@@ -9,7 +9,6 @@ from .autopilot import instagram_autopilot_eligible
 from .scheduled_queue import due_scheduled_jobs
 from .media_store import job_media_path, media_vault_root, store_job_media
 from .agent import choose_topic, produce_script
-from .team import produce_team_script
 from .team_runtime import run_team_for_script
 from .qc import evaluate_script, sanitize_script
 from .render import render_reel
@@ -38,7 +37,6 @@ BRAIN_DEFAULTS = {
     "auto_post_youtube": False,
     "youtube_privacy": "private",
     "auto_post_instagram": False,
-    "team_mode_enabled": False,
 }
 
 
@@ -232,10 +230,6 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
                 ]}
                 attempts = 0
         else:
-            team_review = None
-        if brain.get("team_mode_enabled") is True:
-            script, provider, qc, attempts, team_review = produce_team_script(topic_info, brain, history)
-        else:
             script, provider, qc, attempts = produce_script(topic_info, brain, history)
 
         job = {
@@ -250,7 +244,6 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
             "video_url": "",
             "thumbnail": "",
             "publish_results": [],
-            "team_review": team_review,
         }
 
         if not qc["passed"]:
