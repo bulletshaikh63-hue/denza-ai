@@ -1611,8 +1611,8 @@
       setFeedback('clips-carousel-feedback', 'Valid HTTPS source URL enter karo.', 'err');
       return;
     }
-    if (!topic || topic.length > 180 || parsed.protocol !== 'https:' || parsed.username || parsed.password) {
-      setFeedback('clips-carousel-feedback', 'Topic aur credential-free HTTPS source URL required hain.', 'err');
+    if (!topic || topic.length > 180 || !sourceSummary || sourceSummary.length > 1800 || parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+      setFeedback('clips-carousel-feedback', 'Topic, verified source summary (max 1800 chars) aur credential-free HTTPS URL required hain.', 'err');
       return;
     }
     const btn = $('clips-carousel-btn');
