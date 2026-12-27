@@ -173,6 +173,14 @@ def create_carousel(topic, brain, output_dir, source_url="", source_summary=""):
     }
     raw, provider = complete_json(SYSTEM_PROMPT, json.dumps(user_payload, ensure_ascii=False), temperature=0.35, max_tokens=2200)
     carousel = normalize_carousel(raw, topic, source_summary, language)
+    slide_text = " ".join(
+        str(slide.get(key, "")) for slide in carousel["slides"]
+        for key in ("label", "heading", "body", "takeaway")
+    ).lower()
+    banned = [str(word).strip().lower() for word in (brain.get("banned_words") or []) if str(word).strip()]
+    if any(word in slide_text for word in banned):
+        carousel = fallback_carousel(topic, source_summary, language)
+        provider = "fallback_safety"
     out_dir = Path(output_dir)
     slides_dir = out_dir / "slides"
     slides_dir.mkdir(parents=True, exist_ok=True)
