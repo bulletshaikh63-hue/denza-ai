@@ -1067,7 +1067,7 @@
       }
       const rows = await Promise.all(runs.map(async function (run) {
         const displayName = run.display_title || run.name || 'Long video processing';
-        const jobMatch = String(displayName).match(/Denza video ([A-Za-z0-9_-]+)/i);
+        const jobMatch = String(displayName).match(/(?:Denza video|Denza live capture) ([A-Za-z0-9_-]+)/i);
         let queueHint = '';
         if (jobMatch) {
           try {
