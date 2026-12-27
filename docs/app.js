@@ -1507,6 +1507,7 @@
       if (state.verified) {
         loadLiveData(true);
         loadRuns();
+        loadPageProfiles(state.activePageId);
       }
     }
 
