@@ -63,7 +63,7 @@ def validate_profile(data: dict) -> dict:
         "caption_position": {"top", "middle", "lower_third"},
     }
     for key, allowed in enums.items():
-        if result[key] not in allowed:
+        if not isinstance(result[key], str) or result[key] not in allowed:
             raise ValueError(f"{key} must be one of: {', '.join(sorted(allowed))}")
     color = result["caption_color"]
     if not isinstance(color, str) or not re.fullmatch(r"#[0-9A-Fa-f]{6}", color):
