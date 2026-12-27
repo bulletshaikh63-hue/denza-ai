@@ -32,5 +32,8 @@
   "auto_post_instagram": true,
   "visual_style": "auto",
   "caption_footer": "",
-  "max_videos_per_run": 2
+  "max_videos_per_run": 2,
+  "require_background_music": true,
+  "background_music_path": "assets/music/overdrive-signal-lost.mp3",
+  "max_graphic_scenes": 0
 }
