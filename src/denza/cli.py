@@ -42,6 +42,15 @@ def main(argv=None):
     p_live_segments.add_argument("--seconds", type=int, default=300)
     p_live_segments.add_argument("--segment-seconds", type=int, default=60)
 
+    p_live_process = sub.add_parser("run-live-processing", help="Capture HLS and process completed segments while capture continues")
+    p_live_process.add_argument("--url", required=True)
+    p_live_process.add_argument("--input-dir", default="worker-input/live-segments")
+    p_live_process.add_argument("--output", default="output/clips")
+    p_live_process.add_argument("--seconds", type=int, default=300)
+    p_live_process.add_argument("--segment-seconds", type=int, default=60)
+    p_live_process.add_argument("--max-clips", type=int, default=5)
+    p_live_process.add_argument("--language", default="")
+
     p_process_segments = sub.add_parser("process-live-segments", help="Rank clips across rolling live segments")
     p_process_segments.add_argument("--input-dir", default="worker-input/live-segments")
     p_process_segments.add_argument("--output", default="output/clips")
@@ -92,6 +101,31 @@ def main(argv=None):
             print(f"Live capture failed: {exc}", file=sys.stderr)
             sys.exit(1)
         print(str(result))
+    elif args.cmd == "run-live-processing":
+        from .live_capture import capture_hls_segments_incremental
+        from .long_video import LongVideoError, finalize_incremental_live_manifest, process_live_segment_incremental
+        processed = []
+        failures = []
+        def process_one(path):
+            index = len(processed) + len(failures)
+            try:
+                item = process_live_segment_incremental(path, args.output, index,
+                    language=args.language or None)
+                processed.append(item)
+                print(f"Processed live segment {path.name}", flush=True)
+            except LongVideoError as exc:
+                failures.append({"segment": path.name, "error": str(exc)})
+                print(f"Skipped live segment {path.name}: {exc}", file=sys.stderr, flush=True)
+        try:
+            files = capture_hls_segments_incremental(args.url, args.input_dir,
+                args.seconds, args.segment_seconds, on_segment=process_one)
+            result = finalize_incremental_live_manifest(processed, args.output, args.max_clips)
+            result["capture_segments"] = len(files)
+            result["segment_processing_failures"] = failures
+        except Exception as exc:
+            print(f"Incremental live processing failed: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     elif args.cmd == "capture-live-segments":
         from .live_capture import capture_hls_segments
         try:
