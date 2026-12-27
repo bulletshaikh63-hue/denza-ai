@@ -1,6 +1,7 @@
 """Bounded capture of authorized, publicly reachable HLS live streams."""
 from __future__ import annotations
 
+import ipaddress
 import os
 import re
 import subprocess
@@ -19,7 +20,13 @@ class LiveCaptureError(RuntimeError):
 
 
 def _allowed_host(host: str, allowlist: set[str]) -> bool:
-    return bool(host and host in allowlist and not host.replace(".", "").isdigit())
+    if not host or host not in allowlist or host == "localhost" or host.endswith((".local", ".internal")):
+        return False
+    try:
+        ipaddress.ip_address(host)
+        return False
+    except ValueError:
+        return "." in host
 
 
 def validate_hls_playlist(url: str, allowed_hosts: set[str] | None = None) -> tuple[str, str]:
