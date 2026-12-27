@@ -48,4 +48,9 @@ Vertical export samples frames across each selected clip with OpenCV's bundled H
 
 ## Quiet-edge trimming
 
-Before captioning/export, each selected clip trims quiet leading/trailing margins using the transcription/VAD segment boundaries, retaining a short 250 ms speech lead/tail. Very short results are left unchanged. This avoids changing timestamps inside the clip, so SRT captions remain synchronized. Internal pauses are not removed in this version.
+Before captioning/export, each selected clip trims quiet leading/trailing margins using the transcription/VAD segment boundaries, retaining a short 250 ms speech lead/tail. Very short results are left unchanged. This keeps subtitle timestamps aligned. Internal pauses are also detected with FFmpeg silencedetect; video and audio are trimmed to the same retained intervals, concatenated, and SRT timestamps are remapped to the shortened timeline. If no audio stream is available, the worker safely falls back to the uncut clip.
+
+
+## Internal silence removal
+
+The worker detects pauses of at least 650 ms below -35 dB, builds the non-silent interval list, and applies matching video trim/setpts and audio atrim/asetpts chains before concatenation. Captions are split across retained speech intervals and retimed to the concatenated timeline. Short kept fragments are discarded; if detection fails or the source has no audio, the original clip timing is preserved. These defaults are conservative and can be tuned in the Python worker.
