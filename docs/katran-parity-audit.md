@@ -17,18 +17,20 @@ This compares public SoloDac/Katran product and documentation claims against cod
 
 | Capability | DENZA evidence in this repository | Status |
 |---|---|---|
-| Completed authorized recording ingestion | Local file, owner/account match, completion and literal authorization checks; source SHA-256 recheck | Implemented with tests |
-| Recording persistence | Account-scoped filesystem vault, streaming put/materialize, SQLite reference registry and integrity checks | Draft PR #25 CI passed; persistent-volume deployment and real account integration remain unverified |
-| Media failure-path hardening | PR #26 closes temporary descriptors on source-open failures; PR #27 validates byte-limit configuration | PR #26 and #27 CI passed; both remain draft |
-| Live-stream clipping while stream runs | No live capture or live stream ingest implementation verified; current Katran page's long-video clipping claim is distinct | Not implemented |
-| Reference-reel analysis | PR #29 analyzes user-supplied metadata/transcript only, requires literal authorization and produces an original brief; no frame-level video analysis or URL fetching | Draft implementation; CI pending |
-| Topic-to-carousel | PR #28 creates bounded, editable, approval-required text slides through an injected provider; no image design/rendering or UI integration | Draft implementation; CI pending |
-| Own-footage auto-edit | Renderer, transcript/clip foundations exist; complete user workflow and real provider integration not verified | Partial |
-| Per-page style brain | Page-brain foundation exists; end-to-end isolation and UI coverage not fully verified | Partial |
-| Approval-first publishing | Approval and scheduling foundations exist; live platform integration not verified | Partial |
-| Niche/competitor trend research | No complete authorized live research pipeline verified | Not complete |
-| Analytics feedback | No complete connected-account analytics loop verified | Not complete |
-| DM/comment workflows | Draft-only engagement foundations; live authenticated delivery not verified | Partial |
+| Completed authorized recording ingestion | Local-file ownership, completion and literal authorization checks; SHA-256 source identity | Implemented with tests |
+| Private recording persistence | Account-scoped streaming vault, verified restore, SQLite recording references | Draft PR #25; CI passed, persistent-volume deployment and real authenticated session integration remain unverified |
+| Storage hardening | PR #26 closes temporary descriptors on open failures; PR #27 validates size-limit configuration | CI passed; draft, not merged |
+| Reference-reel analysis | PR #29 accepts user-supplied metadata/transcript, requires authorization and returns an original brief | Draft; no video download, frame analysis or source-platform integration |
+| Topic-to-carousel | PR #28/#33 provider-backed editable slide copy; PR #32 PNG/ZIP export | Draft; no topic research, licensed-photo retrieval, carousel QC or dashboard integration |
+| Per-page style brain | PR #30 adds page-isolated settings; PR #31 applies aspect ratio and caption font/color/size/position; PR #34 applies cut-style duration windows to authorized recording clips | Draft; no dashboard page selector; music volume is stored but not yet applied |
+| Batch media ingestion | PR #36 streams 1–20 owner-authorized local files to private vault with per-file outcomes | Draft; no mobile upload UI or upload-first/page-later board |
+| Live-stream clipping while stream runs | No live stream ingest/capture implementation verified; only completed owner-authorized local recordings are accepted | Not implemented |
+| Voiceover-only 16:9 YouTube workflow | Existing voice/TTS and rendering pieces; no complete voiceover-input-to-16:9 workflow verified | Partial |
+| Own-footage auto-edit | Transcript/clip ranking and approval-gated local rendering foundations | Partial; provider and UI workflow not end-to-end |
+| Approval-first publishing | Approval and scheduling foundations plus OAuth/session building blocks | Partial; live provider login, consent UI, real account tests and production publishing not verified |
+| Niche/competitor trend research | No complete authorized live trend-data pipeline verified | Not complete |
+| Analytics feedback | PR #35 stores page-isolated metrics and keeps live API data separate from sample data | Draft; no connected analytics API adapter or dashboard |
+| DM/comment workflows | Draft-only engagement foundations | Partial; no live authenticated delivery |
 
 ## Verification rules
 
@@ -76,3 +78,26 @@ Priority order:
 5. Keep live-stream ingestion limited to recordings supplied by the owner or authorized platform exports; do not add unauthorized capture or private-feed access.
 
 Rechecked public sources: https://katran.solodac.com/ ; https://katran.solodac.com/privacy ; https://katran.solodac.com/docs .
+
+
+## Re-audit update (2026-12-27, current official pages rechecked)
+
+The current SoloDac product page describes reference-reel analysis, live-stream link clipping, voiceover-to-16:9 output, topic-to-carousel generation and per-page brains. That page also says the product is in private use and opening to creators in batches. The separate Katran marketing page describes trend research, carousels and an approval-first board; its Business matrix labels up-to-20 batch uploads, upload-first/page-later, own-footage auto-edit, per-page style settings, approval-based scheduling and long-video clipping as working today, while Google Drive ingestion and automatic posting at planned times are marked coming soon. These are distinct product/availability claims, not independent technical verification.
+
+The current docs say videos wait for approval, Instagram autopilot can be enabled after 10 consecutive approvals, and YouTube uploads always require per-video approval. The privacy page describes YouTube Analytics read-only metrics, encrypted provider tokens, and optional Auto DM that is not open to every account. DENZA should preserve explicit approval, clear data-source labels and account-owner authorization rather than copy any unverified marketing claim.
+
+DENZA batch since the prior checkpoint:
+- PR #30–#34: page style settings, rendering integration, carousel image export/provider CLI, and cut-style clip selection.
+- PR #35: page-isolated analytics storage with strict live/sample separation.
+- PR #36: owner-authorized batch media ingest for up to 20 local files.
+- These are stacked draft PRs; none is merged into `main`. CI results must be checked per head commit; pending/in-progress checks are not passes.
+
+Next priority order:
+1. Complete CI review for PRs #31 and #34–#36; fix any failures before marking those milestones verified.
+2. Wire the page selector/style editor and batch upload UI to the authenticated page brain and private vault.
+3. Add provider-backed analytics adapters using only granted platform permissions; never mix sample data into live recommendations.
+4. Extend reference analysis and carousel research only through user-supplied media or authorized platform APIs; use original or licensed visuals and add fact/source QC.
+5. Keep live-stream processing unimplemented until a compliant, authorized provider/export path and integration tests exist.
+6. Complete OAuth consent, token lifecycle, account linking and approval-first publishing with provider-owned test accounts before claiming production connectivity.
+
+Rechecked official sources: https://solodac.com/katran ; https://katran.solodac.com/ ; https://katran.solodac.com/docs ; https://katran.solodac.com/privacy .
