@@ -38,6 +38,12 @@ def main(argv=None):
     p_video.add_argument("--max-seconds", type=float, default=60)
     p_video.add_argument("--language", default="")
 
+    p_carousel = sub.add_parser("create-carousel", help="Create a source-grounded six-slide carousel")
+    p_carousel.add_argument("--topic", required=True)
+    p_carousel.add_argument("--source-url", default="")
+    p_carousel.add_argument("--source-summary", default="")
+    p_carousel.add_argument("--output", default="output/carousels")
+
     p_live = sub.add_parser("capture-live", help="Capture an authorized HLS live stream for a bounded duration")
     p_live.add_argument("--url", required=True)
     p_live.add_argument("--output", default="worker-input/live-capture.mp4")
@@ -113,6 +119,16 @@ def main(argv=None):
         result = create_long_video_clips(args.input, args.output, max_clips=args.max_clips,
             min_clip_seconds=args.min_seconds, max_clip_seconds=args.max_seconds,
             language=args.language or None)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.cmd == "create-carousel":
+        from .carousel import create_carousel
+        from .pipeline import load_brain
+        try:
+            result = create_carousel(args.topic, load_brain(), args.output,
+                source_url=args.source_url, source_summary=args.source_summary)
+        except Exception as exc:
+            print(f"Carousel generation failed: {exc}", file=sys.stderr)
+            sys.exit(1)
         print(json.dumps(result, ensure_ascii=False, indent=2))
     elif args.cmd == "capture-live":
         from .live_capture import capture_hls_stream
