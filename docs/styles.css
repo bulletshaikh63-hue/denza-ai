@@ -546,7 +546,7 @@ code { font-family: var(--font-mono); font-size: 0.88em; background: var(--surfa
   background: var(--surface);
   border-top: 1px solid var(--border);
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
 }
 .bnav-btn {
@@ -825,3 +825,13 @@ a { color:var(--accent); }
 
 /* Modal accessibility: keep the background fixed while a dialog is open. */
 body.modal-open { overflow: hidden; }
+
+
+/* Carousel Studio launch card */
+.carousel-launch-panel{padding:20px;display:grid;gap:12px}
+.carousel-launch-panel h3{margin:0}
+.carousel-launch-panel p{margin:0;color:var(--muted)}
+.carousel-launch-panel .btn{width:fit-content;max-width:100%}
+.carousel-launch-panel .clean-list{margin:0;padding-left:20px}
+.carousel-launch-panel .clean-list li{margin:6px 0}
+@media(max-width:380px){.bnav-btn{font-size:10px}.bnav-btn .ico{width:16px;height:16px}}
