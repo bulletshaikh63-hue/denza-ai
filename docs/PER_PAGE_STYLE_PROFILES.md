@@ -20,4 +20,4 @@ A style profile only affects draft generation/render preferences. It does not gr
 
 ## Dashboard editor and renderer
 
-The Brain dashboard lists page IDs under `data/pages/`, loads each `style.json`, and saves edits through the connected GitHub Contents API. Page-specific renderer settings control output framing, still-image motion pace, and subtitle typography and placement. The shared root `brain.json` remains unchanged.
+The Brain dashboard lists page IDs under `data/pages/`, loads each `style.json`, and saves edits through the connected GitHub Contents API. The Run screen passes the selected page ID through workflow dispatch and the CLI into generation. Page-specific renderer settings control output framing, still-image motion pace, and subtitle font, size, color, placement, and footer. The shared root `brain.json` remains unchanged.
