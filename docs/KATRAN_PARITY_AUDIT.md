@@ -1,0 +1,68 @@
+# Katran parity checkpoint — 27 December 2026
+
+## Evidence rules
+
+This is a capability comparison, not a claim that Katran's marketing descriptions are independently verified. Katran's own pages distinguish the private creator pilot from Katran Business. The official creator page says access is opening in batches; its documentation says the product is not open to everyone yet. Katran Business publishes a separate feature-status table. Treat items marked 'Works today' there as vendor-reported status, not independent testing.
+
+Official references:
+- https://solodac.com/katran
+- https://katran.solodac.com/docs
+- https://katran.solodac.com/?src=ig-dm
+
+## Katran status observed on the official pages
+
+### Creator pilot
+
+- The creator product is described as private use / pilot access opening in batches.
+- The documented setup calls for an Instagram professional account linked to a Facebook Page and a Mac/Windows computer with Claude Code on the user's own paid AI plan.
+- Approval is the default. The docs say Instagram autopilot unlocks after 10 consecutive approvals; YouTube uploads still require approval.
+- The creator page describes niche research, reel creation, voiceover-to-video, reference-reel editing, live-stream clipping, page-specific style memory and topic-to-carousel.
+- The same creator page says long-form YouTube videos and Instagram carousels are coming next to the pilot. Therefore those should not be counted as shipped pilot capabilities solely from the promotional description.
+
+### Katran Business
+
+The official Business page separately labels these as 'Works today': multi-video upload (up to 20), upload first and choose a page later, automatic editing of talking footage (silence/filler trimming, vertical or square framing, captions and loudness leveling), page-specific editing style, planned dates followed by human approval, and long-video clips.
+
+That same status table labels Google Drive import and automatic posting at planned times as 'Coming soon'. The marketing page also displays carousel and auto-DM workflows, but they should remain advertised/demo claims unless the Business status table or product documentation explicitly marks them live.
+
+## Denza AI — 12-capability audit
+
+The prior repository audit recorded **0/12 capabilities as strictly complete on canonical main**; some had foundations or partial implementations. PR #51 and PR #52 are still open and unmerged, so their work is not yet part of canonical main.
+
+| # | Capability | Denza status at this checkpoint |
+|---|---|---|
+| 1 | Niche research and ideas | Partial foundation; not completed end-to-end in this batch. |
+| 2 | Reel scripting and editing | Existing pipeline foundation; full quality and publishing acceptance still needs audit. |
+| 3 | Semantic highlight selection | Implemented on the PR #51/#52 feature branches: transcript-centered ranking and non-overlapping clip windows. Not merged to main. |
+| 4 | Reference-reel editing | Not implemented/verified. |
+| 5 | Live-stream clipping while the stream runs | Not implemented. |
+| 6 | Voiceover-to-video | Partial foundation; not verified as Katran-equivalent end-to-end. |
+| 7 | Per-page style brain | Partial settings/configuration foundation; multi-page persistence and learning loop remain incomplete. |
+| 8 | Instagram/YouTube OAuth | Partial/manual integration foundation; complete user-facing OAuth and token lifecycle not verified. |
+| 9 | Approval and scheduling | Partial. Per-clip Approve/Reject review records now exist on PR #52; publishing and scheduling integration remain separate/incomplete. |
+| 10 | Comment-to-DM | Partial/unverified; no complete platform integration acceptance test. |
+| 11 | Topic-to-carousel | Not implemented/verified. |
+| 12 | Connected analytics and trend feedback | Partial/unverified; no complete connected feedback loop. |
+
+## Verified additions on PR #51/#52 feature branches
+
+- Long-video transcription and transcript-ranked clip selection.
+- Vertical MP4 exports with burned-in captions, SRT sidecars and a review manifest.
+- Cloud GitHub Actions worker and Clips Library upload/job/artifact flow.
+- Inline artifact MP4 preview and per-clip SRT download.
+- Per-clip Approve/Reject records saved to data/clip-reviews/; these records do not publish clips.
+- OpenCV Haar face-aware crop with a center-crop fallback.
+- Transcript/VAD-based trimming of quiet clip beginnings/endings; internal pauses are not removed yet.
+- Telegram remains text-only for operational alerts; video assets stay in the Clips Library/artifacts.
+
+The latest test run covering face-aware reframing and quiet-edge trimming passed the JavaScript syntax check and complete Python unit test suite. The README-only documentation update followed that tested code commit.
+
+## Next gaps
+
+1. Remove internal silent intervals with synchronized video/audio/caption timeline remapping.
+2. Implement live-stream capture and rolling clip extraction.
+3. Complete per-page style profiles and reference-reel workflows.
+4. Complete OAuth, scheduling, comment-to-DM and connected analytics integrations.
+5. Build topic-to-carousel generation and review.
+
+Do not quote a single parity percentage until every capability has explicit acceptance tests on the canonical main branch.
