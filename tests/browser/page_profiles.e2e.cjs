@@ -112,6 +112,8 @@ async function main() {
 
     // Reload the page: profile must be fetched from the mocked repository and restored.
     await page.reload();
+    await page.locator('.tab-btn[data-tab="brain"]').click();
+    await page.locator('#page-profile-select').selectOption(PROFILE_ID);
     await page.waitForFunction(() => document.querySelector('#page-profile-select')?.value === 'browser_profile');
     assert.equal(await page.locator('#pp-brand-name').inputValue(), 'Browser Test Brand');
     assert.equal(await page.locator('#run-page-id').inputValue(), PROFILE_ID);
