@@ -5,6 +5,7 @@ import ipaddress
 import os
 import re
 import subprocess
+import time
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
@@ -115,18 +116,32 @@ def capture_hls_segments(url: str, destination_dir: str | Path, duration_seconds
         "-reset_timestamps", "1", "-segment_format", "mp4",
         "-segment_format_options", "movflags=+faststart", str(pattern),
     ]
-    try:
-        result = subprocess.run(command, capture_output=True, text=True,
-                                timeout=duration_seconds + 120, check=False)
-    except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
-        for item in target.glob("live_segment_*.mp4"):
-            item.unlink(missing_ok=True)
-        raise LiveCaptureError(f"FFmpeg segmented live capture failed or timed out: {exc}") from exc
+    # Remove stale output from an earlier attempt before bounded retries.
+    for stale in target.glob("live_segment_*.mp4"):
+        stale.unlink(missing_ok=True)
+    result = None
+    last_error = ""
+    for attempt in range(3):
+        try:
+            result = subprocess.run(command, capture_output=True, text=True,
+                                    timeout=duration_seconds + 120, check=False)
+            if result.returncode == 0:
+                break
+            last_error = (result.stderr or "FFmpeg exited unsuccessfully.")[-1200:]
+        except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
+            last_error = str(exc)
+        # A transient failure is retried only when no usable segment exists.
+        if any(item.is_file() and item.stat().st_size > 0 for item in target.glob("live_segment_*.mp4")):
+            break
+        if attempt < 2:
+            time.sleep(2 ** attempt)
+    if result is None and not last_error:
+        last_error = "FFmpeg did not start."
     files = sorted(target.glob("live_segment_*.mp4"))
     files = [item for item in files if item.is_file() and item.stat().st_size > 0]
     if not files:
-        detail = (result.stderr or "No usable segments were produced.")[-1200:]
-        raise LiveCaptureError(f"FFmpeg could not create live segments: {detail}")
+        detail = last_error or ((result.stderr if result else "") or "No usable segments were produced.")[-1200:]
+        raise LiveCaptureError(f"FFmpeg could not create live segments after bounded retries: {detail}")
     # A stream may end or disconnect after producing valid chunks; preserve those chunks.
     return files
 
