@@ -92,8 +92,7 @@ class LiveCaptureTests(unittest.TestCase):
         response.encoding = "utf-8"
         response.headers = {}
         response.status_code = 200
-        response.content = b"#EXTM3U"
-        response.text = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nvariant.m3u8"
+        response.iter_content.return_value = [b"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000\nvariant.m3u8"]
         get.return_value = response
         with self.assertRaises(LiveCaptureError):
             validate_hls_playlist("https://media.example/live/master.m3u8", {"media.example"})
