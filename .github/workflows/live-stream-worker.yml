@@ -62,20 +62,20 @@ jobs:
           STREAM_URL: ${{ inputs.stream_url }}
           CAPTURE_SECONDS: ${{ inputs.capture_seconds }}
         run: |
-          python -m denza.cli capture-live --url "$STREAM_URL" --output worker-input/live-capture.mp4 --seconds "$CAPTURE_SECONDS"
+          python -m denza.cli capture-live-segments --url "$STREAM_URL" --output worker-input/live-segments --seconds "$CAPTURE_SECONDS" --segment-seconds 60
       - name: Generate transcript, clips and captions
         env:
           PYTHONPATH: src
           VIDEO_LANGUAGE: ${{ inputs.language }}
           MAX_CLIPS: ${{ inputs.max_clips }}
         run: |
-          python -m denza.cli process-video --input worker-input/live-capture.mp4 --output output/clips --max-clips "$MAX_CLIPS" --language "$VIDEO_LANGUAGE"
+          python -m denza.cli process-live-segments --input-dir worker-input/live-segments --output output/clips --max-clips "$MAX_CLIPS" --language "$VIDEO_LANGUAGE"
       - name: Upload Clips Library review artifact
         uses: actions/upload-artifact@v4
         with:
           name: denza-live-clips-${{ github.run_number }}
           path: |
-            worker-input/live-capture.mp4
+            worker-input/live-segments/
             output/clips/
           if-no-files-found: error
           retention-days: 14
