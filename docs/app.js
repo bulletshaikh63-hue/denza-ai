@@ -1093,12 +1093,13 @@
     clearClipPreviewUrls();
     box.innerHTML = '<p class="job-meta">Video worker runs load ho rahe hain…</p>';
     try {
-      const data = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/long-video-worker.yml/runs?per_page=8');
-      let runs = data.workflow_runs || [];
+      const data = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/long-video-worker.yml/runs?per_page=100');
+      let allWorkflowRuns = data.workflow_runs || [];
       try {
-        const liveData = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/live-stream-worker.yml/runs?per_page=8');
-        runs = runs.concat(liveData.workflow_runs || []).sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); }).slice(0, 8);
+        const liveData = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/live-stream-worker.yml/runs?per_page=100');
+        allWorkflowRuns = allWorkflowRuns.concat(liveData.workflow_runs || []).sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
       } catch (_) {}
+      let runs = allWorkflowRuns.slice(0, 8);
       if (!runs.length) {
         try {
           const files = await ghRequest('/repos/' + state.settings.repo + '/contents/data/video-jobs?ref=' + encodeURIComponent(state.settings.branch || 'main'));
@@ -1206,7 +1207,7 @@
       let queueHistoryHtml = '';
       try {
         const queueFiles = await ghRequest('/repos/' + state.settings.repo + '/contents/data/video-jobs?ref=' + encodeURIComponent(state.settings.branch || 'main'));
-        const activeIds = new Set(runs.map(function (run) {
+        const activeIds = new Set(allWorkflowRuns.map(function (run) {
           const title = String(run.display_title || run.name || '');
           const match = title.match(/(?:Denza video|Denza live capture) ([A-Za-z0-9_-]+)/i);
           return match ? match[1] : '';
