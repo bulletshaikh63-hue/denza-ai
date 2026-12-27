@@ -88,3 +88,6 @@ Clip exports trim quiet leading and trailing margins from speech-transcript boun
 
 
 The long-video worker also detects internal audio pauses and removes matching video/audio intervals, then remaps SRT captions to the shortened timeline. If audio detection is unavailable, it preserves the original clip.
+
+
+Clips Library submissions now create persistent queue records in data/video-jobs/ before dispatch. GitHub Actions maintains queued/running/completed/failed status, and the dashboard can display pending records even before a worker run appears.
