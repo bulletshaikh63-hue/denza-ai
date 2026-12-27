@@ -1291,6 +1291,10 @@
 
   $('clips-run-form').addEventListener('submit', async function (e) {
     e.preventDefault();
+    if (!$('clips-public-consent').checked) {
+      setFeedback('clips-feedback', 'Public GitHub Release visibility ko samajhkar acknowledgement checkbox select karo; sirf wahi video use karo jise publicly share karne ka adhikar hai.', 'err');
+      return;
+    }
     if (!state.settings.token || !state.settings.repo) {
       requireConnection('Cloud video worker start karne ke liye GitHub Actions access chahiye.');
       return;
