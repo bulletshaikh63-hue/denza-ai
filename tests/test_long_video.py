@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 from denza.long_video import (
     ClipWindow, LongVideoError, TranscriptSegment, _srt_time,
-    _build_crop_x_expression, create_long_video_clips, select_clip_windows, write_clip_srt,
+    _build_crop_x_expression, create_long_video_clips, select_clip_windows, trim_silent_edges, write_clip_srt,
 )
 
 
@@ -49,6 +49,22 @@ class LongVideoTests(unittest.TestCase):
         expression = _build_crop_x_expression([(0, -50), (2, 900)], 400)
         self.assertIn("0.000", expression)
         self.assertIn("400.000)", expression)
+
+    def test_trim_silent_edges_uses_transcript_boundaries(self):
+        window = ClipWindow(0, 30, 4.2, "Speech clip")
+        segments = [
+            TranscriptSegment(6, 9, "Opening statement"),
+            TranscriptSegment(12, 18, "Main point"),
+        ]
+        trimmed = trim_silent_edges(segments, window, padding_seconds=0.5)
+        self.assertEqual(trimmed.start, 5.5)
+        self.assertEqual(trimmed.end, 18.5)
+        self.assertEqual(trimmed.score, window.score)
+
+    def test_trim_silent_edges_keeps_too_short_results(self):
+        window = ClipWindow(0, 10, 2.0, "Short")
+        trimmed = trim_silent_edges([TranscriptSegment(4, 5, "Hi")], window)
+        self.assertEqual(trimmed, window)
 
     def test_timestamp_format(self):
         self.assertEqual(_srt_time(61.25), "00:01:01,250")
