@@ -619,46 +619,111 @@
     });
   }
 
-  function readZipEntry(bytes, entry) {
+  const CAROUSEL_ZIP_MAX_BYTES = 50 * 1024 * 1024;
+  const CAROUSEL_ZIP_MAX_ENTRIES = 100;
+  const CAROUSEL_ZIP_MAX_ENTRY_BYTES = 8 * 1024 * 1024;
+  const CAROUSEL_ZIP_MAX_TOTAL_BYTES = 24 * 1024 * 1024;
+
+  async function collectBoundedStream(stream, limit) {
+    const reader = stream.getReader();
+    const chunks = [];
+    let total = 0;
+    try {
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        total += part.value.byteLength;
+        if (total > limit) {
+          await reader.cancel();
+          throw new Error('ZIP entry expanded beyond the preview size limit.');
+        }
+        chunks.push(part.value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    const output = new Uint8Array(total);
+    let offset = 0;
+    chunks.forEach(function (chunk) { output.set(chunk, offset); offset += chunk.byteLength; });
+    return output;
+  }
+
+  async function readZipEntry(bytes, entry) {
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     const offset = entry.localHeaderOffset;
-    if (view.getUint32(offset, true) !== 0x04034b50) throw new Error('Artifact ZIP entry header invalid hai.');
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset + 30 > bytes.length ||
+        view.getUint32(offset, true) !== 0x04034b50) {
+      throw new Error('Artifact ZIP entry header invalid hai.');
+    }
     const nameLength = view.getUint16(offset + 26, true);
     const extraLength = view.getUint16(offset + 28, true);
     const start = offset + 30 + nameLength + extraLength;
-    const compressed = bytes.slice(start, start + entry.compressedSize);
-    if (entry.method === 0) return Promise.resolve(compressed);
-    if (entry.method !== 8 || typeof DecompressionStream === 'undefined') {
-      throw new Error('Is browser mein ZIP preview compression supported nahi hai. ZIP download karke open karo.');
+    const finish = start + entry.compressedSize;
+    if (start < offset + 30 || finish > bytes.length || finish < start) {
+      throw new Error('Artifact ZIP entry data bounds invalid hain.');
     }
-    return new Response(new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer().then(function (buffer) {
-      return new Uint8Array(buffer);
-    });
+    const compressed = bytes.slice(start, finish);
+    let output;
+    if (entry.method === 0) {
+      output = compressed;
+    } else {
+      if (entry.method !== 8 || typeof DecompressionStream === 'undefined') {
+        throw new Error('Is browser mein ZIP preview compression supported nahi hai. ZIP download karke open karo.');
+      }
+      const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      output = await collectBoundedStream(stream, CAROUSEL_ZIP_MAX_ENTRY_BYTES);
+    }
+    if (output.byteLength !== entry.uncompressedSize || output.byteLength > CAROUSEL_ZIP_MAX_ENTRY_BYTES) {
+      throw new Error('ZIP entry size manifest se match nahi karta ya preview limit se bada hai.');
+    }
+    return output;
   }
 
   async function readCarouselZip(bytes) {
+    if (!(bytes instanceof Uint8Array) || bytes.byteLength > CAROUSEL_ZIP_MAX_BYTES) {
+      throw new Error('Carousel ZIP preview 50 MB limit se bada hai.');
+    }
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     let end = -1;
     for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
       if (view.getUint32(i, true) === 0x06054b50) { end = i; break; }
     }
-    if (end < 0) throw new Error('ZIP directory nahi mila. Artifact incomplete ho sakta hai.');
+    if (end < 0 || end + 22 > bytes.length) throw new Error('ZIP directory nahi mila. Artifact incomplete ho sakta hai.');
     const count = view.getUint16(end + 10, true);
+    const directorySize = view.getUint32(end + 12, true);
     let cursor = view.getUint32(end + 16, true);
+    const directoryEnd = cursor + directorySize;
+    if (count > CAROUSEL_ZIP_MAX_ENTRIES || cursor > end || directoryEnd > end || directoryEnd < cursor) {
+      throw new Error('ZIP directory preview limits ya bounds invalid hain.');
+    }
     const entries = [];
+    let declaredTotal = 0;
     for (let i = 0; i < count; i++) {
-      if (view.getUint32(cursor, true) !== 0x02014b50) throw new Error('ZIP directory entry invalid hai.');
+      if (cursor + 46 > directoryEnd || view.getUint32(cursor, true) !== 0x02014b50) {
+        throw new Error('ZIP directory entry invalid hai.');
+      }
       const method = view.getUint16(cursor + 10, true);
       const compressedSize = view.getUint32(cursor + 20, true);
+      const uncompressedSize = view.getUint32(cursor + 24, true);
       const nameLength = view.getUint16(cursor + 28, true);
       const extraLength = view.getUint16(cursor + 30, true);
       const commentLength = view.getUint16(cursor + 32, true);
       const localHeaderOffset = view.getUint32(cursor + 42, true);
+      const next = cursor + 46 + nameLength + extraLength + commentLength;
+      if (next > directoryEnd || uncompressedSize > CAROUSEL_ZIP_MAX_ENTRY_BYTES) {
+        throw new Error('ZIP entry preview size ya directory bounds invalid hain.');
+      }
+      declaredTotal += uncompressedSize;
+      if (declaredTotal > CAROUSEL_ZIP_MAX_TOTAL_BYTES) {
+        throw new Error('Carousel ZIP ka expanded preview total 24 MB limit se bada hai.');
+      }
       const nameBytes = bytes.slice(cursor + 46, cursor + 46 + nameLength);
       const name = new TextDecoder().decode(nameBytes);
-      entries.push({ name: name, method: method, compressedSize: compressedSize, localHeaderOffset: localHeaderOffset });
-      cursor += 46 + nameLength + extraLength + commentLength;
+      entries.push({ name: name, method: method, compressedSize: compressedSize,
+        uncompressedSize: uncompressedSize, localHeaderOffset: localHeaderOffset });
+      cursor = next;
     }
+    if (cursor !== directoryEnd) throw new Error('ZIP directory length mismatch hai.');
     const files = {};
     for (const entry of entries) {
       if (entry.name.endsWith('/') || entry.name.indexOf('..') !== -1 || entry.name.startsWith('/')) continue;
@@ -687,6 +752,9 @@
       });
       if (!response.ok) throw new Error('Artifact download fail hua (HTTP ' + response.status + '). Token mein Actions: read permission check karo.');
       const zipBlob = await response.blob();
+      if (zipBlob.size > CAROUSEL_ZIP_MAX_BYTES) {
+        throw new Error('Carousel ZIP preview 50 MB limit se bada hai. Artifact ko GitHub run page se download karo.');
+      }
       const download = $('carousel-download-link');
       if (download.href && download.href.indexOf('blob:') === 0) URL.revokeObjectURL(download.href);
       download.href = URL.createObjectURL(zipBlob);
