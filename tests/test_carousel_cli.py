@@ -23,6 +23,7 @@ class CarouselCliTests(unittest.TestCase):
         result = SimpleNamespace(
             slide_paths=(Path("out/slide-01.png"), Path("out/slide-02.png"), Path("out/slide-03.png")),
             archive_path=Path("out/carousel.zip"),
+            manifest_path=Path("out/manifest.json"),
             width=1080,
             height=1350,
         )
@@ -37,6 +38,7 @@ class CarouselCliTests(unittest.TestCase):
         self.assertEqual(payload["status"], "approval_required")
         self.assertEqual(payload["provider"], "gemini")
         self.assertEqual(payload["archive"], "out/carousel.zip")
+        self.assertEqual(payload["manifest"], "out/manifest.json")
 
 
     def test_failed_quality_gate_prevents_rendering(self):
