@@ -429,7 +429,7 @@
             <form id="clips-carousel-form">
               <label class="field"><span>Carousel topic</span><input class="input" id="clips-carousel-topic" type="text" maxlength="180" required placeholder="e.g. Practical AI tools for creators" /></label>
               <label class="field"><span>HTTPS source URL</span><input class="input" id="clips-carousel-source" type="url" required placeholder="https://example.com/article" /></label>
-              <label class="field"><span>Short source summary (optional)</span><textarea class="input" id="clips-carousel-summary" rows="3" maxlength="1800" placeholder="Paste a short summary of verified facts and context."></textarea></label>
+              <label class="field"><span>Verified source summary (required)</span><textarea class="input" id="clips-carousel-summary" rows="3" maxlength="1800" required placeholder="Paste verified facts from the source. AI generation is disabled without source context."></textarea></label>
               <button type="submit" class="btn btn-primary" id="clips-carousel-btn">Generate Carousel</button>
               <p class="form-feedback" id="clips-carousel-feedback" role="status"></p>
             </form>
