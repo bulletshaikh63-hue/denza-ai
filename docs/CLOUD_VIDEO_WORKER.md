@@ -2,10 +2,13 @@
 
 ## Run
 
-Open GitHub Actions → **Denza Long Video Worker** → Run workflow. Provide an
-HTTPS GitHub Release asset URL ending in MP4, MOV, MKV or WebM. The downloader
-accepts only GitHub release URLs, checks the redirect host, streams the file,
-and enforces a 500 MB limit.
+Open the dashboard's **Clips Library** tab. Select a local MP4/MOV/MKV/WebM
+file up to 500 MB, or paste an HTTPS GitHub Release asset URL. Direct upload
+creates a public prerelease in the connected public repository, uploads the
+source asset, and dispatches the worker. Files uploaded to a public repository
+release are publicly accessible. Alternatively, trigger **Denza Long Video
+Worker** manually from GitHub Actions with a release asset URL. The downloader
+checks the release URL and redirect host and enforces the same 500 MB limit.
 
 The worker installs FFmpeg and faster-whisper, transcribes locally on the
 GitHub Actions runner, selects up to five transcript-centered excerpts, creates
@@ -23,9 +26,10 @@ Denza's Clips Library/review artifact flow and are never sent through Telegram.
 
 ## Remaining integration
 
-The dashboard's direct upload control and artifact browser are not yet wired.
-Users currently start the workflow from GitHub Actions and download the
-artifact from that run. Smart face tracking, silence removal, live-stream
+The dashboard can upload a selected source video to a public GitHub Release,
+trigger the worker, and list recent worker runs. Open a successful run to
+retrieve its artifact from the GitHub Actions Artifacts section; embedded
+artifact preview/download is not yet implemented. Smart face tracking, silence removal, live-stream
 capture, persistent cloud queue and automatic artifact-to-dashboard indexing
 remain future work. GitHub Actions runtime, storage and artifact retention
 limits apply.
