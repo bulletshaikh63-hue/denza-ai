@@ -143,16 +143,19 @@ class PrivateMediaStore:
         size = 0
         try:
             fd, blob_temp = tempfile.mkstemp(prefix=".upload-", dir=directory)
-            with source.open("rb") as incoming, os.fdopen(fd, "wb") as outgoing:
-                while True:
-                    chunk = incoming.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    size += len(chunk)
-                    if size > self.max_bytes:
-                        raise ValueError("media exceeds the configured size limit")
-                    digest.update(chunk)
-                    outgoing.write(chunk)
+            # Wrap the descriptor before opening the source. If source.open()
+            # fails, the temporary descriptor is still closed deterministically.
+            with os.fdopen(fd, "wb") as outgoing:
+                with source.open("rb") as incoming:
+                    while True:
+                        chunk = incoming.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        size += len(chunk)
+                        if size > self.max_bytes:
+                            raise ValueError("media exceeds the configured size limit")
+                        digest.update(chunk)
+                        outgoing.write(chunk)
                 if size == 0:
                     raise ValueError("media must be non-empty")
                 outgoing.flush()
@@ -210,14 +213,17 @@ class PrivateMediaStore:
         size = 0
         try:
             fd, temporary = tempfile.mkstemp(prefix=".materialize-", dir=target.parent)
-            with blob_path.open("rb") as incoming, os.fdopen(fd, "wb") as outgoing:
-                while True:
-                    chunk = incoming.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    size += len(chunk)
-                    digest.update(chunk)
-                    outgoing.write(chunk)
+            # Close the destination descriptor even when the vault blob cannot
+            # be opened (for example, after an out-of-band deletion).
+            with os.fdopen(fd, "wb") as outgoing:
+                with blob_path.open("rb") as incoming:
+                    while True:
+                        chunk = incoming.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        size += len(chunk)
+                        digest.update(chunk)
+                        outgoing.write(chunk)
                 outgoing.flush()
                 os.fsync(outgoing.fileno())
             if size != expected_size or digest.hexdigest() != expected_digest:

@@ -112,5 +112,60 @@ class PrivateMediaStoreTests(unittest.TestCase):
         self.assertFalse(target.exists())
 
 
+    def test_put_file_closes_temp_descriptor_when_source_open_fails(self):
+        source = self.root / "unreadable.mp4"
+        source.write_bytes(b"content")
+        real_mkstemp = tempfile.mkstemp
+        captured = []
+
+        def capture_mkstemp(*args, **kwargs):
+            result = real_mkstemp(*args, **kwargs)
+            captured.append(result[0])
+            return result
+
+        original_open = Path.open
+
+        def fail_source_open(path, *args, **kwargs):
+            if path == source:
+                raise OSError("simulated source open failure")
+            return original_open(path, *args, **kwargs)
+
+        with patch("denza.media_storage.tempfile.mkstemp", side_effect=capture_mkstemp):
+            with patch.object(Path, "open", fail_source_open):
+                with self.assertRaises(OSError):
+                    self.store.put_file("acct_one", source)
+        self.assertEqual(len(captured), 1)
+        with self.assertRaises(OSError):
+            os.fstat(captured[0])
+
+    def test_materialize_closes_temp_descriptor_when_blob_open_fails(self):
+        source = self.root / "stored.mp4"
+        source.write_bytes(b"content")
+        item = self.store.put_file("acct_one", source)
+        blob = self.root / "private" / "acct_one" / item["id"]
+        blob.unlink()
+        real_mkstemp = tempfile.mkstemp
+        captured = []
+
+        def capture_mkstemp(*args, **kwargs):
+            result = real_mkstemp(*args, **kwargs)
+            captured.append(result[0])
+            return result
+
+        original_open = Path.open
+
+        def fail_blob_open(path, *args, **kwargs):
+            if path == blob:
+                raise OSError("simulated vault blob open failure")
+            return original_open(path, *args, **kwargs)
+
+        with patch("denza.media_storage.tempfile.mkstemp", side_effect=capture_mkstemp):
+            with patch.object(Path, "open", fail_blob_open):
+                with self.assertRaises(OSError):
+                    self.store.materialize_to_path("acct_one", item["id"], self.root / "restored.mp4")
+        self.assertEqual(len(captured), 1)
+        with self.assertRaises(OSError):
+            os.fstat(captured[0])
+
 if __name__ == "__main__":
     unittest.main()
