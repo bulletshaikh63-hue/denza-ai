@@ -40,3 +40,8 @@ local processing engine, not yet a dashboard upload UI or cloud worker integrati
 - Vertical framing uses center crop. Per-face smart reframing and silence removal are
   future milestones.
 - Large video processing should run in a worker with adequate CPU, storage and timeout.
+
+
+### Playlist response limits
+
+HLS media playlists are fetched with redirects disabled, bounded network timeouts, and streaming reads capped at 2 MiB. Both oversized Content-Length responses and chunked bodies that exceed the cap are rejected before FFmpeg starts.
