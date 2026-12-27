@@ -930,6 +930,56 @@
     } catch (_) {}
   }
 
+
+  /* ---------- Local-only Instagram DM draft composer ---------- */
+  (function setupDmDrafts() {
+    const form = $('dm-draft-form');
+    if (!form) return;
+    let draftText = '';
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      const account = $('dm-account').value.trim();
+      const recipient = $('dm-recipient').value.trim();
+      const message = $('dm-message').value.trim();
+      const link = $('dm-link').value.trim();
+      const feedback = $('dm-feedback');
+      try {
+        if (!account || account.length > 120) throw new Error('Account label required (max 120 characters).');
+        if (!recipient || recipient.length > 200) throw new Error('Recipient reference required (max 200 characters).');
+        if (!message || message.length > 2000) throw new Error('Message must be 1–2000 characters.');
+        if (link.length > 2048) throw new Error('Link is too long.');
+        const parsed = new URL(link);
+        if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) throw new Error('Only credential-free HTTPS links are accepted.');
+        draftText = message + '\n\n' + link;
+        $('dm-preview-text').textContent = draftText;
+        $('dm-preview-meta').textContent = 'Account: ' + account + ' · Recipient: ' + recipient + ' · Local draft only; permissions are not verified.';
+        $('dm-preview').hidden = false;
+        feedback.textContent = 'Draft created locally. Nothing was sent or saved to an Instagram account.';
+        feedback.className = 'form-feedback ok';
+      } catch (error) {
+        $('dm-preview').hidden = true;
+        feedback.textContent = error.message || 'Could not create draft.';
+        feedback.className = 'form-feedback err';
+      }
+    });
+    form.addEventListener('reset', function () {
+      draftText = '';
+      $('dm-preview').hidden = true;
+      $('dm-feedback').textContent = '';
+    });
+    $('dm-copy-btn').addEventListener('click', async function () {
+      if (!draftText) return;
+      try {
+        await navigator.clipboard.writeText(draftText);
+        $('dm-feedback').textContent = 'Draft copied. It has not been sent.';
+        $('dm-feedback').className = 'form-feedback ok';
+      } catch (_) {
+        $('dm-feedback').textContent = 'Clipboard unavailable. Select and copy the preview manually.';
+        $('dm-feedback').className = 'form-feedback err';
+      }
+    });
+  })();
+
   async function boot() {
     applyTheme();
     if (!state.settings.repo) state.settings.repo = detectRepoFromUrl();
