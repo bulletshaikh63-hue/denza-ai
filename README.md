@@ -99,3 +99,6 @@ Clips Library supports bounded capture of authorized, publicly reachable HTTPS H
 
 
 Live HLS captures are split into rolling one-minute MP4 segments. As soon as a newer segment appears, Denza processes the previous closed segment while FFmpeg continues capturing. Each segment is transcribed with the cached Whisper model; candidates are ranked together into one human-review manifest. Processing is sequential and bounded, with no unbounded task queue.
+
+
+Live worker recovery now supports cross-run processing resume: rerun the **Denza Authorized Live Stream Capture** workflow with the previous run ID in `resume_run_id`. Denza restores the prior 14-day artifact, verifies segment SHA-256 hashes and generated MP4/SRT files, skips valid completed work, and retries incomplete segments without recapturing the stream. A fresh capture leaves `resume_run_id` blank.
