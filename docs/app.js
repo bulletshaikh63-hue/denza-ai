@@ -1041,6 +1041,23 @@
       const data = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/long-video-worker.yml/runs?per_page=8');
       const runs = data.workflow_runs || [];
       if (!runs.length) {
+        try {
+          const files = await ghRequest('/repos/' + state.settings.repo + '/contents/data/video-jobs?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+          const queueFiles = Array.isArray(files) ? files.filter(function (item) { return item.name && item.name.endsWith('.json'); }).slice(-8) : [];
+          const records = await Promise.all(queueFiles.map(async function (item) {
+            try {
+              const raw = await ghRequest('/repos/' + state.settings.repo + '/contents/' + item.path + '?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+              return JSON.parse(b64DecodeUnicode(raw.content || ''));
+            } catch (_) { return null; }
+          }));
+          const valid = records.filter(Boolean);
+          if (valid.length) {
+            box.innerHTML = valid.map(function (record) {
+              return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(record.job_id || 'Video job') + '</div><div class="run-row-sub">' + esc(formatDate(record.created_at)) + '</div></div><span class="pill pill-review">' + esc(record.status || 'queued') + '</span></div>';
+            }).join('');
+            return;
+          }
+        } catch (_) {}
         box.innerHTML = '<p class="job-meta">Abhi koi long-video job nahi. Upar source URL paste karke processing start karo.</p>';
         return;
       }
@@ -1069,7 +1086,7 @@
         const artifactAction = artifact
           ? '<button type="button" class="btn btn-ghost btn-sm" data-download-artifact="' + esc(artifact.id) + '" data-download-name="' + esc(artifact.name + '.zip') + '">Download ZIP</button>'
           : '';
-        const artifactHint = queueHint + (artifact ? ' · ' + Math.max(1, Math.round((artifact.size_in_bytes || 0) / 1024 / 1024)) + ' MB · expires ' + esc(formatDate(artifact.expires_at)) : (run.conclusion === 'success' ? ' · Artifact unavailable or expired' : ''));
+        const artifactHint = esc(queueHint) + (artifact ? ' · ' + Math.max(1, Math.round((artifact.size_in_bytes || 0) / 1024 / 1024)) + ' MB · expires ' + esc(formatDate(artifact.expires_at)) : (run.conclusion === 'success' ? ' · Artifact unavailable or expired' : ''));
         let previews = '';
         if (artifact) {
           try {
@@ -1179,7 +1196,7 @@
         $('clips-video-url').value = url;
       }
       parsed = new URL(url);
-      const jobId = 'job-' + Date.now();
+      const jobId = 'job-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
       const language = $('clips-language').value.trim();
       const maxClips = $('clips-max').value;
       const jobRecord = {
