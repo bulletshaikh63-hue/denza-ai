@@ -85,6 +85,14 @@ def render_reel(script: dict, topic_info: dict, brain: dict, out_dir: Path) -> d
         subprocess.run(cmd, check=True, timeout=240)
         segment_files.append(seg_mp4)
 
+    max_graphics = int(brain.get("max_graphic_scenes", 0))
+    graphic_count = sum(1 for item in media_credits if item["kind"] == "graphic")
+    if graphic_count > max_graphics:
+        raise RuntimeError(
+            f"Only {len(media_credits) - graphic_count}/{len(media_credits)} scenes got real footage/photos. "
+            "Refusing to deliver a graphic-card-only reel; improve visual queries or media availability."
+        )
+
     concat_file = out_dir / "concat.txt"
     concat_file.write_text("".join(f"file '{str(p.resolve())}'\n" for p in segment_files), encoding="utf-8")
 
