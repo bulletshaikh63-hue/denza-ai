@@ -12,3 +12,14 @@
 - Every result remains in `approval_required` state.
 
 The generator adapter is supplied by the host application. This module does not itself configure an LLM, retrieve reference content, render images, or publish. Provider-backed output still requires editorial review before use.
+
+
+## CLI usage
+
+Generate original slide copy and export PNGs plus a ZIP locally:
+
+```bash
+PYTHONPATH=src python -m denza.cli carousel --topic "Science basics" --slides 6 --language hinglish --theme midnight --output output/carousels
+```
+
+The command uses the configured Gemini provider with Groq fallback. It fails closed when no valid provider response is available. It does not post or send the generated files.

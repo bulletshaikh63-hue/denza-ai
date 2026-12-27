@@ -2,6 +2,8 @@ import argparse
 import json
 import sys
 
+from .carousel import CarouselDraftError, generate_carousel_draft
+from .carousel_renderer import render_carousel
 from .pipeline import handle_control, listen_telegram, load_queue, run_pipeline, sync_dashboard
 
 
@@ -19,6 +21,13 @@ def main(argv=None):
     p_ctl.add_argument("--action", type=str, default="")
     p_ctl.add_argument("--job-id", type=str, default="")
     p_ctl.add_argument("--payload", type=str, default="")
+
+    p_carousel = sub.add_parser("carousel", help="Generate an approval-required carousel draft")
+    p_carousel.add_argument("--topic", type=str, required=True)
+    p_carousel.add_argument("--slides", type=int, default=6)
+    p_carousel.add_argument("--language", choices=["hinglish", "hindi", "english"], default="hinglish")
+    p_carousel.add_argument("--theme", choices=["midnight", "paper", "mint"], default="midnight")
+    p_carousel.add_argument("--output", type=str, default="output/carousels")
 
     sub.add_parser("listen", help="Process pending Telegram commands/callbacks")
     sub.add_parser("sync", help="Rebuild dashboard JSON data")
@@ -42,6 +51,23 @@ def main(argv=None):
             print("control needs --action and --job-id (or --payload JSON)")
             sys.exit(2)
         print(handle_control(action, job_id))
+    elif args.cmd == "carousel":
+        try:
+            draft, provider = generate_carousel_draft(
+                args.topic, slide_count=args.slides, language=args.language
+            )
+            result = render_carousel(draft, args.output, theme=args.theme)
+            print(json.dumps({
+                "status": draft.status,
+                "provider": provider,
+                "topic": draft.topic,
+                "slides": [str(path) for path in result.slide_paths],
+                "archive": str(result.archive_path),
+                "resolution": f"{result.width}x{result.height}",
+            }, ensure_ascii=False, indent=2))
+        except (CarouselDraftError, ValueError, OSError) as exc:
+            print(f"Carousel draft failed: {exc}", file=sys.stderr)
+            sys.exit(2)
     elif args.cmd == "listen":
         listen_telegram()
         sync_dashboard()
