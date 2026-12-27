@@ -72,7 +72,7 @@ The prior repository audit recorded **0/12 capabilities as strictly complete on 
 - Transcript/VAD-based trimming of quiet clip beginnings/endings.
 - Authorized live HLS capture with bounded 2 MiB playlist streaming, incremental segment processing, SHA-256 checkpoints, bounded per-segment retries, and cross-run resume from a retained Actions artifact.
 - Internal pause removal with synchronized video/audio cuts and SRT timeline remapping.
-- Persistent video-job status writes retry bounded GitHub content-SHA conflicts by re-reading the latest record, with regression coverage for concurrent updates.
+- Persistent video-job status writes retry bounded GitHub content-SHA conflicts by re-reading the latest record, with regression coverage for concurrent updates. The queue enforces valid forward lifecycle transitions, blocks reopening completed jobs, and allows explicit retry of failed jobs.
 - Telegram remains text-only for operational alerts; video assets stay in the Clips Library/artifacts.
 
 The latest test run covering face-aware reframing and quiet-edge trimming passed the JavaScript syntax check and complete Python unit test suite. The README-only documentation update followed that tested code commit.
