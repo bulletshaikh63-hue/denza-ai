@@ -69,6 +69,7 @@ class VideoWorkerTests(unittest.TestCase):
                 )
             get.assert_not_called()
 
+    @patch.dict("os.environ", {"GITHUB_REPOSITORY": "acme/demo"})
     @patch("denza.video_worker.requests.get")
     def test_rejects_untrusted_redirect(self, get):
         release = MagicMock()
