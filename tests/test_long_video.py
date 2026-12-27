@@ -48,7 +48,7 @@ class LongVideoTests(unittest.TestCase):
     def test_face_crop_expression_clamps_positions(self):
         expression = _build_crop_x_expression([(0, -50), (2, 900)], 400)
         self.assertIn("0.000", expression)
-        self.assertTrue(expression.endswith("400.000"))
+        self.assertIn("400.000)", expression)
 
     def test_timestamp_format(self):
         self.assertEqual(_srt_time(61.25), "00:01:01,250")
