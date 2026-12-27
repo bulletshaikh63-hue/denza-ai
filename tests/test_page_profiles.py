@@ -26,8 +26,9 @@ class PageProfileTests(unittest.TestCase):
         for value in (True, 9, 181):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 validate_profile({"target_duration_sec": value})
-        with self.assertRaises(ValueError):
-            validate_profile({"framing": "4:3"})
+        for invalid in ("4:3", ["9:16"], None):
+            with self.subTest(framing=invalid), self.assertRaises(ValueError):
+                validate_profile({"framing": invalid})
 
     def test_defaults_are_not_shared(self):
         first = validate_profile({})
