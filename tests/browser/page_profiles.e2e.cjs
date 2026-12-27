@@ -8,7 +8,7 @@ const PROFILE_ID = 'browser_profile';
 
 function reply(route, options) {
   const headers = Object.assign({ 'Access-Control-Allow-Origin': '*' }, options.headers || {});
-  return reply(route, Object.assign({}, options, { headers }));
+  return route.fulfill(Object.assign({}, options, { headers }));
 }
 
 function encodeProfile(profile) {
