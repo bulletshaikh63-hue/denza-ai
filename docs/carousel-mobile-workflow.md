@@ -25,3 +25,7 @@ The mobile dashboard includes a Carousel tab with topic, slide-count, language a
 ## Artifact preview and download
 
 For a successful, non-expired run, the dashboard can request the run's Actions artifact using the connected GitHub token. It reads the ZIP manifest and previews the first PNG slide in-browser, lists slide titles, and offers the original ZIP as a download. The preview parser supports standard stored/deflate ZIP entries in modern browsers; if browser decompression is unavailable, the original ZIP remains the fallback. Artifact downloads require Actions: read permission. Generated content remains a draft and must be fact-checked and approved before use.
+
+## Preview resource limits
+
+The dashboard rejects carousel ZIP archives larger than 50 MB before reading them into memory. Preview parsing is limited to 100 entries, 8 MB per expanded entry and 24 MB total expanded content. Central-directory and local-header offsets are bounds-checked, and deflate output is consumed incrementally with a hard byte cap so malformed or highly compressed archives cannot cause unbounded preview allocation. The original artifact remains available from the GitHub Actions run page when it exceeds preview limits.
