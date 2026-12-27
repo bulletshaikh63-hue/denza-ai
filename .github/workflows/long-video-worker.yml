@@ -61,6 +61,11 @@ jobs:
           source = download_release_video(os.environ["VIDEO_URL"], Path("worker-input") / ("source" + suffix))
           print("Source downloaded:", source)
           PY
+      - name: Mark job as processing
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status processing
       - name: Generate transcript, clips and captions
         env:
           PYTHONPATH: src
