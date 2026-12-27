@@ -91,3 +91,8 @@ The long-video worker also detects internal audio pauses and removes matching vi
 
 
 Clips Library submissions now create persistent queue records in data/video-jobs/ before dispatch. GitHub Actions maintains queued/running/completed/failed status, and the dashboard can display pending records even before a worker run appears.
+
+
+### Authorized live stream capture
+
+Clips Library supports bounded capture of authorized, publicly reachable HTTPS HLS media playlists. Configure the exact hostname allowlist in the repository Actions variable `DENZA_LIVE_ALLOWED_HOSTS`; capture duration is limited to 15 minutes. DRM-protected, login-protected and master-playlist streams are not supported. Captures enter the same human-review clip pipeline and are never auto-published.
