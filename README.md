@@ -96,3 +96,6 @@ Clips Library submissions now create persistent queue records in data/video-jobs
 ### Authorized live stream capture
 
 Clips Library supports bounded capture of authorized, publicly reachable HTTPS HLS media playlists. Configure the exact hostname allowlist in the repository Actions variable `DENZA_LIVE_ALLOWED_HOSTS`; capture duration is limited to 15 minutes. DRM-protected, login-protected and master-playlist streams are not supported. Captures enter the same human-review clip pipeline and are never auto-published.
+
+
+Live HLS captures are split into rolling one-minute MP4 segments. Denza transcribes each segment with a cached Whisper model, ranks one candidate per segment, then keeps the top requested clips in a single human-review manifest. This bounds per-segment processing and avoids retranscribing a fresh model for every segment.
