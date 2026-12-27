@@ -110,7 +110,7 @@ def render_reel(script: dict, topic_info: dict, brain: dict, out_dir: Path) -> d
         ass_path,
         width,
         height,
-        style={key: brain.get("page_" + key) for key in ("caption_font", "caption_color", "caption_size", "caption_position")},
+        style={key: brain.get("page_" + key) for key in ("caption_font", "caption_color", "caption_size", "caption_position")} | {"caption_footer": brain.get("caption_footer", "")},
     )
 
     ass_filter_path = str(ass_path.resolve()).replace("\\", "/").replace(":", "\\:").replace("'", "\\'")
