@@ -261,8 +261,8 @@ class RecordingClipTests(unittest.TestCase):
                     cut_style_duration_bounds(invalid)
 
     def test_recording_clip_drafts_forward_selected_cut_style(self):
-        with patch("denza.recording_clips.create_clip_drafts") as create:
-            create.return_value = self.make_batch()
+        batch = self.make_batch()
+        with patch("denza.recording_clips.create_clip_drafts", return_value=batch) as create:
             create_recording_clip_drafts(
                 self.metadata(),
                 selected_account_id="page-1",
