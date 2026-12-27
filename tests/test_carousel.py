@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import unittest
 import zipfile
@@ -49,7 +50,9 @@ class CarouselTests(unittest.TestCase):
             self.assertFalse(result["published"])
             pdf_path = Path(result["pdf_path"])
             self.assertTrue(pdf_path.is_file())
-            self.assertTrue(pdf_path.read_bytes().startswith(b"%PDF-"))
+            pdf_bytes = pdf_path.read_bytes()
+            self.assertTrue(pdf_bytes.startswith(b"%PDF-"))
+            self.assertEqual(len(re.findall(rb"/Type\\s*/Page\\b", pdf_bytes)), 6)
             manifest = json.loads(Path(result["manifest_path"]).read_text(encoding="utf-8"))
             self.assertEqual(manifest["pdf_file"], "denza-carousel.pdf")
             self.assertEqual(len(manifest["slides"]), 6)
@@ -132,6 +135,10 @@ class CarouselTests(unittest.TestCase):
             )
             self.assertEqual(result["provider"], "fallback_no_source_context")
             self.assertEqual(result["slide_count"], 6)
+            manifest = json.loads(Path(result["manifest_path"]).read_text(encoding="utf-8"))
+            fallback_text = " ".join(slide["body"] for slide in manifest["slides"]).lower()
+            self.assertIn("no verified source summary was supplied", fallback_text)
+            self.assertNotIn("the source provides context", fallback_text)
             complete.assert_not_called()
 
     @patch("denza.carousel.complete_json")
