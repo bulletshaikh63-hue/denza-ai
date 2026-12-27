@@ -1121,7 +1121,29 @@
         }
         return { html: '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(displayName) + '</div><div class="run-row-sub">' + esc(formatDate(run.created_at)) + artifactHint + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ' + cls + '">' + esc(status) + '</span>' + artifactAction + '<a href="' + esc(run.html_url) + '" target="_blank" rel="noopener" aria-label="Open workflow run">' + icon('external') + '</a></div></div>' + (previews ? '<div class="clip-review-grid" data-review-grid="' + esc(run.id) + '">' + previews + '</div>' : '') , runId: run.id, manifest: null };
       }));
-      box.innerHTML = rows.map(function (row) { return row.html; }).join('');
+      let pendingQueueHtml = '';
+      try {
+        const queueFiles = await ghRequest('/repos/' + state.settings.repo + '/contents/data/video-jobs?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+        const activeIds = new Set(runs.map(function (run) {
+          const title = String(run.display_title || run.name || '');
+          const match = title.match(/(?:Denza video|Denza live capture) ([A-Za-z0-9_-]+)/i);
+          return match ? match[1] : '';
+        }).filter(Boolean));
+        const records = await Promise.all((Array.isArray(queueFiles) ? queueFiles : [])
+          .filter(function (item) { return item.name && item.name.endsWith('.json'); })
+          .slice(-12).map(async function (item) {
+            try {
+              const raw = await ghRequest('/repos/' + state.settings.repo + '/contents/' + item.path + '?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+              return JSON.parse(b64DecodeUnicode(raw.content || ''));
+            } catch (_) { return null; }
+          }));
+        pendingQueueHtml = records.filter(function (record) {
+          return record && ['queued', 'running'].includes(record.status) && !activeIds.has(record.job_id);
+        }).map(function (record) {
+          return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(record.job_id || 'Video job') + '</div><div class="run-row-sub">' + esc(record.source_type === 'authorized_hls_live' ? 'Authorized live stream' : 'Long video') + ' · ' + esc(formatDate(record.created_at)) + '</div></div><span class="pill pill-review">' + esc(record.status) + '</span></div>';
+        }).join('');
+      } catch (_) {}
+      box.innerHTML = rows.map(function (row) { return row.html; }).join('') + pendingQueueHtml;
       // Bind manifest clip objects to their rendered cards for review actions.
       const grids = box.querySelectorAll('[data-review-grid]');
       for (const grid of grids) {
