@@ -1,0 +1,62 @@
+"""GitHub-backed persistent status records for cloud video jobs."""
+from __future__ import annotations
+
+import base64
+from datetime import datetime, timezone
+import json
+import re
+from urllib.parse import quote
+
+import requests
+
+
+class VideoJobRecordError(RuntimeError):
+    """Raised when a persistent video job record cannot be updated."""
+
+
+def update_job_record(job_id: str, status: str, repository: str, token: str,
+                      branch: str = "main", details: dict | None = None) -> dict:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", job_id or ""):
+        raise VideoJobRecordError("Invalid job ID.")
+    if status not in {"running", "completed", "failed"}:
+        raise VideoJobRecordError("Invalid job status.")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository or ""):
+        raise VideoJobRecordError("Invalid GitHub repository.")
+    if not token:
+        raise VideoJobRecordError("GITHUB_TOKEN is required.")
+    path = "data/video-jobs/" + job_id + ".json"
+    url = "https://api.github.com/repos/" + repository + "/contents/" + quote(path, safe="/")
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": "Bearer " + token,
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    try:
+        response = requests.get(url, headers=headers, params={"ref": branch}, timeout=20)
+        if response.status_code != 200:
+            raise VideoJobRecordError(f"Could not read queued job record (HTTP {response.status_code}).")
+        payload = response.json()
+        raw = base64.b64decode(payload.get("content", "").replace("\n", ""))
+        record = json.loads(raw.decode("utf-8"))
+        if record.get("job_id") != job_id:
+            raise VideoJobRecordError("Job record ID does not match.")
+        record["status"] = status
+        record["updated_at"] = datetime.now(timezone.utc).isoformat()
+        if details:
+            for key, value in details.items():
+                if key not in {"job_id", "status", "source_url", "token"}:
+                    record[key] = value
+        body = {
+            "message": f"Update Denza video job {job_id}: {status}",
+            "content": base64.b64encode(json.dumps(record, ensure_ascii=False, indent=2).encode("utf-8")).decode("ascii"),
+            "sha": payload["sha"],
+            "branch": branch,
+        }
+        saved = requests.put(url, headers=headers, json=body, timeout=20)
+        if saved.status_code not in {200, 201}:
+            raise VideoJobRecordError(f"Could not save job status (HTTP {saved.status_code}).")
+        return record
+    except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
+        if isinstance(exc, VideoJobRecordError):
+            raise
+        raise VideoJobRecordError(f"GitHub job record update failed: {exc}") from exc
