@@ -1039,7 +1039,11 @@
     box.innerHTML = '<p class="job-meta">Video worker runs load ho rahe hain…</p>';
     try {
       const data = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/long-video-worker.yml/runs?per_page=8');
-      const runs = data.workflow_runs || [];
+      let runs = data.workflow_runs || [];
+      try {
+        const liveData = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/live-stream-worker.yml/runs?per_page=8');
+        runs = runs.concat(liveData.workflow_runs || []).sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); }).slice(0, 8);
+      } catch (_) {}
       if (!runs.length) {
         try {
           const files = await ghRequest('/repos/' + state.settings.repo + '/contents/data/video-jobs?ref=' + encodeURIComponent(state.settings.branch || 'main'));
@@ -1077,7 +1081,7 @@
           try {
             const result = await ghRequest('/repos/' + state.settings.repo + '/actions/runs/' + run.id + '/artifacts?per_page=10');
             artifact = (result.artifacts || []).find(function (item) {
-              return item.name && item.name.indexOf('denza-clips-') === 0 && !item.expired;
+              return item.name && (item.name.indexOf('denza-clips-') === 0 || item.name.indexOf('denza-live-clips-') === 0) && !item.expired;
             }) || null;
           } catch (_) { artifact = null; }
         }
@@ -1224,6 +1228,54 @@
     } finally {
       btn.disabled = false;
       btn.textContent = 'Start Video Processing';
+    }
+  });
+  $('clips-live-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    if (!state.settings.token || !state.settings.repo) {
+      requireConnection('Live capture start karne ke liye GitHub Actions access chahiye.');
+      return;
+    }
+    let parsed;
+    const streamUrl = $('clips-live-url').value.trim();
+    try { parsed = new URL(streamUrl); } catch (_) { setFeedback('clips-live-feedback', 'Valid HTTPS HLS media-playlist URL enter karo.', 'err'); return; }
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+      setFeedback('clips-live-feedback', 'Sirf public HTTPS HLS URL accepted hai; credentials allowed nahi.', 'err');
+      return;
+    }
+    const btn = $('clips-live-btn');
+    btn.disabled = true;
+    btn.textContent = 'Queueing…';
+    setFeedback('clips-live-feedback', 'Authorized live capture job queue mein save ho raha hai…', '');
+    const jobId = 'live-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+    const seconds = $('clips-live-seconds').value;
+    const language = $('clips-live-language').value.trim();
+    const maxClips = $('clips-live-max').value;
+    try {
+      const record = {
+        job_id: jobId, status: 'queued', source_type: 'authorized_hls_live',
+        stream_url: streamUrl, capture_seconds: Number(seconds),
+        language: language, max_clips: Number(maxClips),
+        created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        requested_from: 'Denza Clips Library'
+      };
+      await writeRepoFile('data/video-jobs/' + jobId + '.json',
+        JSON.stringify(record, null, 2), 'Queue Denza live capture ' + jobId);
+      await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/live-stream-worker.yml/dispatches', {
+        method: 'POST',
+        body: { ref: state.settings.branch || 'main', inputs: {
+          job_id: jobId, stream_url: streamUrl, capture_seconds: seconds,
+          language: language, max_clips: maxClips
+        }}
+      });
+      setFeedback('clips-live-feedback', 'Live capture queue ho gaya. Clips Library mein worker status refresh kar sakte ho.', 'ok');
+      toast('Authorized live capture queued.');
+      loadClipJobs();
+    } catch (err) {
+      setFeedback('clips-live-feedback', 'Live capture start nahi hua: ' + err.message + '. Actions write permission aur DENZA_LIVE_ALLOWED_HOSTS repository variable check karo.', 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Capture Authorized Stream';
     }
   });
   $('clips-refresh-btn').addEventListener('click', loadClipJobs);
