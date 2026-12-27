@@ -47,7 +47,8 @@ jobs:
         env:
           PYTHONPATH: src
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status running --details '{"run_id": ${{ github.run_id }}}'
+        run: |
+          python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status running --details '{"run_id": ${{ github.run_id }}}'
       - name: Download validated source video
         env:
           VIDEO_URL: ${{ inputs.video_url }}
