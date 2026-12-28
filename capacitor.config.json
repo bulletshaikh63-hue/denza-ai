@@ -6,6 +6,6 @@
   "server": { "androidScheme": "https" },
   "android": {
     "adjustMarginsForEdgeToEdge": "auto",
-    "backgroundColor": "#0b0618"
+    "backgroundColor": "#090b0f"
   }
 }

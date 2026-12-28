@@ -15,49 +15,13 @@ def has_instagram_creds() -> bool:
 
 
 def upload_release_asset(video_path: Path, job_id: str, tag: str = "denza-reels"):
-    """Uploads MP4 to a GitHub Release so Instagram & dashboard get an instant public MP4 URL.
-    Returns browser_download_url or None."""
-    token = os.environ.get("GITHUB_TOKEN", "").strip()
-    repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
-    if not token or not repo or "/" not in repo:
-        return None
-    sess = http_session()
-    sess.headers.update({"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json"})
-    api = f"https://api.github.com/repos/{repo}"
-    try:
-        rel_r = sess.get(f"{api}/releases/tags/{tag}", timeout=20)
-        if rel_r.status_code == 404:
-            rel_r = sess.post(f"{api}/releases", json={
-                "tag_name": tag,
-                "name": "Denza AI — Generated Reels",
-                "body": "Auto-generated reels by Denza AI (MP4 storage for dashboard & Instagram Graph API).",
-                "draft": False,
-                "prerelease": False,
-            }, timeout=20)
-        rel_r.raise_for_status()
-        release = rel_r.json()
-        rel_id = release["id"]
-        asset_name = f"{job_id}.mp4"
+    """Public GitHub Release video storage is disabled for privacy.
 
-        existing = sess.get(f"{api}/releases/{rel_id}/assets", params={"per_page": 100}, timeout=20).json()
-        for a in (existing if isinstance(existing, list) else []):
-            if a.get("name") == asset_name:
-                sess.delete(f"{api}/releases/assets/{a['id']}", timeout=20)
-
-        upload_base = release["upload_url"].split("{")[0]
-        with open(video_path, "rb") as f:
-            up = sess.post(
-                f"{upload_base}?name={asset_name}",
-                headers={"Content-Type": "video/mp4"},
-                data=f,
-                timeout=180,
-            )
-        up.raise_for_status()
-        return up.json().get("browser_download_url")
-    except Exception as e:
-        print(f"[Denza] Release upload failed: {e}")
-        return None
-
+    Generated media must remain in DENZA's private backend storage. Instagram
+    publishing needs a separately configured, access-controlled media delivery
+    adapter; this function intentionally never uploads or returns a public URL.
+    """
+    return None
 
 def publish_youtube(video_path: Path, title: str, description: str, tags: list, privacy: str = "private") -> dict:
     sess = http_session()

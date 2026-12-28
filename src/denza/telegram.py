@@ -30,35 +30,17 @@ def send_message(text: str, reply_markup=None) -> dict:
 
 
 def send_reel(video_path: Path, caption: str, job_id: str, qc_score: int, headline: str) -> dict:
+    """Send a text-only notification; video previews stay inside the DENZA dashboard."""
     if not enabled():
         return {}
-    kb = {"inline_keyboard": []}
     dash = default_dashboard_url()
-    if dash:
-        kb["inline_keyboard"].append([{"text": "Instant Approve / Reject Panel", "url": f"{dash}?job={job_id}"}])
-    kb["inline_keyboard"].append([
-        {"text": "Approve", "callback_data": f"approve:{job_id}"},
-        {"text": "Reject", "callback_data": f"reject:{job_id}"},
-        {"text": "New Angle", "callback_data": f"regen:{job_id}"},
-    ])
-    text = f"DENZA REEL READY\nQC Score: {qc_score}/100\n\n{headline}\n\n{caption}"[:980]
-    try:
-        with open(video_path, "rb") as f:
-            r = http_session().post(
-                f"{_base()}/sendVideo",
-                data={
-                    "chat_id": os.environ["TELEGRAM_CHAT_ID"].strip(),
-                    "caption": text,
-                    "supports_streaming": "true",
-                    "reply_markup": __import__("json").dumps(kb),
-                },
-                files={"video": (f"{job_id}.mp4", f, "video/mp4")},
-                timeout=120,
-            )
-        return r.json()
-    except Exception as e:
-        send_message(f"Video Telegram par send nahi hui ({e}). Dashboard dekho: {dash}")
-        return {}
+    link = f"{dash}?job={job_id}" if dash else dash
+    text = (
+        f"DENZA REEL READY\nQC Score: {qc_score}/100\n\n"
+        f"{headline}\n\n{caption[:650]}\n\n"
+        f"Open DENZA dashboard to preview and approve: {link or 'Dashboard URL not configured'}"
+    )
+    return send_message(text)
 
 
 def answer_callback(callback_query_id: str, text: str = "") -> None:

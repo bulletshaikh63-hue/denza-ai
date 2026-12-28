@@ -4,7 +4,13 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from . import publish, telegram
+from .approval import approval_is_valid
+from .autopilot import instagram_autopilot_eligible
+from .scheduled_queue import due_scheduled_jobs
+from .media_store import job_media_path, media_vault_root, store_job_media
 from .agent import choose_topic, produce_script
+from .team_runtime import run_team_for_script
+from .qc import evaluate_script, sanitize_script
 from .render import render_reel
 from .sources import evergreen_candidate, fetch_candidates
 from .util import load_json, root_dir, save_json, slugify
@@ -20,6 +26,8 @@ BRAIN_DEFAULTS = {
     "target_duration_sec": 38,
     "resolution": "720x1280",
     "mode": "approve",
+    "autopilot_enabled": False,
+    "team_mode_enabled": False,
     "paused": False,
     "qc_min_score": 72,
     "daily_post_limit": 4,
@@ -78,6 +86,61 @@ def daily_limit_reached(queue: list, brain: dict) -> bool:
     today = _ist_date(now_iso())
     posted = sum(1 for j in queue if j.get("posted_at") and _ist_date(j["posted_at"]) == today)
     return posted >= int(brain.get("daily_post_limit", 4))
+
+
+def process_due_scheduled_jobs(limit: int = 10) -> list:
+    """Process due scheduled jobs when invoked by a trusted persistent worker.
+
+    This is a worker entry point, not a cron service. Hosting must invoke it
+    periodically and provide persistent private media storage.
+    """
+    brain = load_brain()
+    if brain.get("paused") is True:
+        return []
+    queue = load_queue()
+    due = due_scheduled_jobs(queue, limit=limit)
+    processed = []
+    for candidate in due:
+        job = next((item for item in queue if item.get("id") == candidate.get("id")), None)
+        if job is None or job.get("publish_attempted_at") or job.get("posted_at"):
+            continue
+        media_file = job_media_path(root_dir() / "private_media", job["id"])
+        if not media_file.is_file():
+            job["publish_error"] = "Private media unavailable; persistent storage mount is required."
+            save_queue(queue)
+            try:
+                telegram.send_message(
+                    f"DENZA scheduled job {job.get('id')} blocked: private media missing. "
+                    "Worker storage must be persistent; no upload was attempted."
+                )
+            except Exception:
+                pass
+            processed.append(job)
+            continue
+        # Persist an attempt marker before external side effects to avoid
+        # duplicate publishing if the worker is restarted mid-request.
+        job["publish_attempted_at"] = now_iso()
+        save_queue(queue)
+        results, status, message = publish_job_now(job, brain)
+        job["publish_results"] = results
+        job["status"] = "posted" if any(r.get("ok") for r in results) else (
+            "publish_failed" if results else "approved"
+        )
+        if job["status"] == "posted":
+            job["posted_at"] = now_iso()
+        else:
+            job["publish_error"] = message[:500]
+        save_queue(queue)
+        try:
+            telegram.send_message(
+                f"DENZA scheduled job {job.get('id')}: {job['status']}\\n{message[:700]}"
+            )
+        except Exception:
+            pass
+        processed.append(job)
+    if processed:
+        sync_dashboard()
+    return processed
 
 
 def sync_dashboard() -> None:
@@ -151,7 +214,23 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
         job_id = f"{datetime.now(timezone.utc).strftime('%m%d%H%M')}-{uuid.uuid4().hex[:6]}"
         topic_info = _pick_topic(brain, state, topic_override=topic_override if i == 0 else "")
 
-        script, provider, qc, attempts = produce_script(topic_info, brain, history)
+        team_meta = None
+        if brain.get("team_mode_enabled") is True:
+            try:
+                script, team_meta = run_team_for_script(topic_info, brain, history)
+                script = sanitize_script(script, brain)
+                qc = evaluate_script(script, brain, history, use_llm=False)
+                provider = "five-agents-two-judges"
+                attempts = int(team_meta.get("revision_rounds", 0)) + 1
+            except Exception as team_error:
+                script = {"topic": topic_info.get("title", ""), "hook": "", "scenes": [], "caption": "", "hashtags": []}
+                provider = "five-agents-two-judges-blocked"
+                qc = {"passed": False, "score": 0, "critical": True, "checks": [
+                    {"name": "5+2 team", "passed": False, "detail": str(team_error)[:300]}
+                ]}
+                attempts = 0
+        else:
+            script, provider, qc, attempts = produce_script(topic_info, brain, history)
 
         job = {
             "id": job_id,
@@ -185,14 +264,11 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
             out_dir = root / "output" / job_id
             render_info = render_reel(script, topic_info, brain, out_dir)
             video_path = Path(render_info["video_path"])
-            release_url = publish.upload_release_asset(video_path, job_id)
-            if release_url:
-                video_url = release_url
-            else:
-                local_dir = root / "docs" / "assets" / "videos"
-                local_dir.mkdir(parents=True, exist_ok=True)
-                shutil.copyfile(video_path, local_dir / f"{job_id}.mp4")
-                video_url = f"assets/videos/{job_id}.mp4"
+            # Store an opaque media key in the private worker vault. Hosted
+            # Actions storage is ephemeral; production needs a persistent volume.
+            media_info = store_job_media(video_path, media_vault_root(root / "private_media"), job_id)
+            # Never expose videos as public GitHub Release or Pages assets.
+            video_url = ""
 
             job.update({
                 "status": "awaiting_approval" if mode == "approve" else "approved",
@@ -202,6 +278,9 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
                 "resolution": render_info["resolution"],
                 "size_mb": render_info["size_mb"],
                 "video_url": video_url,
+                "media_key": media_info["media_key"],
+                "media_size_bytes": media_info["size_bytes"],
+                "storage_status": "private_configured_path" if media_vault_root(root / "private_media") != (root / "private_media").resolve() else "private_local_ephemeral",
                 "local_cover_path": render_info["cover_path"],
             })
             state.setdefault("seen_urls", []).append(topic_info.get("url", ""))
@@ -247,23 +326,39 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
 
 
 def publish_job_now(job: dict, brain: dict) -> tuple:
+    manual_approved = approval_is_valid(job)
+    instagram_auto_ok, instagram_auto_reason = instagram_autopilot_eligible(
+        job, brain, load_queue()
+    )
+    if not manual_approved and not instagram_auto_ok:
+        return [], "awaiting_approval", (
+            "Publishing blocked: explicit approval required or Instagram autopilot gate not met. "
+            + instagram_auto_reason
+        )
     results = []
     attempted = False
-    out_dir = root_dir() / "output" / job["id"]
-    video_path = out_dir / "reel.mp4"
+    root = root_dir()
+    private_video_path = job_media_path(root / "private_media", job["id"])
+    legacy_video_path = root / "output" / job["id"] / "reel.mp4"
+    video_path = private_video_path if private_video_path.is_file() else legacy_video_path
     script = job.get("script", {})
     tags = script.get("hashtags", [])
     caption = f"{script.get('caption', '')}\n\n" + " ".join(f"#{t}" for t in tags)
 
-    saved = root_dir() / "docs" / "assets" / "videos" / f"{job['id']}.mp4"
-    if not video_path.exists() and saved.exists():
-        video_path = saved
+    # Require the private media file before attempting either platform.
+    wants_youtube = bool(brain.get("auto_post_youtube")) and manual_approved
+    wants_instagram = bool(brain.get("auto_post_instagram")) and (manual_approved or instagram_auto_ok)
+    if (wants_youtube or wants_instagram) and not video_path.is_file():
+        return [], "approved", "Publishing blocked: private video file is unavailable on this worker."
+    # Cross-run access requires a persistent private_media volume.
 
     if daily_limit_reached(load_queue(), brain):
         return results, "approved", "Aaj ki daily post limit poori ho gayi. Kal dobara Approve karo."
 
-    want_yt = bool(brain.get("auto_post_youtube"))
-    want_ig = bool(brain.get("auto_post_instagram"))
+    # YouTube always requires an explicit per-post human approval.
+    want_yt = wants_youtube
+    # Instagram may use the opt-in 10-approval learning gate.
+    want_ig = wants_instagram
 
     if want_yt:
         if publish.has_youtube_creds():
@@ -344,22 +439,15 @@ def handle_control(action: str, job_id: str) -> str:
     if action == "approve":
         if job.get("status") == "posted":
             return "Yeh reel pehle se posted hai."
+        job["status"] = "approved"
+        job["approved_at"] = now_iso()
+        job["approved_by"] = "explicit_user_action"
         video_path = root_dir() / "output" / job_id / "reel.mp4"
-        # If running in a fresh runner for a previously committed job, MP4 is hosted on Release;
-        # YouTube upload needs local file — download it from release URL if missing.
-        if not video_path.exists() and str(job.get("video_url", "")).startswith("https://"):
-            video_path.parent.mkdir(parents=True, exist_ok=True)
-            try:
-                from .util import http_session
-                r = http_session().get(job["video_url"], timeout=120)
-                r.raise_for_status()
-                video_path.write_bytes(r.content)
-            except Exception as e:
-                job["status"] = "approved"
-                job["error"] = f"Local MP4 fetch failed for YouTube: {e}"
-                save_queue(queue)
-                sync_dashboard()
-                return "MP4 download error: " + str(e)[:200]
+        # Use only the private backend-local file; never fetch a public video asset.
+        if not video_path.exists() and job.get("local_video_path"):
+            candidate = Path(job["local_video_path"]).resolve()
+            if candidate.is_file():
+                video_path = candidate
         results, status, summary_msg = publish_job_now(job, brain)
         job["publish_results"] = results
         job["status"] = status

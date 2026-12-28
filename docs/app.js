@@ -25,6 +25,8 @@
     auto_post_youtube: false,
     youtube_privacy: 'private',
     auto_post_instagram: false,
+    autopilot_enabled: false,
+    team_mode_enabled: false,
   };
 
   const SAMPLE_JOB = {
@@ -133,23 +135,55 @@
     verified: false,
     lastFocus: null,
     jobsUpdatedAt: null,
+    liveDataError: null,
   };
 
   function loadLS(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
-      return raw ? Object.assign({}, fallback, JSON.parse(raw)) : Object.assign({}, fallback);
+      const value = raw ? Object.assign({}, fallback, JSON.parse(raw)) : Object.assign({}, fallback);
+      // Migrate legacy settings that may contain a token from older dashboard versions.
+      if (key === LS_SETTINGS) {
+        // Migrate legacy credentials and validate persisted repository routing values.
+        if (Object.prototype.hasOwnProperty.call(value, 'token')) delete value.token;
+        const repoParts = typeof value.repo === 'string' ? value.repo.split('/') : [];
+        if (repoParts.length !== 2 || !/^[\w.-]+\/[\w.-]+$/.test(value.repo) || repoParts.some(function (part) { return part === '.' || part === '..'; })) value.repo = '';
+        if (typeof value.branch !== 'string' || !/^[A-Za-z0-9._/-]{1,100}$/.test(value.branch) ||
+            value.branch.charAt(0) === '/' || value.branch.charAt(value.branch.length - 1) === '/' ||
+            value.branch.indexOf('..') !== -1 || value.branch.indexOf('//') !== -1) value.branch = 'main';
+        try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {}
+      }
+      return value;
     } catch (_) {
       return Object.assign({}, fallback);
     }
   }
   function saveLS(key, obj) {
-    try { localStorage.setItem(key, JSON.stringify(obj)); } catch (_) {}
+    try {
+      const value = Object.assign({}, obj);
+      // Keep repository preferences, but never write access tokens to localStorage.
+      if (key === LS_SETTINGS) delete value.token;
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch (_) {}
   }
   function esc(str) {
     return String(str == null ? '' : str)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function safeMediaUrl(value) {
+    if (typeof value !== 'string' || !value.trim()) return '';
+    const raw = value.trim();
+    // Reject protocol-relative URLs and executable/data schemes.
+    if (raw.indexOf('//') === 0 || raw.indexOf('\\\\') !== -1) return '';
+    try {
+      const parsed = new URL(raw, location.href);
+      if (parsed.username || parsed.password) return '';
+      if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && parsed.origin === location.origin)) return '';
+      return parsed.href;
+    } catch (_) {
+      return '';
+    }
   }
   function icon(name) {
     return '<svg class="ico" aria-hidden="true"><use href="#i-' + name + '"></use></svg>';
@@ -191,7 +225,8 @@
     state.lastFocus = document.activeElement;
     const m = $(id);
     m.hidden = false;
-    const focusable = m.querySelector('input, button');
+    document.body.classList.add('modal-open');
+    const focusable = m.querySelector('input:not([disabled]), button:not([disabled]), a[href], select:not([disabled]), textarea:not([disabled])');
     if (focusable) setTimeout(function () { focusable.focus(); }, 20);
   }
 
@@ -200,8 +235,24 @@
     const vid = m.querySelector('video');
     if (vid) { try { vid.pause(); vid.removeAttribute('src'); vid.load(); } catch (_) {} }
     m.hidden = true;
+    if (!document.querySelector('.modal-backdrop:not([hidden])')) document.body.classList.remove('modal-open');
     if (state.lastFocus && state.lastFocus.focus) state.lastFocus.focus();
   }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab') return;
+    const modal = document.querySelector('.modal-backdrop:not([hidden])');
+    if (!modal) return;
+    const items = Array.from(modal.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+      .filter(function (el) { return el.offsetParent !== null; });
+    if (!items.length) { e.preventDefault(); return; }
+    const first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+      e.preventDefault(); last.focus();
+    } else if (!e.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) {
+      e.preventDefault(); first.focus();
+    }
+  });
 
   document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
     btn.addEventListener('click', function () { closeModal(btn.closest('.modal-backdrop')); });
@@ -220,7 +271,7 @@
     document.documentElement.setAttribute('data-theme', state.ui.theme === 'dark' ? 'dark' : 'light');
     $('theme-icon').innerHTML = '<use href="#i-' + (state.ui.theme === 'dark' ? 'sun' : 'moon') + '"></use>';
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', state.ui.theme === 'dark' ? '#0a0618' : '#0064E6');
+    if (meta) meta.setAttribute('content', state.ui.theme === 'dark' ? '#090b0f' : '#f4f5f7');
   }
   $('theme-btn').addEventListener('click', function () {
     state.ui.theme = state.ui.theme === 'dark' ? 'light' : 'dark';
@@ -238,7 +289,8 @@
         if (active) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
       }
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
   }
 
   document.querySelectorAll('[data-tab]').forEach(function (b) {
@@ -280,21 +332,40 @@
     const method = options.method || 'GET';
     const headers = ghHeaders();
     if (options.body) headers['Content-Type'] = 'application/json';
-    const resp = await fetch('https://api.github.com' + path, {
-      method: method,
-      headers: headers,
-      body: options.body ? JSON.stringify(options.body) : undefined,
-      cache: 'no-store',
-    });
-    let data = {};
-    try { data = await resp.json(); } catch (_) {}
-    if (!resp.ok) {
-      const msg = data && data.message ? data.message : ('HTTP ' + resp.status);
-      const err = new Error(msg);
-      err.status = resp.status;
-      throw err;
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(function () { controller.abort(); }, 30000) : null;
+    try {
+      const resp = await fetch('https://api.github.com' + path, {
+        method: method,
+        headers: headers,
+        body: options.body ? JSON.stringify(options.body) : undefined,
+        cache: 'no-store',
+        signal: controller ? controller.signal : undefined,
+      });
+      let data = {};
+      try { data = await resp.json(); } catch (_) {}
+      if (!resp.ok) {
+        let msg = data && data.message ? data.message : ('HTTP ' + resp.status);
+        if (resp.status === 403 && resp.headers.get('X-RateLimit-Remaining') === '0') {
+          msg = 'GitHub API rate limit reached. Kuch der baad retry karo.';
+        } else if (resp.status === 403) {
+          msg = 'GitHub ne request deny ki. Repository Contents/Actions permissions aur branch access check karo.';
+        } else if (resp.status === 404) {
+          msg = 'GitHub resource nahi mila. Repository, branch, workflow path aur token access check karo.';
+        }
+        const err = new Error(msg);
+        err.status = resp.status;
+        throw err;
+      }
+      return data;
+    } catch (requestError) {
+      if (requestError && requestError.name === 'AbortError') {
+        throw new Error('GitHub request timed out after 30 seconds. Network check karke retry karo.');
+      }
+      throw requestError;
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId);
     }
-    return data;
   }
 
   function b64EncodeUnicode(str) {
@@ -313,21 +384,24 @@
   async function writeRepoFile(path, contentStr, message) {
     const repo = state.settings.repo;
     const branch = state.settings.branch || 'main';
+    const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+    const endpoint = '/repos/' + repo + '/contents/' + encodedPath;
     async function attempt(allowRetry) {
-      const getResp = await fetch('https://api.github.com/repos/' + repo + '/contents/' + path + '?ref=' + encodeURIComponent(branch), {
-        headers: ghHeaders(), cache: 'no-store',
-      });
       let sha;
-      if (getResp.status === 200) {
-        const meta = await getResp.json();
-        sha = meta.sha;
-      }
       try {
-        await ghRequest('/repos/' + repo + '/contents/' + path, {
-          method: 'PUT',
-          body: { message: message, content: b64EncodeUnicode(contentStr), branch: branch, sha: sha },
-        });
+        const meta = await ghRequest(endpoint + '?ref=' + encodeURIComponent(branch));
+        sha = meta.sha;
       } catch (e) {
+        // A missing file is the only expected GET failure; permission, rate-limit,
+        // timeout and network failures must stop before attempting a write.
+        if (e.status !== 404) throw e;
+      }
+      const body = { message: message, content: b64EncodeUnicode(contentStr), branch: branch };
+      if (sha) body.sha = sha;
+      try {
+        await ghRequest(endpoint, { method: 'PUT', body: body });
+      } catch (e) {
+        // A single fresh read handles a concurrent update without masking other errors.
         if (allowRetry && (e.status === 409 || e.status === 422)) return attempt(false);
         throw e;
       }
@@ -351,7 +425,7 @@
     const hasRepo = Boolean(state.settings.repo || detectRepoFromUrl());
     const live = state.verified && hasTok && hasRepo;
     $('conn-pill').classList.toggle('connected', live);
-    $('conn-label').textContent = live ? 'Connected' : (hasTok ? 'Token saved' : 'Demo mode');
+    $('conn-label').textContent = live ? 'Connected' : (hasTok ? 'Session only' : 'Demo mode');
 
     $('chk-repo').classList.toggle('done', hasRepo);
     $('chk-token').classList.toggle('done', hasTok);
@@ -409,6 +483,7 @@
 
   $('settings-clear-btn').addEventListener('click', function () {
     state.settings.token = '';
+    $('s-token').value = '';
     state.verified = false;
     saveLS(LS_SETTINGS, state.settings);
     updateConnectionUI();
@@ -418,11 +493,23 @@
 
   /* ---------- Status & Data ---------- */
   async function fetchLocalJSON(rel) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(function () { controller.abort(); }, 10000) : null;
     try {
-      const r = await fetch(rel + '?ts=' + Date.now(), { cache: 'no-store' });
+      const r = await fetch(rel + '?ts=' + Date.now(), {
+        cache: 'no-store',
+        signal: controller ? controller.signal : undefined,
+        headers: { 'Accept': 'application/json' },
+      });
       if (!r.ok) return null;
+      const contentType = r.headers && r.headers.get('Content-Type');
+      if (contentType && !/application\/(?:[a-z.+-]*\+)?json\b/i.test(contentType)) return null;
       return await r.json();
-    } catch (_) { return null; }
+    } catch (_) {
+      return null;
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+    }
   }
 
   async function loadLiveData(silent) {
@@ -435,7 +522,9 @@
           statusData = JSON.parse(b64DecodeUnicode(stRes.content));
           const bRes = await ghRequest('/repos/' + state.settings.repo + '/contents/docs/data/brain.json?ref=' + encodeURIComponent(state.settings.branch || 'main'));
           brainData = JSON.parse(b64DecodeUnicode(bRes.content));
-        } catch (_) {
+          state.liveDataError = null;
+        } catch (liveError) {
+          state.liveDataError = liveError && liveError.message ? liveError.message : 'Live GitHub sync failed';
           statusData = await fetchLocalJSON('data/status.json');
           brainData = await fetchLocalJSON('data/brain.json');
         }
@@ -537,7 +626,7 @@
     const scores = realJobs.map(function (j) { return j.qc && j.qc.score; }).filter(function (n) { return typeof n === 'number'; });
     $('stat-qc').textContent = scores.length ? Math.round(scores.reduce(function (a, b) { return a + b; }, 0) / scores.length) : (state.ui.hideSample ? '—' : '100*');
 
-    const synLabel = state.jobsUpdatedAt ? ('Last sync: ' + formatDate(state.jobsUpdatedAt)) : 'Sample preview active — live runs ka data yahan aayega.';
+    const synLabel = state.liveDataError ? 'Live sync failed — showing local snapshot. ' + state.liveDataError : (state.jobsUpdatedAt ? ('Last sync: ' + formatDate(state.jobsUpdatedAt)) : 'Sample preview active — live runs ka data yahan aayega.');
     $('sync-time-label').textContent = synLabel;
     $('sample-banner').hidden = state.ui.hideSample;
 
@@ -564,14 +653,15 @@
       const sc = j.script || {};
       const qc = j.qc || { score: 0, checks: [] };
       const qcClass = qc.score >= 80 ? 'pill-posted' : (qc.score >= 65 ? 'pill-review' : 'pill-rejected');
-      const thumb = j.thumbnail || 'assets/sample-cover.jpg';
+      const thumb = safeMediaUrl(j.thumbnail || 'assets/sample-cover.jpg');
+      const videoUrl = safeMediaUrl(j.video_url);
       const dur = j.duration_sec ? Math.round(j.duration_sec) + 's' : '';
       const checksHtml = (qc.checks || []).map(function (c) {
         return '<li class="' + (c.passed ? 'ok' : 'bad') + '"><strong>' + esc(c.name) + ':</strong> ' + esc(c.detail) + '</li>';
       }).join('');
       const canApprove = j.status === 'awaiting_approval' || j.status === 'approved' || j.is_sample;
       return '<article class="job-card" data-jobcard="' + esc(j.id) + '">' +
-        '<button type="button" class="job-thumb-btn" data-play="' + esc(j.id) + '" aria-label="Watch reel preview: ' + esc(sc.headline || sc.topic || '') + '">' +
+        '<button type="button" class="job-thumb-btn" data-play="' + esc(j.id) + '"' + (videoUrl ? '' : ' disabled') + ' aria-label="' + (videoUrl ? 'Watch reel preview: ' : 'Private preview unavailable: ') + esc(sc.headline || sc.topic || '') + '">' +
           (thumb ? '<img src="' + esc(thumb) + '" alt="Reel cover" loading="lazy" onerror="this.style.display=\'none\'" />' : '') +
           '<span class="play-overlay"><span>' + icon('play') + '</span></span>' +
         '</button>' +
@@ -586,7 +676,7 @@
           '<div class="job-actions">' +
             (canApprove ? '<button type="button" class="btn btn-primary btn-sm" data-act="approve" data-id="' + esc(j.id) + '">' + icon('check') + '<span>Approve</span></button>' : '') +
             (j.status !== 'rejected' ? '<button type="button" class="btn btn-outline-danger btn-sm" data-act="reject" data-id="' + esc(j.id) + '">' + icon('x') + '<span>Reject</span></button>' : '') +
-            '<a class="btn btn-ghost btn-sm" href="' + esc(j.video_url || '#') + '" target="_blank" rel="noopener">Download MP4</a>' +
+            (videoUrl ? '<a class="btn btn-ghost btn-sm" href="' + esc(videoUrl) + '" target="_blank" rel="noopener">Download MP4</a>' : '<span class="btn btn-ghost btn-sm" aria-disabled="true">Private media · preview not connected</span>') +
           '</div>' +
           '<details class="job-details"><summary>QC report, script &amp; caption</summary>' +
             '<p class="job-meta"><strong>Spoken hook:</strong> ' + esc(sc.hook || '') + '</p>' +
@@ -635,14 +725,24 @@
   });
 
   function openVideoModal(job) {
+    if (!job) return;
+    const mediaUrl = safeMediaUrl(job.video_url) || (job.id && !job.is_sample
+      ? '/api/media/' + encodeURIComponent(job.id) : '');
+    if (!mediaUrl) {
+      toast('Private preview ke liye authenticated DENZA media backend connect hona chahiye.', 'Private media');
+      return;
+    }
     $('video-modal-title').textContent = (job.script && job.script.headline) || 'Reel Preview';
     const v = $('preview-video');
-    v.src = job.video_url || '';
+    v.onerror = function () {
+      toast('Private preview unavailable: same-origin backend, login, account access aur persistent media storage verify karo.', 'Private media');
+    };
+    v.src = mediaUrl;
     const actions = $('video-modal-actions');
     actions.innerHTML = '';
     const dl = document.createElement('a');
     dl.className = 'btn btn-ghost btn-sm';
-    dl.href = job.video_url || '';
+    dl.href = mediaUrl;
     dl.target = '_blank';
     dl.rel = 'noopener';
     dl.textContent = 'Open / Download MP4';
@@ -659,6 +759,14 @@
   }
 
   async function doJobAction(action, jobId, btn) {
+    if (action !== 'approve' && action !== 'reject') {
+      toast('Unsupported dashboard action blocked.');
+      return;
+    }
+    if (typeof jobId !== 'string' || !/^[A-Za-z0-9_-]{1,100}$/.test(jobId)) {
+      toast('Invalid job ID. Action blocked.');
+      return;
+    }
     const job = findJob(jobId);
     if (job && job.is_sample) {
       toast('Yeh sample preview hai. Apne live reels par Approve use karne ke liye GitHub connect karo.', 'Connect GitHub', function () { openSettings(''); });
@@ -726,6 +834,8 @@
     $('b-youtube_privacy').value = b.youtube_privacy || 'private';
     $('b-auto_post_instagram').checked = Boolean(b.auto_post_instagram);
     $('b-paused').checked = Boolean(b.paused);
+    $('b-autopilot_enabled').checked = Boolean(b.autopilot_enabled);
+    $('b-team_mode_enabled').checked = Boolean(b.team_mode_enabled);
     state.bannedList = Array.isArray(b.banned_words) ? b.banned_words.slice() : [];
     renderBannedChips();
   }
@@ -796,6 +906,8 @@
       youtube_privacy: $('b-youtube_privacy').value,
       auto_post_instagram: $('b-auto_post_instagram').checked,
       paused: $('b-paused').checked,
+      autopilot_enabled: $('b-autopilot_enabled').checked,
+      team_mode_enabled: $('b-team_mode_enabled').checked,
     });
     return { brain: merged };
   }
@@ -859,7 +971,7 @@
         method: 'POST',
         body: { ref: state.settings.branch || 'main', inputs: { topic: topic, count: String(count), mode: mode } },
       });
-      setFeedback('run-feedback', 'Success! Workflow dispatch ho gaya. GitHub runner queue + render milakar ~5–8 minute mein reel Telegram par aayegi (auto mode mein post bhi).', 'ok');
+      setFeedback('run-feedback', 'Workflow dispatch successful. Job status DENZA dashboard queue mein check karo; private video preview ke liye authenticated same-origin media backend required hai. Telegram par video nahi bheja jayega.', 'ok');
       toast('Run started on GitHub Actions.');
       setTimeout(loadRuns, 4000);
     } catch (err) {
@@ -929,6 +1041,127 @@
       }
     } catch (_) {}
   }
+
+
+  /* ---------- Clip Lab: transcript-window draft ranking ---------- */
+  const rankTranscriptWindows = window.DenzaClipRanker.rankTranscriptWindows;
+
+  /* Local-only source preview and editable in/out points. No upload or export. */
+  const clipVideo = $('clip-source-video');
+  const clipMediaInput = $('clip-media');
+  let clipObjectUrl = '';
+  let clipPreviewActive = false;
+  let privateMediaActive = false;
+  const privateMediaJobInput = $('private-media-job');
+  const loadPrivateMediaButton = $('load-private-media-btn');
+  function clearClipObjectUrl() {
+    if (clipObjectUrl) { URL.revokeObjectURL(clipObjectUrl); clipObjectUrl = ''; }
+  }
+  if (loadPrivateMediaButton && privateMediaJobInput && clipVideo) {
+    loadPrivateMediaButton.addEventListener('click', function () {
+      const jobId = privateMediaJobInput.value.trim();
+      if (!/^[A-Za-z0-9_-]{1,100}$/.test(jobId)) {
+        $('clip-preview-feedback').textContent = 'Valid job ID enter karo.';
+        return;
+      }
+      if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        $('clip-preview-feedback').textContent = 'Private media preview ke liye HTTPS backend required hai.';
+        return;
+      }
+      clearClipObjectUrl();
+      clipVideo.pause();
+      clipVideo.removeAttribute('src');
+      clipVideo.src = '/api/media/' + encodeURIComponent(jobId);
+      clipVideo.load();
+      privateMediaActive = true;
+      $('clip-preview-feedback').textContent = 'Private preview request sent. Backend login aur account permission verify karega; access fail hone par sign in ya ownership check karo.';
+    });
+  }
+  if (clipMediaInput && clipVideo) {
+    clipMediaInput.addEventListener('change', function () {
+      const file = clipMediaInput.files && clipMediaInput.files[0];
+      if (!file) return;
+      if (!file.type.startsWith('video/')) {
+        $('clip-preview-feedback').textContent = 'Please select a video file.';
+        return;
+      }
+      clearClipObjectUrl();
+      privateMediaActive = false;
+      clipObjectUrl = URL.createObjectURL(file);
+      clipVideo.src = clipObjectUrl;
+      clipVideo.load();
+      $('clip-preview-feedback').textContent = 'Local preview ready. The file has not been uploaded.';
+    });
+    clipVideo.addEventListener('loadedmetadata', function () {
+      $('clip-start').max = String(Math.max(0, clipVideo.duration));
+      $('clip-end').max = String(Math.max(0, clipVideo.duration));
+      $('clip-end').value = String(Math.min(15, clipVideo.duration));
+    });
+    clipVideo.addEventListener('timeupdate', function () {
+      const end = Number($('clip-end').value);
+      if (clipPreviewActive && Number.isFinite(end) && clipVideo.currentTime >= end) {
+        clipVideo.pause();
+        clipPreviewActive = false;
+      }
+    });
+    const previewButton = $('preview-clip-btn');
+    if (previewButton) previewButton.addEventListener('click', function () {
+      const start = Number($('clip-start').value), end = Number($('clip-end').value);
+      if (!clipVideo.src || !Number.isFinite(clipVideo.duration)) {
+        $('clip-preview-feedback').textContent = 'Select a local video first.';
+        return;
+      }
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || end > clipVideo.duration) {
+        $('clip-preview-feedback').textContent = 'Set valid in/out points within the video duration.';
+        return;
+      }
+      clipVideo.currentTime = start;
+      clipPreviewActive = true;
+      clipVideo.play().catch(function () {
+        clipPreviewActive = false;
+        $('clip-preview-feedback').textContent = 'Playback was blocked by the browser. Press Play on the video.';
+      });
+      $('clip-preview-feedback').textContent = privateMediaActive ? 'Previewing authorized private server media.' : 'Previewing selected local range. This is not an exported clip.';
+    });
+    const stopButton = $('stop-clip-btn');
+    if (stopButton) stopButton.addEventListener('click', function () {
+      clipVideo.pause(); clipPreviewActive = false;
+      $('clip-preview-feedback').textContent = 'Preview stopped.';
+    });
+    window.addEventListener('beforeunload', function () {
+      clearClipObjectUrl();
+    });
+  }
+
+  const rankClipsBtn = $('rank-clips-btn');
+  if (rankClipsBtn) rankClipsBtn.addEventListener('click', function () {
+    const feedback = $('clip-feedback'), results = $('clip-results');
+    try {
+      const raw = JSON.parse($('clip-transcript').value);
+      if (!Array.isArray(raw) || !raw.length) throw new Error('Transcript JSON must be a non-empty array.');
+      const min = Number($('clip-min').value), max = Number($('clip-max').value);
+      if (!Number.isFinite(min) || !Number.isFinite(max) || min <= 0 || max < min) throw new Error('Duration range invalid hai.');
+      const terms = $('clip-terms').value.toLowerCase().split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      const ranked = rankTranscriptWindows(raw, min, max, terms);
+      if (!ranked.length) throw new Error('Is duration range mein koi valid clip window nahi mili.');
+      results.innerHTML = ranked.map(function (c, index) {
+        return '<article class="clip-result-card"><div class="clip-result-top"><strong>Draft ' + (index + 1) + '</strong><span class="pill pill-review">Heuristic · ' + c.score + '/100</span></div>' +
+          '<p class="clip-time">' + c.start.toFixed(2) + 's — ' + c.end.toFixed(2) + 's · ' + c.duration.toFixed(1) + 's</p>' +
+          '<p class="clip-transcript">' + esc(c.transcript) + '</p><p class="clip-reasons">' + esc(c.reasons.join(' · ')) + '</p></article>';
+      }).join('');
+      feedback.textContent = ranked.length + ' heuristic clip windows ready. Approval required; no media rendered or published.';
+      feedback.className = 'form-feedback ok';
+    } catch (err) {
+      feedback.textContent = err.message || 'Transcript parse nahi hua.';
+      feedback.className = 'form-feedback err';
+      results.innerHTML = '';
+    }
+  });
+  const clearClipsBtn = $('clear-clips-btn');
+  if (clearClipsBtn) clearClipsBtn.addEventListener('click', function () {
+    $('clip-transcript').value = ''; $('clip-results').innerHTML = '<div class="empty-state"><h3>No clip drafts yet</h3><p>Paste a timestamped transcript to create heuristic candidate windows.</p></div>';
+    $('clip-feedback').textContent = ''; $('clip-feedback').className = 'form-feedback';
+  });
 
   async function boot() {
     applyTheme();

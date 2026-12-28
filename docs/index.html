@@ -3,17 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0064E6" />
-  <title>Denza — AI Content Studio</title>
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png" />
+  <meta name="theme-color" content="#090b0f" />
+  <title>DENZA AI — Command Centre</title>
+  <link rel="icon" type="image/svg+xml" href="assets/denza-icon.svg" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <svg class="svg-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-core" viewBox="0 0 24 24"><path d="M4 2.5 21 12 4 21.5Z" fill="#ff3038" stroke="#ff3038" stroke-linejoin="round"/><path d="m8 7 9 5-9 5Z" fill="#fff" stroke="#fff" stroke-linejoin="round"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><polygon points="6 3 20 12 6 21 6 3" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3zM19 16l.9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16z"/></symbol>
     <symbol id="i-brain" viewBox="0 0 24 24"><path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M12 5v13"/></symbol>
@@ -38,12 +36,12 @@
   <header class="topbar">
     <div class="topbar-inner">
       <a href="#" class="brand" id="brand-home" aria-label="Denza home">
-        <span class="brand-mark" aria-hidden="true"><svg><use href="#i-play"></use></svg></span>
-        <span class="brand-name">Denza</span>
+        <span class="brand-mark" aria-hidden="true"><svg><use href="#i-core"></use></svg></span>
+        <span class="brand-name">DENZA AI</span>
         <span class="version-badge">v1.0</span>
       </a>
       <div class="topbar-actions">
-        <span class="conn-pill" id="conn-pill"><span class="conn-dot"></span><span id="conn-label">Demo mode</span></span>
+        <span class="conn-pill" id="conn-pill" role="status" aria-live="polite" aria-atomic="true"><span class="conn-dot"></span><span id="conn-label">Demo mode</span></span>
         <button type="button" class="icon-btn" id="theme-btn" aria-label="Toggle color theme" title="Theme">
           <svg class="ico" id="theme-icon"><use href="#i-moon"></use></svg>
         </button>
@@ -81,8 +79,8 @@
             </div>
           </div>
 
-          <div class="hero"><p>Welcome back, Altaf! 👋</p><h2>DENZA <em>AI</em></h2><p>Automate • Create • Grow</p></div>
-          <div class="flow"><h3>⚡ AI Production Pipeline</h3><ol><li><svg class="ico"><use href="#i-grid"></use></svg><span>Research</span></li><li><svg class="ico"><use href="#i-book"></use></svg><span>Script</span></li><li><svg class="ico"><use href="#i-zap"></use></svg><span>Video</span></li><li><svg class="ico"><use href="#i-brain"></use></svg><span>QC</span></li></ol></div>
+          <section class="hero denza-command-hero" aria-label="DENZA AI command centre"><div class="hero-copy"><span class="hero-kicker">JARVIS-STYLE CREATOR COMMAND CENTRE</span><div class="hero-brand-lockup"><span class="hero-play-mark"><svg aria-hidden="true"><use href="#i-core"></use></svg></span><h2>DENZA <em>AI</em></h2></div><p class="hero-tagline">Create <i>•</i> Automate <i>•</i> Grow</p><p class="hero-caption">One command centre for your content workflow.</p></div><div class="reactor-hud" aria-hidden="true"><span class="reactor-ring reactor-ring-outer"></span><span class="reactor-ring reactor-ring-mid"></span><span class="reactor-ring reactor-ring-inner"></span><span class="reactor-core"><svg><use href="#i-core"></use></svg></span></div></section>
+          <section class="flow denza-team-panel" aria-label="AI team and quality gates"><div class="team-panel-heading"><h3>DENZA AI TEAM</h3><span class="team-status">7-stage workflow</span></div><div class="team-status-grid"><div><strong>05</strong><span>Specialist agents</span><small>Scout · Strategist · Creator · Editor · Publisher</small></div><div><strong>02</strong><span>Independent judges</span><small>Sentinel · Oracle · Both must pass</small></div></div><p class="team-footnote">Provider calls require configured API credentials. Human approval remains the publishing gate.</p></section>
           <div class="flow"><h3>📊 Last 7 Days</h3><div class="week" id="week-chart"></div></div>
           <div class="flow"><h3>🕘 Recent Activity</h3><ul class="activity" id="activity-list"></ul></div>
           <div class="stats-grid" aria-label="Pipeline statistics">
@@ -118,6 +116,45 @@
           </div>
 
           <div id="jobs-list" class="jobs-list" aria-live="polite"></div>
+
+          <section class="clip-lab panel" aria-labelledby="clip-lab-heading">
+            <div class="clip-lab-head">
+              <div><p class="clip-kicker">SNIP / CLIP WORKSPACE</p><h2 id="clip-lab-heading">Clip Lab</h2>
+              <p class="page-sub">Authorized footage ke provider-generated word timestamps paste karke clip draft windows rank karo.</p></div>
+              <span class="pill pill-review">Draft only</span>
+            </div>
+            <div class="clip-source">
+              <label class="field" for="clip-media"><span>Authorized local video</span>
+                <input id="clip-media" class="input" type="file" accept="video/*">
+                <small class="field-hint">Local files stay in this browser tab and are not uploaded.</small>
+              </label>
+              <div class="clip-controls">
+                <label class="field"><span>Private job ID (same-origin backend)</span><input id="private-media-job" class="input" type="text" inputmode="text" maxlength="100" placeholder="job_123"></label>
+                <div class="field"><span> </span><button type="button" class="btn btn-ghost" id="load-private-media-btn">Load private preview</button></div>
+              </div>
+              <small class="field-hint">Server preview requires DENZA backend mounted on this exact origin, an active secure login session, and account ownership permission. No public URL or token is stored in the dashboard.</small>
+              <video id="clip-source-video" class="clip-source-video" controls playsinline preload="metadata" aria-label="Authorized source video preview"></video>
+              <div class="clip-controls">
+                <label class="field"><span>Clip start (seconds)</span><input id="clip-start" class="input" type="number" min="0" step="0.1" value="0"></label>
+                <label class="field"><span>Clip end (seconds)</span><input id="clip-end" class="input" type="number" min="0" step="0.1" value="15"></label>
+              </div>
+              <div class="form-actions"><button type="button" class="btn btn-ghost" id="preview-clip-btn">Preview selected range</button><button type="button" class="btn btn-ghost" id="stop-clip-btn">Stop preview</button></div>
+              <p id="clip-preview-feedback" class="form-feedback" role="status" aria-live="polite"></p>
+            </div>
+            <label class="field" for="clip-transcript"><span>Word-timed transcript JSON</span>
+              <textarea id="clip-transcript" class="input textarea mono-sm" rows="7" placeholder='[{"text":"Why","start":0,"end":0.5},{"text":"does","start":0.5,"end":0.8}]'></textarea>
+              <small class="field-hint">Expected: JSON array of objects with text, start and end (seconds). Transcription provider is not connected in this dashboard yet.</small>
+            </label>
+            <div class="clip-controls">
+              <label class="field"><span>Minimum seconds</span><input id="clip-min" class="input" type="number" min="5" max="120" value="15"></label>
+              <label class="field"><span>Maximum seconds</span><input id="clip-max" class="input" type="number" min="10" max="180" value="60"></label>
+              <label class="field"><span>Topic terms (comma separated)</span><input id="clip-terms" class="input" type="text" placeholder="AI, creator, tutorial"></label>
+            </div>
+            <div class="form-actions"><button type="button" class="btn btn-primary" id="rank-clips-btn">Rank clip drafts</button><button type="button" class="btn btn-ghost" id="clear-clips-btn">Clear</button></div>
+            <p id="clip-feedback" class="form-feedback" role="status" aria-live="polite"></p>
+            <div id="clip-results" class="clip-results" aria-live="polite"><div class="empty-state"><h3>No clip drafts yet</h3><p>Paste a timestamped transcript to create heuristic candidate windows.</p></div></div>
+          </section>
+
 
           <div id="sample-banner" class="sample-note">
             <div class="sample-note-text">
@@ -203,12 +240,12 @@
                 <label class="mode-card">
                   <input type="radio" name="b-mode" value="approve" checked />
                   <span class="mode-card-title">Approve-first (Safe)</span>
-                  <span class="mode-card-desc">Reel Telegram par aayegi, tumhare OK ke bina post nahi hogi.</span>
+                  <span class="mode-card-desc">Reel DENZA dashboard approval queue mein aayegi; tumhare OK ke bina post nahi hogi.</span>
                 </label>
                 <label class="mode-card">
                   <input type="radio" name="b-mode" value="auto" />
                   <span class="mode-card-title">Full Auto</span>
-                  <span class="mode-card-desc">QC pass hua video enabled platforms par auto-post hoga.</span>
+                  <span class="mode-card-desc">Instagram: 10 successful approvals ke baad opt-in autopilot. YouTube: har post par manual approval.</span>
                 </label>
               </div>
               <div class="form-grid-2">
@@ -265,6 +302,20 @@
               </label>
               <label class="switch-row">
                 <span>
+                  <strong>Enable Instagram Autopilot</strong>
+                  <small>Explicit opt-in. Pehle 10 distinct successful human approvals aur QC pass zaroori; YouTube hamesha per-post approval.</small>
+                </span>
+                <input type="checkbox" id="b-autopilot_enabled" class="switch" />
+              </label>
+              <label class="switch-row">
+                <span>
+                  <strong>Use 5 Agents + 2 Judges</strong>
+                  <small>Scout, Strategist, Creator, Editor, Publisher + Sentinel and Oracle. Gemini/Groq API credentials required; both judges must approve.</small>
+                </span>
+                <input type="checkbox" id="b-team_mode_enabled" class="switch" />
+              </label>
+              <label class="switch-row">
+                <span>
                   <strong>Pause Autopilot</strong>
                   <small>Pause on rakhte hi scheduled runs video generate nahi karenge.</small>
                 </span>
@@ -310,8 +361,8 @@
               <label class="field">
                 <span>Publishing mode</span>
                 <select id="run-mode" class="input">
-                  <option value="approve">Approve-first (Telegram review)</option>
-                  <option value="auto">Full Auto (QC pass → auto-post)</option>
+                  <option value="approve">Approve-first (in-app DENZA review)</option>
+                  <option value="auto">Autopilot (sirf configured permissions + eligibility ke baad)</option>
                 </select>
               </label>
             </div>
@@ -357,15 +408,12 @@
                 <a class="btn btn-ghost btn-sm" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">
                   <svg class="ico"><use href="#i-external"></use></svg><span>Get free Gemini API key</span>
                 </a>
-                <a class="btn btn-ghost btn-sm" href="https://t.me/BotFather" target="_blank" rel="noopener">
-                  <svg class="ico"><use href="#i-external"></use></svg><span>Telegram BotFather</span>
-                </a>
+                
               </div>
               <ul class="clean-list">
                 <li><code>GEMINI_API_KEY</code> — Google AI Studio se free (ya <code>GROQ_API_KEY</code> GroqConsole se free).</li>
-                <li><code>TELEGRAM_BOT_TOKEN</code> — Telegram mein <strong>@BotFather</strong> kholo → <code>/newbot</code> bhejo → token copy karo.</li>
-                <li><code>TELEGRAM_CHAT_ID</code> — Telegram mein <strong>@userinfobot</strong> ko <code>/start</code> bhejo → woh tumhara numeric Id dega.</li>
-                <li><strong>Zaroori:</strong> Apne bot ko Telegram par <code>/start</code> karke start karna mat bhoolna — warna bot message nahi bhej sakta.</li>
+                <li><code>TELEGRAM_BOT_TOKEN</code> aur <code>TELEGRAM_CHAT_ID</code> optional hain — sirf text-based operational alerts aur remote commands ke liye.</li>
+                <li><strong>Media delivery:</strong> Rendered Reels aur previews DENZA dashboard ke private in-app media area mein hi rahenge. Telegram par video ya preview nahi bheja jayega.</li>
                 <li><code>PEXELS_API_KEY</code> (optional free) — real stock video clips ke liye; bina iske clean graphic cards render hote hain.</li>
               </ul>
             </article>
@@ -375,7 +423,7 @@
               <ol class="num-list">
                 <li>GitHub repo ka <strong>Actions</strong> tab kholo → agar banner aaye “Workflows aren’t being run” toh <strong>I understand my workflows, go ahead and enable them</strong> click karo.</li>
                 <li>Left side mein <strong>Denza Autopilot</strong> select karo → right side <strong>Run workflow</strong> dropdown → <strong>Run workflow</strong> green button.</li>
-                <li>5–8 minute mein rendered reel tumhare Telegram par aa jayegi QC score ke saath.</li>
+                <li>Workflow complete hone par job status DENZA dashboard ki queue mein check karo. Video preview ke liye authenticated private media backend zaroori hai; Telegram video delivery use nahi hoti.</li>
               </ol>
               <a class="btn btn-primary btn-sm" id="link-actions" href="https://github.com" target="_blank" rel="noopener">
                 <svg class="ico"><use href="#i-zap"></use></svg><span>Open GitHub Actions tab</span>
@@ -400,7 +448,7 @@
                 <div class="cmd-row"><code>/mode auto</code><button type="button" class="copy-btn" data-copy="/mode auto">Copy</button></div>
                 <div class="cmd-row"><code>/pause</code><button type="button" class="copy-btn" data-copy="/pause">Copy</button></div>
               </div>
-              <p class="hint-text">Text commands har 10 min ke listener workflow mein process hote hain. Instant result chahiye toh “Instant Approve / Reject Panel” link se yeh dashboard kholo.</p>
+              <p class="hint-text">Telegram optional text-only remote control aur operational alerts ke liye hai. Reels, clips aur previews hamesha DENZA ke andar hi deliver honge.</p>
             </article>
 
             <article class="guide-block">
@@ -445,13 +493,13 @@
           </div>
           <ul class="check-list" id="setup-checklist">
             <li id="chk-repo"><span class="check-dot"></span><span>GitHub repo connected</span></li>
-            <li id="chk-token"><span class="check-dot"></span><span>Dashboard API token saved</span></li>
+            <li id="chk-token"><span class="check-dot"></span><span>Dashboard session token</span></li>
             <li id="chk-live"><span class="check-dot"></span><span>Live repo verified</span></li>
           </ul>
           <button type="button" class="btn btn-ghost btn-block" id="side-connect-btn">
             <svg class="ico"><use href="#i-settings"></use></svg><span>Connect GitHub</span>
           </button>
-          <p class="privacy-note">Token sirf is phone ke browser localStorage mein rehta hai. Kisi third-party server par nahi jaata.</p>
+          <p class="privacy-note">Token current browser session ki memory mein rehta hai; page reload ya tab band hone par dobara connect karna hoga.</p>
         </div>
       </aside>
     </div>
@@ -488,7 +536,7 @@
             <input type="password" id="s-token" class="input mono-sm" placeholder="ghp_… or github_pat_…" autocomplete="off" />
             <button type="button" class="mini-btn" id="toggle-token-vis">Show</button>
           </div>
-          <small class="field-hint">Classic PAT mein <code>repo</code> aur <code>workflow</code> scope tick karo. Fine-grained PAT mein: Contents Read/Write + Actions Read/Write.</small>
+          <small class="field-hint">Minimum required repository permissions hi do: Contents Read/Write aur Actions Read (workflow dispatch chahiye toh Actions Write). Token ko kisi ke saath share mat karo.</small>
         </label>
         <a href="https://github.com/settings/tokens/new?scopes=repo,workflow&description=Denza%20Panel" target="_blank" rel="noopener" class="btn btn-ghost btn-sm">
           <svg class="ico"><use href="#i-external"></use></svg><span>Create PAT on GitHub</span>
@@ -499,7 +547,7 @@
           <button type="button" class="btn btn-ghost" id="settings-clear-btn">Disconnect</button>
         </div>
       </form>
-      <p class="privacy-note">Security: Token sirf <code>api.github.com</code> ko bheja jaata hai. Local browser storage clear karne par token hat jata hai.</p>
+      <p class="privacy-note">Security: Token sirf GitHub API requests ke Authorization header mein bheja jaata hai. DENZA ise persistent browser storage mein save nahi karta.</p>
     </div>
   </div>
 
@@ -515,8 +563,9 @@
     </div>
   </div>
 
-  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+  <div class="toast-region" id="toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
 
-  <script src="app.js"></script>
+  <script src="clip-ranker.js"></script>
+<script src="app.js"></script>
 </body>
 </html>
