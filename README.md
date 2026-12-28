@@ -75,3 +75,6 @@ Local run par MP4 `output/<job_id>/reel.mp4` mein save hoti hai aur dashboard ke
 - `docs/` — GitHub Pages dashboard (`index.html`, `styles.css`, `app.js`), icons, sample reel
 - `scripts/github_uploader.py` — Zero-dependency GitHub repo creator/uploader for Android Termux
 - `tests/` — Unit tests (`python3 -m unittest discover -s tests`)
+
+## Five-agent / two-judge orchestration core
+The provider-injected orchestration core defines Scout, Strategist, Creator, Editor and Publisher stages, followed by independent Sentinel and Oracle reviews. It requires all seven callables, bounds revision attempts, fails closed on blocked agents or rejected judges, and only returns work eligible for human approval. It never publishes. This is the orchestration core only; production provider wiring and pipeline activation are separate integration steps.
