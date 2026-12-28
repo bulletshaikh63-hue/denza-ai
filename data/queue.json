@@ -1,5 +1,104 @@
 [
   {
+    "id": "12280421-83c2af",
+    "created_at": "2026-12-28T04:21:19.162730+00:00",
+    "status": "awaiting_approval",
+    "mode": "approve",
+    "llm_provider": "fallback",
+    "attempts": 3,
+    "source_title": "In first-ever case in China, hackers use AI tools to break into payment companies internal management sys - The Times of India",
+    "topic_kind": "news",
+    "video_url": "https://github.com/bulletshaikh63-hue/denza-ai/releases/download/denza-reels/12280421-83c2af.mp4",
+    "thumbnail": "assets/covers/12280421-83c2af.jpg",
+    "publish_results": [],
+    "script": {
+      "topic": "In first-ever case in China, hackers use AI tools to break into payment companies internal management sys - The Times of",
+      "headline": "In first-ever case in China, hackers use AI",
+      "hook": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+      "language": "hinglish",
+      "scenes": [
+        {
+          "narration": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+          "visual_query": "technology innovation abstract",
+          "on_screen": "NEW UPDATE"
+        },
+        {
+          "narration": "Samaachar ye hai: In first-ever case in China, hackers use AI tools to break into payment companies internal management sys - The Times of India.",
+          "visual_query": "In first-ever case in China, hackers use AI tools to break i",
+          "on_screen": "KHABAR"
+        },
+        {
+          "narration": "The Times of India ke report ke mutabik, In first-ever case in China, hackers use AI tools to break into payment companies internal management sys &nbsp;&nbsp; The Times of India.",
+          "visual_query": "newsroom data screen",
+          "on_screen": "DETAILS"
+        },
+        {
+          "narration": "Practical baat simple hai — hype par bharosa karne se pehle cheez ko khud test karo aur source verify karo.",
+          "visual_query": "creator workspace laptop",
+          "on_screen": "TAKEAWAY"
+        },
+        {
+          "narration": "Aisi seedhi aur verified tech updates ke liye follow karo aur reel save kar lo.",
+          "visual_query": "smartphone social media",
+          "on_screen": "SAVE & FOLLOW"
+        }
+      ],
+      "caption": "In first-ever case in China, hackers use AI tools to break into payment companies internal management sys - The Times of India\n\nThe Times of India ke aadhar par quick breakdown. Decision se pehle original source bhi check kar lena.",
+      "hashtags": [
+        "tech",
+        "ai",
+        "technews",
+        "creators"
+      ],
+      "sources": [
+        "https://news.google.com/rss/articles/CBMikgNBVV95cUxNZnZMWjBjc0JlS0RRN01LSVE3aHRBNmV0MHh1S19Zcm9GYTEtRVMzMWhrODB6T3FvemUya3cyRF8ycDF2VGtaSWRxUUIwbFYtY0RYZ280cjFFRFd4MWpQY3RGcmI0MGFTMjVZTFFWSC1Yc2dVSVZKR09adFRDTHczRWpnTzhzLWU4NUZOdGprSDdNSzVvRWVmMmFzX3NqelJQWHJCUXQ5VV9pMDYzaFhlSGlDaF9QX3dkUXpWYW5SVmMtUEEzYXZMUk9mUVRVQWM5OU0xWWx1Sy1oNmVlS0ZyQWpJOWh3YlhzYngwY2RFbVdiXzZyRlFyVEVvN2treVZpYkltYzV1SjdoNEp4WGZjdFNtVlB1NnpFbUZoTEozNmVGb3JmMHlnTksyOHhhUGF1TFVJM2llcWc0dDZpMGpDb05PS3pnRDR3STU1WUhQMnpGRGJlX1lkd3JDSHBfaDg0dll1MlZUM0ZyX1lObFNUM0Vab1JoRV8zQWZmbHZja3Y3cW42VzFnczlhTUVtSGJGRHfSAZcDQVVfeXFMTmotSjZGcEFrem9BUTFPS25YdXVrMGtmTUtaZTAyVi1TTnZyOXN5UHFBQV82SzdWb3p3dnBPT2tZbW5jQXplREQyZjl0cG1HRVlwTnpVb3ZXRVJBY1k5UUZJOEdQaDB6R213Z1dkREx1ODYweHlfMERidE9VTlc3Z3V3d3o3dG9sNXNYeElTcTNjb3c5VzdfY2pQbmNaSjg1dlRVQmFYNFZtOU1YRGc0TnVEb1N5UW84cFJjeTkyVHRPWkQ4MUZlRUxKSm9vTlBEamtZSkoxV05zU2FZWnljUnJldnRVQi1xVG1Fb21CMENjVFhibzNXZFFsWjJXSUtIWUJTaThYN2xmVW5qWk12TUc1VTdsbUc3b3RuU1hFQ0Rsemlmek1KWnBtVlJwX192Sk44TkdvWkZZZjVGVEZpaWc0Zml0aDNacVRfNHhwWkFzblRSeld6dWswRHl3RFJQc0R0TkhGaEQ0TmRXZHZJNVlXcGFzNXNoTVZyMElrblZVdzE5d01TMEdOUTRvd0l5ejBTNTlraVU?oc=5"
+      ]
+    },
+    "qc": {
+      "score": 75,
+      "passed": true,
+      "critical": false,
+      "estimated_seconds": 42.4,
+      "word_count": 104,
+      "checks": [
+        {
+          "name": "Hook strength & length",
+          "passed": true,
+          "detail": "14 words — scroll-stopping window mein hai"
+        },
+        {
+          "name": "Scene pacing structure",
+          "passed": true,
+          "detail": "5 scenes — fast visual switching"
+        },
+        {
+          "name": "Duration fit",
+          "passed": true,
+          "detail": "Est. 42.4s (target ~38s)"
+        },
+        {
+          "name": "Policy & false-claim filter",
+          "passed": true,
+          "detail": "Koi banned phrase ya guarantee claim nahi"
+        },
+        {
+          "name": "Originality / anti-repeat",
+          "passed": false,
+          "detail": "Purane hook se 100% milta hai"
+        },
+        {
+          "name": "Source grounding",
+          "passed": true,
+          "detail": "1 source link attached"
+        }
+      ]
+    },
+    "duration_sec": 43.29,
+    "resolution": "720x1280",
+    "size_mb": 1.41,
+    "local_cover_path": "/home/runner/work/denza-ai/denza-ai/output/12280421-83c2af/cover.jpg"
+  },
+  {
     "id": "12271358-5fbd43",
     "created_at": "2026-12-27T13:58:25.933047+00:00",
     "status": "awaiting_approval",
