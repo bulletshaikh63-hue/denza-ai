@@ -1,5 +1,104 @@
 [
   {
+    "id": "12281423-2f52fd",
+    "created_at": "2026-12-28T14:23:22.866031+00:00",
+    "status": "awaiting_approval",
+    "mode": "approve",
+    "llm_provider": "fallback",
+    "attempts": 3,
+    "source_title": "India's $315 billion IT industry faces AI-led disruption in 2027 as growth slows, visa curbs raise costs - The Economic Times",
+    "topic_kind": "news",
+    "video_url": "https://github.com/bulletshaikh63-hue/denza-ai/releases/download/denza-reels/12281423-2f52fd.mp4",
+    "thumbnail": "assets/covers/12281423-2f52fd.jpg",
+    "publish_results": [],
+    "script": {
+      "topic": "India's $315 billion IT industry faces AI-led disruption in 2027 as growth slows, visa curbs raise costs - The Economic ",
+      "headline": "India's $315 billion IT industry faces",
+      "hook": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+      "language": "hinglish",
+      "scenes": [
+        {
+          "narration": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+          "visual_query": "technology innovation abstract",
+          "on_screen": "NEW UPDATE"
+        },
+        {
+          "narration": "Samaachar ye hai: India's $315 billion IT industry faces AI-led disruption in 2027 as growth slows, visa curbs raise costs - The Economic Times.",
+          "visual_query": "India's $315 billion IT industry faces AI-led disruption in ",
+          "on_screen": "KHABAR"
+        },
+        {
+          "narration": "The Economic Times ke report ke mutabik, India's $315 billion IT industry faces AI-led disruption in 2027 as growth slows, visa curbs raise costs &nbsp;&nbsp; The Economic Times.",
+          "visual_query": "newsroom data screen",
+          "on_screen": "DETAILS"
+        },
+        {
+          "narration": "Practical baat simple hai — hype par bharosa karne se pehle cheez ko khud test karo aur source verify karo.",
+          "visual_query": "creator workspace laptop",
+          "on_screen": "TAKEAWAY"
+        },
+        {
+          "narration": "Aisi seedhi aur verified tech updates ke liye follow karo aur reel save kar lo.",
+          "visual_query": "smartphone social media",
+          "on_screen": "SAVE & FOLLOW"
+        }
+      ],
+      "caption": "India's $315 billion IT industry faces AI-led disruption in 2027 as growth slows, visa curbs raise costs - The Economic Times\n\nThe Economic Times ke aadhar par quick breakdown. Decision se pehle original source bhi check kar lena.",
+      "hashtags": [
+        "tech",
+        "ai",
+        "technews",
+        "creators"
+      ],
+      "sources": [
+        "https://news.google.com/rss/articles/CBMikgJBVV95cUxONFpGaTVZLXMzUDJzZ2JqTEtIaHRndmp2bUllX2dfNV8zcGNBenRuQnlaX1NlTHh0X01ZeWM4VkstSEhkallFQldxU1JpdTNZQ2NTck5hSmN2YWxtNENka1ZWdHdjNzcxMzY2OHdGdU5iVVNNWTlDbFRtcVQyTUNGT1VIcUcwaG96Rk1RRVVXZDFkRXhidno2WjNaWlJKeDE0Nl9UczR2aWpTam0yYlcxZjhfWEdYYmJ0OWpoQU1OZ25QMFNqYXRXZmJzbGt4YXo2NW1OcmdXNHMzM3ZjcUJlY29GOFNXc21UakphRGVBeTc5UXFkcVZzUTVPMzNzYjIzcXdzXzk4aXFjZXFlamlaQkZ30gGXAkFVX3lxTE0tbmxqOTA0eDhRZHdpaDZLRFBuZ3lEOFVCcUVXZ0lfV0tDSjRPdVh2bGtWOUpmc2FmT3VTbllZUXlYV2t1U3FQWkJXNTNUbUI4aWNObWVVdVdJSFBRaVpGMlNtdjlOMXJocHBmdDIzcGhtNEdtQ2tWTkhMYXFjYlJwVHhnSUdkakExRUZoak9pT25QMFJTUWNBek8weE1pNlp1OWJpc1puTmNkWl9lbEpka3lwYjJPd1dZMFRDLWxrM2QzQkh5cWlIdmg0ZmlXMWhOUmIzY3NUV2Y2X2E3V3dTQ1NmSUo4ZTAxbkJZeVNvSS1sNE1hT2dMcWNXX0hEY0FZMjdLMXluRFFCRm41SFZtOEd4LW9sNA?oc=5"
+      ]
+    },
+    "qc": {
+      "score": 75,
+      "passed": true,
+      "critical": false,
+      "estimated_seconds": 41.2,
+      "word_count": 101,
+      "checks": [
+        {
+          "name": "Hook strength & length",
+          "passed": true,
+          "detail": "14 words — scroll-stopping window mein hai"
+        },
+        {
+          "name": "Scene pacing structure",
+          "passed": true,
+          "detail": "5 scenes — fast visual switching"
+        },
+        {
+          "name": "Duration fit",
+          "passed": true,
+          "detail": "Est. 41.2s (target ~38s)"
+        },
+        {
+          "name": "Policy & false-claim filter",
+          "passed": true,
+          "detail": "Koi banned phrase ya guarantee claim nahi"
+        },
+        {
+          "name": "Originality / anti-repeat",
+          "passed": false,
+          "detail": "Purane hook se 100% milta hai"
+        },
+        {
+          "name": "Source grounding",
+          "passed": true,
+          "detail": "1 source link attached"
+        }
+      ]
+    },
+    "duration_sec": 49.68,
+    "resolution": "720x1280",
+    "size_mb": 1.53,
+    "local_cover_path": "/home/runner/work/denza-ai/denza-ai/output/12281423-2f52fd/cover.jpg"
+  },
+  {
     "id": "12280421-83c2af",
     "created_at": "2026-12-28T04:21:19.162730+00:00",
     "status": "awaiting_approval",
