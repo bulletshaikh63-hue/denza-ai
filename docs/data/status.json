@@ -1,15 +1,114 @@
 {
-  "updated_at": "2026-12-29T13:59:35.611969+00:00",
+  "updated_at": "2026-12-29T14:14:37.411679+00:00",
   "stats": {
-    "total": 12,
-    "awaiting_approval": 11,
+    "total": 13,
+    "awaiting_approval": 12,
     "approved": 0,
     "posted": 0,
     "rejected": 1,
-    "avg_qc": 77
+    "avg_qc": 76
   },
   "paused": false,
   "queue": [
+    {
+      "id": "12291414-02083d",
+      "created_at": "2026-12-29T14:14:14.739020+00:00",
+      "status": "awaiting_approval",
+      "mode": "approve",
+      "llm_provider": "fallback",
+      "attempts": 3,
+      "source_title": "India's AI Future in 2027: Balancing Innovation and Digital Trust - Tech Observer Magazine",
+      "topic_kind": "news",
+      "video_url": "https://github.com/bulletshaikh63-hue/denza-ai/releases/download/denza-reels/12291414-02083d.mp4",
+      "thumbnail": "assets/covers/12291414-02083d.jpg",
+      "publish_results": [],
+      "script": {
+        "topic": "India's AI Future in 2027: Balancing Innovation and Digital Trust - Tech Observer Magazine",
+        "headline": "India's AI Future in 2027: Balancing",
+        "hook": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+        "language": "hinglish",
+        "scenes": [
+          {
+            "narration": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+            "visual_query": "technology innovation abstract",
+            "on_screen": "NEW UPDATE"
+          },
+          {
+            "narration": "Samaachar ye hai: India's AI Future in 2027: Balancing Innovation and Digital Trust - Tech Observer Magazine.",
+            "visual_query": "India's AI Future in 2027: Balancing Innovation and Digital ",
+            "on_screen": "KHABAR"
+          },
+          {
+            "narration": "Tech Observer Magazine ke report ke mutabik, India's AI Future in 2027: Balancing Innovation and Digital Trust &nbsp;&nbsp; Tech Observer Magazine.",
+            "visual_query": "newsroom data screen",
+            "on_screen": "DETAILS"
+          },
+          {
+            "narration": "Practical baat simple hai — hype par bharosa karne se pehle cheez ko khud test karo aur source verify karo.",
+            "visual_query": "creator workspace laptop",
+            "on_screen": "TAKEAWAY"
+          },
+          {
+            "narration": "Aisi seedhi aur verified tech updates ke liye follow karo aur reel save kar lo.",
+            "visual_query": "smartphone social media",
+            "on_screen": "SAVE & FOLLOW"
+          }
+        ],
+        "caption": "India's AI Future in 2027: Balancing Innovation and Digital Trust - Tech Observer Magazine\n\nTech Observer Magazine ke aadhar par quick breakdown. Decision se pehle original source bhi check kar lena.",
+        "hashtags": [
+          "tech",
+          "ai",
+          "technews",
+          "creators"
+        ],
+        "sources": [
+          "https://news.google.com/rss/articles/CBMiwAFBVV95cUxObUl2bGE2TE91YzE3WFNFcG1ZQmlPSS1WZjk4QUJSeTBmT3ROV1diYTBna1hlZ1RKN1JVdS1SUHNpQldZalVjeFRtS1dsalVraTBqUV9IN1hPNWxUSFdjS0hiNUNzVkJMYkdFYURTNVV3MUZnUnBiMzNHZ3QzZy10ek9rQThEMkZzYWRoeW5feGI2WjU3MVFId3dYRUhrSnVTTjVSYmw1QnM5SVlTZGxqYWcydlhSX3h5RkEwbTdaTUE?oc=5"
+        ]
+      },
+      "qc": {
+        "score": 75,
+        "passed": true,
+        "critical": false,
+        "estimated_seconds": 35.5,
+        "word_count": 87,
+        "checks": [
+          {
+            "name": "Hook strength & length",
+            "passed": true,
+            "detail": "14 words — scroll-stopping window mein hai"
+          },
+          {
+            "name": "Scene pacing structure",
+            "passed": true,
+            "detail": "5 scenes — fast visual switching"
+          },
+          {
+            "name": "Duration fit",
+            "passed": true,
+            "detail": "Est. 35.5s (target ~38s)"
+          },
+          {
+            "name": "Policy & false-claim filter",
+            "passed": true,
+            "detail": "Koi banned phrase ya guarantee claim nahi"
+          },
+          {
+            "name": "Originality / anti-repeat",
+            "passed": false,
+            "detail": "Purane hook se 100% milta hai"
+          },
+          {
+            "name": "Source grounding",
+            "passed": true,
+            "detail": "1 source link attached"
+          }
+        ]
+      },
+      "duration_sec": 41.6,
+      "resolution": "720x1280",
+      "size_mb": 1.35,
+      "local_cover_path": "/home/runner/work/denza-ai/denza-ai/output/12291414-02083d/cover.jpg"
+    },
     {
       "id": "12290511-2923c2",
       "created_at": "2026-12-29T05:11:50.131343+00:00",
@@ -1196,6 +1295,11 @@
   ],
   "recent_runs": [
     {
+      "time": "2026-12-29T14:14:37.407925+00:00",
+      "count": 1,
+      "result": "ok"
+    },
+    {
       "time": "2026-12-29T05:12:10.146092+00:00",
       "count": 1,
       "result": "ok"
@@ -1227,11 +1331,6 @@
     },
     {
       "time": "2026-12-26T04:03:09.337626+00:00",
-      "count": 1,
-      "result": "ok"
-    },
-    {
-      "time": "2026-12-25T14:07:20.617868+00:00",
       "count": 1,
       "result": "ok"
     }
