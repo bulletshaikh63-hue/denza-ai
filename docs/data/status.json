@@ -1,8 +1,8 @@
 {
-  "updated_at": "2026-12-30T03:34:22.218273+00:00",
+  "updated_at": "2026-12-30T04:15:14.339058+00:00",
   "stats": {
-    "total": 13,
-    "awaiting_approval": 12,
+    "total": 14,
+    "awaiting_approval": 13,
     "approved": 0,
     "posted": 0,
     "rejected": 1,
@@ -10,6 +10,105 @@
   },
   "paused": false,
   "queue": [
+    {
+      "id": "12300414-49f063",
+      "created_at": "2026-12-30T04:14:52.651622+00:00",
+      "status": "awaiting_approval",
+      "mode": "approve",
+      "llm_provider": "fallback",
+      "attempts": 3,
+      "source_title": "India's $315-billion IT industry faces AI disruption, US visa curbs in 2027 - Storyboard18",
+      "topic_kind": "news",
+      "video_url": "https://github.com/bulletshaikh63-hue/denza-ai/releases/download/denza-reels/12300414-49f063.mp4",
+      "thumbnail": "assets/covers/12300414-49f063.jpg",
+      "publish_results": [],
+      "script": {
+        "topic": "India's $315-billion IT industry faces AI disruption, US visa curbs in 2027 - Storyboard18",
+        "headline": "India's $315-billion IT industry faces AI",
+        "hook": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+        "language": "hinglish",
+        "scenes": [
+          {
+            "narration": "Tech aur AI mein ek naya update aaya hai — asli baat samajhte hain.",
+            "visual_query": "technology innovation abstract",
+            "on_screen": "NEW UPDATE"
+          },
+          {
+            "narration": "Samaachar ye hai: India's $315-billion IT industry faces AI disruption, US visa curbs in 2027 - Storyboard18.",
+            "visual_query": "India's $315-billion IT industry faces AI disruption, US vis",
+            "on_screen": "KHABAR"
+          },
+          {
+            "narration": "Storyboard18 ke report ke mutabik, India's $315-billion IT industry faces AI disruption, US visa curbs in 2027 &nbsp;&nbsp; Storyboard18.",
+            "visual_query": "newsroom data screen",
+            "on_screen": "DETAILS"
+          },
+          {
+            "narration": "Practical baat simple hai — hype par bharosa karne se pehle cheez ko khud test karo aur source verify karo.",
+            "visual_query": "creator workspace laptop",
+            "on_screen": "TAKEAWAY"
+          },
+          {
+            "narration": "Aisi seedhi aur verified tech updates ke liye follow karo aur reel save kar lo.",
+            "visual_query": "smartphone social media",
+            "on_screen": "SAVE & FOLLOW"
+          }
+        ],
+        "caption": "India's $315-billion IT industry faces AI disruption, US visa curbs in 2027 - Storyboard18\n\nStoryboard18 ke aadhar par quick breakdown. Decision se pehle original source bhi check kar lena.",
+        "hashtags": [
+          "tech",
+          "ai",
+          "technews",
+          "creators"
+        ],
+        "sources": [
+          "https://news.google.com/rss/articles/CBMixwFBVV95cUxNdWw3WnMwQS1uUWNpTk5UTlNSaHFjemFaVUlKNlJrcExHUFdVd21JaDdDaTFCM1JxZ3czWU5oTmh3Q3EzQURpNzhlQm9RdmdPQ2QzUWU5NG5xbnJ4aFNueXFwb3p0ejBZX2pHdm9pRTluQnhrZUpZZm12LU9QT0tXNWJKSXpXTHNVeHpvcFQ2YlNNWEJmVEZsbEozNFJxSzZiTDltTGNBM3JTdUVoQkY3T1RaZE1lX1BRSmpZaGNLMVFac2VNSkpr0gHMAUFVX3lxTE5XVWg1U1lzeW1TdW5UVUQyRTVDM1JXLUhXMTkzdHl4X25ZaXlNMEpOUEY1SWZQdWQta3NkN29MQkZoSnZLM1NLUXpZVFlmbFFVNlVDc2M5SEg2WndPZ1BGM1BxaloxRTNVOUtoR1ZXaEZmdkJGUEg5RFNPSGFGTlZlb1BzLWVxa3Ewc1I3NnJkSS1uZVZBYi1GZnRsRi1DQ093OHJKU1JrVHJ0emhYRWNfbEpzNk9qZUxtMEdoQllTXzEydHpQa1J0OUNGWQ?oc=5"
+        ]
+      },
+      "qc": {
+        "score": 75,
+        "passed": true,
+        "critical": false,
+        "estimated_seconds": 34.7,
+        "word_count": 85,
+        "checks": [
+          {
+            "name": "Hook strength & length",
+            "passed": true,
+            "detail": "14 words — scroll-stopping window mein hai"
+          },
+          {
+            "name": "Scene pacing structure",
+            "passed": true,
+            "detail": "5 scenes — fast visual switching"
+          },
+          {
+            "name": "Duration fit",
+            "passed": true,
+            "detail": "Est. 34.7s (target ~38s)"
+          },
+          {
+            "name": "Policy & false-claim filter",
+            "passed": true,
+            "detail": "Koi banned phrase ya guarantee claim nahi"
+          },
+          {
+            "name": "Originality / anti-repeat",
+            "passed": false,
+            "detail": "Purane hook se 100% milta hai"
+          },
+          {
+            "name": "Source grounding",
+            "passed": true,
+            "detail": "1 source link attached"
+          }
+        ]
+      },
+      "duration_sec": 46.18,
+      "resolution": "720x1280",
+      "size_mb": 1.43,
+      "local_cover_path": "/home/runner/work/denza-ai/denza-ai/output/12300414-49f063/cover.jpg"
+    },
     {
       "id": "12291414-02083d",
       "created_at": "2026-12-29T14:14:14.739020+00:00",
@@ -1295,6 +1394,11 @@
   ],
   "recent_runs": [
     {
+      "time": "2026-12-30T04:15:14.335760+00:00",
+      "count": 1,
+      "result": "ok"
+    },
+    {
       "time": "2026-12-29T14:14:37.407925+00:00",
       "count": 1,
       "result": "ok"
@@ -1326,11 +1430,6 @@
     },
     {
       "time": "2026-12-26T13:56:55.175313+00:00",
-      "count": 1,
-      "result": "ok"
-    },
-    {
-      "time": "2026-12-26T04:03:09.337626+00:00",
       "count": 1,
       "result": "ok"
     }
