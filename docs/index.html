@@ -454,7 +454,7 @@
           <form id="long-video-form" class="panel form-panel" novalidate>
             <h3 class="block-title">Long video → Shorts</h3>
             <p class="job-meta">Source ko GitHub Release par upload karo; supported MP4/MOV/MKV/WebM, max 500 MB. Output review artifact hoga.</p>
-            <label class="field"><span>GitHub Release video URL</span><input id="long-video-url" class="input" type="url" required maxlength="2048" placeholder="https://github.com/owner/repo/releases/download/tag/video.mp4"></label>
+            <label class="field"><span>Video file from your device (MP4/MOV/MKV/WebM)</span><input id="long-video-file" class="input" type="file" accept=".mp4,.mov,.mkv,.webm,video/mp4,video/quicktime,video/x-matroska,video/webm"></label><button type="button" class="btn btn-ghost" id="long-video-upload">Upload selected video to connected GitHub repo</button><label class="field"><span>Uploaded GitHub Release URL (or paste existing URL)</span><input id="long-video-url" class="input" type="url" required maxlength="2048" placeholder="Upload above or paste a GitHub Release asset URL"></label>
             <div class="form-grid-2"><label class="field"><span>Language code (optional)</span><input id="long-video-language" class="input" maxlength="12" placeholder="hi / en"></label><label class="field"><span>Maximum clips</span><select id="long-video-count" class="input"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label></div>
             <label class="field"><span><input id="long-video-rights" type="checkbox"> I own this video or have permission to process it.</span></label>
             <button type="submit" class="btn btn-primary" id="long-video-submit">Create review clips</button><p id="long-video-feedback" class="form-feedback" role="status"></p>
@@ -462,7 +462,7 @@
           <form id="reference-form" class="panel form-panel" novalidate>
             <h3 class="block-title">Reference Reel analysis</h3>
             <p class="job-meta">Only analyze videos you own or are licensed to use. Denza extracts broad pacing/structure guidance and creates a fresh brief; it does not copy dialogue or exact edits.</p>
-            <label class="field"><span>Authorized GitHub Release video URL</span><input id="reference-url" class="input" type="url" required maxlength="2048" placeholder="https://github.com/owner/repo/releases/download/tag/reference.mp4"></label>
+            <label class="field"><span>Reference video from your device</span><input id="reference-file" class="input" type="file" accept=".mp4,.mov,.mkv,.webm,video/mp4,video/quicktime,video/x-matroska,video/webm"></label><button type="button" class="btn btn-ghost" id="reference-upload">Upload selected reference</button><label class="field"><span>Uploaded GitHub Release URL (or paste existing URL)</span><input id="reference-url" class="input" type="url" required maxlength="2048" placeholder="Upload above or paste a GitHub Release asset URL"></label>
             <label class="field"><span>Transcript language (optional)</span><input id="reference-language" class="input" maxlength="12" placeholder="hi / en"></label>
             <label class="field"><span><input id="reference-rights" type="checkbox"> I own this reference video or have permission to analyze it.</span></label>
             <button type="submit" class="btn btn-primary" id="reference-submit">Analyze reference</button><p id="reference-feedback" class="form-feedback" role="status"></p>
@@ -470,8 +470,8 @@
           <form id="voice-sync-form" class="panel form-panel" novalidate>
             <h3 class="block-title">Voiceover → video sync</h3>
             <p class="job-meta">Provide your own or licensed video and voiceover as GitHub Release assets. Denza aligns both tracks from the start and trims to the shorter track.</p>
-            <label class="field"><span>Video asset URL (MP4/MOV/MKV/WebM)</span><input id="voice-video-url" class="input" type="url" required maxlength="2048"></label>
-            <label class="field"><span>Voiceover asset URL (MP3/M4A/WAV/AAC)</span><input id="voice-audio-url" class="input" type="url" required maxlength="2048"></label>
+            <label class="field"><span>Video file from your device</span><input id="voice-video-file" class="input" type="file" accept=".mp4,.mov,.mkv,.webm,video/mp4,video/quicktime,video/x-matroska,video/webm"></label><button type="button" class="btn btn-ghost" id="voice-video-upload">Upload selected video</button><label class="field"><span>Video asset URL</span><input id="voice-video-url" class="input" type="url" required maxlength="2048"></label>
+            <label class="field"><span>Voiceover file from your device</span><input id="voice-audio-file" class="input" type="file" accept=".mp3,.m4a,.wav,.aac,audio/mpeg,audio/mp4,audio/wav,audio/aac"></label><button type="button" class="btn btn-ghost" id="voice-audio-upload">Upload selected voiceover</button><label class="field"><span>Voiceover asset URL</span><input id="voice-audio-url" class="input" type="url" required maxlength="2048"></label>
             <label class="field"><span><input id="voice-sync-rights" type="checkbox"> I own or have permission to use both supplied assets.</span></label>
             <button type="submit" class="btn btn-primary" id="voice-sync-submit">Sync voiceover</button><p id="voice-sync-feedback" class="form-feedback" role="status"></p>
           </form>
