@@ -80,6 +80,61 @@ class CarouselRendererTests(unittest.TestCase):
             with zipfile.ZipFile(result.archive_path) as archive:
                 self.assertIn("assets/slide-01-owned_photo.png", archive.namelist())
 
+    def test_rejects_unsafe_asset_ids_and_missing_attribution(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            asset_path = root / "owned.png"
+            Image.new("RGB", (64, 48), (30, 90, 120)).save(asset_path)
+            base = {
+                "id": "owned_photo", "path": str(asset_path), "license": "owned",
+                "creator": "Denza Studio", "attribution": "Original photo by Denza Studio",
+                "source_url": "", "rights_confirmed": True,
+            }
+            for changes in (
+                {"id": "../outside"},
+                {"attribution": ""},
+                {"creator": ""},
+            ):
+                with self.subTest(changes=changes), self.assertRaises(ValueError):
+                    render_carousel(self.make_draft(), root / "rendered", slide_assets={1: {**base, **changes}})
+
+    def test_external_assets_require_https_provenance_and_matching_digest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            asset_path = root / "licensed.webp"
+            Image.new("RGB", (64, 48), (30, 90, 120)).save(asset_path, format="WEBP")
+            base = {
+                "id": "licensed_photo", "path": str(asset_path), "license": "cc_by",
+                "creator": "Example Creator", "attribution": "Photo by Example Creator, CC BY",
+                "source_url": "https://example.org/photo", "rights_confirmed": True,
+            }
+            for changes in (
+                {"source_url": "http://example.org/photo"},
+                {"source_url": "https://user:pass@example.org/photo"},
+                {"sha256": "0" * 64},
+            ):
+                with self.subTest(changes=changes), self.assertRaises(ValueError):
+                    render_carousel(self.make_draft(), root / "rendered", slide_assets={1: {**base, **changes}})
+
+    def test_rejects_duplicate_asset_ids_and_unsupported_image_extensions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            first = root / "first.png"
+            second = root / "second.gif"
+            Image.new("RGB", (32, 32)).save(first)
+            second.write_bytes(b"not an image")
+            base = {
+                "id": "same_id", "path": str(first), "license": "owned",
+                "creator": "Denza Studio", "attribution": "Original photo by Denza Studio",
+                "source_url": "", "rights_confirmed": True,
+            }
+            duplicate = {**base, "path": str(root / "copy.png")}
+            Image.new("RGB", (32, 32)).save(duplicate["path"])
+            with self.assertRaises(ValueError):
+                render_carousel(self.make_draft(), root / "rendered", slide_assets={1: base, 2: duplicate})
+            with self.assertRaises(ValueError):
+                render_carousel(self.make_draft(), root / "rendered", slide_assets={1: {**base, "path": str(second)}})
+
     def test_refuses_non_approval_required_draft(self):
         draft = self.make_draft()
         invalid = CarouselDraft(topic=draft.topic, slides=draft.slides, status="approved")
