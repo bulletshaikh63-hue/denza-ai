@@ -1,0 +1,150 @@
+name: Denza Authorized Live Stream Capture
+run-name: Denza live capture ${{ inputs.job_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "Persistent queue job ID created by the Denza dashboard"
+        required: true
+        type: string
+      stream_url:
+        description: "Authorized HTTPS HLS media-playlist URL on the configured host allowlist"
+        required: true
+        type: string
+      capture_seconds:
+        description: "Capture duration in seconds (30–900)"
+        required: true
+        type: choice
+        options: ["60", "180", "300", "600", "900"]
+        default: "300"
+      language:
+        description: "Transcription language code; blank enables auto-detection"
+        required: false
+        type: string
+        default: ""
+      resume_run_id:
+        description: "Optional prior successful live-worker run ID whose artifact should be restored instead of capturing again"
+        required: false
+        type: string
+        default: ""
+      max_clips:
+        description: "Maximum number of review clips"
+        required: true
+        type: choice
+        options: ["1", "2", "3", "4", "5"]
+        default: "5"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  capture-and-process:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Restore prior live-worker artifact for resume
+        if: inputs.resume_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.resume_run_id }}
+          pattern: denza-live-clips-*
+          merge-multiple: true
+          path: .
+      - name: Install FFmpeg and transcription dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-noto-core
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt faster-whisper opencv-python-headless
+      - name: Create persistent live job record
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          DENZA_LIVE_ALLOWED_HOSTS: ${{ vars.DENZA_LIVE_ALLOWED_HOSTS }}
+          STREAM_URL: ${{ inputs.stream_url }}
+          JOB_ID: ${{ inputs.job_id }}
+          RESUME_RUN_ID: ${{ inputs.resume_run_id }}
+          CAPTURE_SECONDS: ${{ inputs.capture_seconds }}
+          MAX_CLIPS: ${{ inputs.max_clips }}
+          VIDEO_LANGUAGE: ${{ inputs.language }}
+        run: |
+          python -m denza.cli create-live-job --job-id "$JOB_ID" --stream-url "$STREAM_URL" --capture-seconds "$CAPTURE_SECONDS" --max-clips "$MAX_CLIPS" --language "$VIDEO_LANGUAGE" --resume-run-id "$RESUME_RUN_ID"
+      - name: Mark queued job as running
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          python -m denza.cli job-status --job-id "$JOB_ID" --status running --details '{"run_id": ${{ github.run_id }}}'
+      - name: Verify source belongs to queued job
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STREAM_URL: ${{ inputs.stream_url }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          python -m denza.cli validate-job-source --job-id "$JOB_ID" --source-url "$STREAM_URL" --source-field stream_url --resume-run-id "${{ inputs.resume_run_id }}"
+      - name: Mark job as capturing
+        if: inputs.resume_run_id == ''
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: python -m denza.cli job-status --job-id "$JOB_ID" --status capturing
+      - name: Capture and process live segments incrementally
+        if: inputs.resume_run_id == ''
+        env:
+          PYTHONPATH: src
+          DENZA_LIVE_ALLOWED_HOSTS: ${{ vars.DENZA_LIVE_ALLOWED_HOSTS }}
+          STREAM_URL: ${{ inputs.stream_url }}
+          CAPTURE_SECONDS: ${{ inputs.capture_seconds }}
+          VIDEO_LANGUAGE: ${{ inputs.language }}
+          MAX_CLIPS: ${{ inputs.max_clips }}
+          JOB_ID: ${{ inputs.job_id }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python -m denza.cli run-live-processing --url "$STREAM_URL" --job-id "$JOB_ID" --input-dir worker-input/live-segments --output output/clips --seconds "$CAPTURE_SECONDS" --segment-seconds 60 --max-clips "$MAX_CLIPS" --language "$VIDEO_LANGUAGE"
+      - name: Resume processing from restored artifact
+        if: inputs.resume_run_id != ''
+        env:
+          PYTHONPATH: src
+          MAX_CLIPS: ${{ inputs.max_clips }}
+          VIDEO_LANGUAGE: ${{ inputs.language }}
+          JOB_ID: ${{ inputs.job_id }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python -m denza.cli resume-live-processing --job-id "$JOB_ID" --input-dir worker-input/live-segments --output output/clips --max-clips "$MAX_CLIPS" --language "$VIDEO_LANGUAGE"
+      - name: Upload Clips Library review artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: denza-live-clips-${{ github.run_id }}
+          path: |
+            worker-input/live-segments/
+            output/clips/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Mark job completed
+        if: success()
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          python -m denza.cli job-status --job-id "$JOB_ID" --status completed --details '{"run_id": ${{ github.run_id }}, "artifact_name": "denza-live-clips-${{ github.run_id }}"}'
+      - name: Mark job failed
+        if: failure()
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          python -m denza.cli job-status --job-id "$JOB_ID" --status failed --details '{"run_id": ${{ github.run_id }}, "failure": "Live capture or processing step failed"}'
