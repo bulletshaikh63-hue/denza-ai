@@ -17,7 +17,13 @@ See [12-feature implementation and acceptance matrix](FEATURE_PARITY_IMPLEMENTAT
 | 9 | Semantic highlight detection/ranking | Partial — provider-assisted scoring with heuristic fallback |
 | 10 | Unified approval board, calendar and audit trail | Partial — approval board and persistent calendar; no scheduler service yet |
 | 11 | Safe Instagram/YouTube publishing and OAuth lifecycle | Partial — existing publishing paths and human gates; Instagram token lifecycle/permissions need acceptance |
-| 12 | Per-page analytics and feedback loop | Partial — local CSV insights and account-isolated baselines; live API/automatic feedback pending |
+| 12 | Per-page analytics and feedback loop | Partial — local CSV insights and account-isolated baselines; page-scoped human-approved feedback application now validates evidence; live API/suggestion generation pending |
+
+## Latest implementation note — 31 December 2026
+
+- Added page-scoped feedback evidence validation: explicit human approval, matching page identity, supported platform, minimum sample count, finite above-baseline uplift and bounded preference values.
+- Added regression coverage for invalid evidence and page isolation.
+- CI initially exposed a legacy fixture missing the now-required platform field; the fixture was corrected. Re-run status for the corrected commit is pending; do not treat the feature as verified until all checks pass.
 
 ## Guardrails
 
