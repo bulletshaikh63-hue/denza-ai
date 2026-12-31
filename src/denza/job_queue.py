@@ -5,6 +5,7 @@ import base64
 from datetime import datetime, timezone
 import json
 import re
+from pathlib import Path
 from urllib.parse import quote, urlparse
 
 import requests
