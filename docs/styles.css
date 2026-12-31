@@ -185,7 +185,7 @@ button { cursor: pointer; }
 .shell { max-width: 1240px; margin: 0 auto; padding: 20px 16px 32px; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
 
-.top-tabs { display: none; gap: 6px; margin-bottom: 24px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+.top-tabs { display: flex; gap: 6px; margin: 0 -4px 18px; border-bottom: 1px solid var(--border); padding: 0 4px 10px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
 .tab-btn {
   min-height: 44px;
   padding: 8px 16px;
@@ -194,7 +194,9 @@ button { cursor: pointer; }
   background: transparent;
   color: var(--muted);
   font-weight: 600;
-  font-size: 15px;
+  font-size: 14px;
+  flex: 0 0 auto;
+  white-space: nowrap;
   transition: background-color 0.16s ease-out, color 0.16s ease-out;
 }
 .tab-btn:hover { background: var(--surface-subtle); color: var(--ink); }
@@ -637,7 +639,7 @@ code { font-family: var(--font-mono); font-size: 0.88em; background: var(--surfa
   .topbar-inner, .shell { padding-left: 28px; padding-right: 28px; }
   .shell { padding-top: 28px; }
   .layout { grid-template-columns: minmax(0, 1fr) 336px; align-items: start; }
-  .top-tabs { display: flex; }
+  .top-tabs { display: flex; margin: 0 0 24px; overflow: visible; }
   .bottom-nav { display: none; }
   .toast-region { bottom: 24px; left: auto; right: 24px; align-items: flex-end; }
   .toast { width: auto; min-width: 280px; }
