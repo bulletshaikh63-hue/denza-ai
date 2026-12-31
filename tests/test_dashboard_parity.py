@@ -25,6 +25,9 @@ class DashboardParityTests(unittest.TestCase):
         self.assertIn('id="research-competitors"', html)
         self.assertIn("competitor_channels:", app)
         self.assertIn("YOUTUBE_API_KEY:", workflow)
+        self.assertIn("analytics-feedback-list", html)
+        self.assertIn("content_pillar", app)
+        self.assertIn("hook_type", app)
 
 if __name__ == "__main__":
     unittest.main()
