@@ -29,6 +29,13 @@ class ParityDashboardTests(unittest.TestCase):
         self.assertIn("human_approved: approved", js)
         self.assertIn("Publishing is still a separate action", js)
 
+    def test_github_token_is_session_scoped_not_persisted(self):
+        js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("sessionStorage.setItem('denza_github_token_v1'", js)
+        self.assertIn("sessionStorage.removeItem('denza_github_token_v1')", js)
+        self.assertIn("saveLS(LS_SETTINGS, { repo:", js)
+        self.assertNotIn("saveLS(LS_SETTINGS, state.settings)", js)
+
 
 if __name__ == "__main__":
     unittest.main()
