@@ -114,7 +114,7 @@ def import_metrics_csv(text: str) -> list[dict]:
 
 def build_import_provenance(rows: list[dict], imported_at: str | None = None, stale_after_days: int = 30) -> dict:
     """Describe imported-metrics origin, coverage and recency without implying a live API link."""
-    normalized = _validate_unique_content_rows([validate_metric_row(row) for row in rows])
+    normalized = _normalize_metric_rows(rows)
     if not normalized:
         raise AnalyticsError("At least one metric row is required for provenance.")
     if isinstance(stale_after_days, bool) or not isinstance(stale_after_days, int) or not 1 <= stale_after_days <= 365:
@@ -172,7 +172,7 @@ def build_import_provenance(rows: list[dict], imported_at: str | None = None, st
 
 
 def summarize_performance(rows: list[dict], min_samples: int = 3, uplift_ratio: float = 1.5) -> dict:
-    normalized = _validate_unique_content_rows([validate_metric_row(row) for row in rows])
+    normalized = _normalize_metric_rows(rows)
     if (isinstance(min_samples, bool) or not isinstance(min_samples, int) or min_samples < 2
             or isinstance(uplift_ratio, bool) or not isinstance(uplift_ratio, (int, float))
             or not math.isfinite(uplift_ratio) or not 1.0 <= uplift_ratio <= 10.0):
@@ -198,7 +198,7 @@ def summarize_performance(rows: list[dict], min_samples: int = 3, uplift_ratio: 
 
 def derive_feedback_suggestions(rows: list[dict], min_samples: int = 3, imported_at: str | None = None) -> dict:
     """Explain page-scoped content-pillar/hook correlations against other labels only."""
-    normalized = _validate_unique_content_rows([validate_metric_row(row) for row in rows])
+    normalized = _normalize_metric_rows(rows)
     if isinstance(min_samples, bool) or not isinstance(min_samples, int) or not 2 <= min_samples <= 100:
         raise AnalyticsError("min_samples must be an integer between 2 and 100.")
     provenance = build_import_provenance(normalized, imported_at=imported_at)
