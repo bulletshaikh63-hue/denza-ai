@@ -1,4 +1,4 @@
-"""Deterministic niche research ranking built on fetched RSS/news candidates."""
+"""Deterministic niche research ranking with source-backed competitor signals."""
 from __future__ import annotations
 
 import re
@@ -53,3 +53,63 @@ def rank_research_candidates(candidates: list[dict], niche: str, limit: int = 10
         ranked.append({**item, "research_score": score, "relevance_score": round(relevance, 3),
                        "recency_score": round(recency, 3), "score_basis": "source relevance + published recency + title signal"})
     return sorted(ranked, key=lambda row: row["research_score"], reverse=True)[:limit]
+
+
+def attach_competitor_signals(candidates: list[dict], baselines: list[dict]) -> list[dict]:
+    """Attach explainable public-video topic matches; never imply guaranteed demand or reach.
+
+    A signal is included only when an official-API competitor video is marked above
+    its channel's recent-video median. Matching uses shared title/summary tokens.
+    """
+    if not isinstance(candidates, list) or not isinstance(baselines, list):
+        raise ValueError("candidates and baselines must be lists")
+    signals = []
+    for baseline in baselines:
+        if not isinstance(baseline, dict) or not baseline.get("baseline_ready"):
+            continue
+        channel = baseline.get("channel") if isinstance(baseline.get("channel"), dict) else {}
+        channel_name = str(channel.get("title") or baseline.get("channel_id") or "Public channel")[:200]
+        videos = baseline.get("videos", [])
+        if not isinstance(videos, list):
+            continue
+        for video in videos:
+            if not isinstance(video, dict) or video.get("above_usual") is not True:
+                continue
+            title = str(video.get("title") or "").strip()
+            terms = _tokens(title)
+            if len(terms) < 2:
+                continue
+            signals.append({
+                "channel": channel_name,
+                "video_title": title[:300],
+                "video_url": str(video.get("url") or ""),
+                "usual_multiplier": video.get("usual_multiplier"),
+                "shared_terms": terms,
+                "source": "YouTube Data API v3 public video statistics",
+            })
+
+    enriched = []
+    for candidate in candidates:
+        if not isinstance(candidate, dict):
+            continue
+        candidate_terms = _tokens(str(candidate.get("title") or "") + " " + str(candidate.get("summary") or ""))
+        matches = []
+        for signal in signals:
+            shared = sorted(candidate_terms & signal["shared_terms"])
+            if len(shared) >= 2:
+                matches.append({
+                    "channel": signal["channel"],
+                    "video_title": signal["video_title"],
+                    "video_url": signal["video_url"],
+                    "usual_multiplier": signal["usual_multiplier"],
+                    "shared_terms": shared,
+                    "source": signal["source"],
+                })
+        matches.sort(key=lambda item: (item["usual_multiplier"] or 0), reverse=True)
+        enriched.append({
+            **candidate,
+            "competitor_trend_signals": matches,
+            "competitor_trend_signal_count": len(matches),
+            "competitor_signal_basis": "matches above-usual public competitor video titles; directional evidence only",
+        })
+    return enriched
