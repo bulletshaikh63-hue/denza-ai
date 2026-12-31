@@ -1360,7 +1360,7 @@
     return rows.map(function (values) {
       const item = {};
       headers.forEach(function (key, index) { item[key] = values[index] || ''; });
-      ['views', 'reach', 'impressions', 'likes', 'comments', 'shares', 'saves'].forEach(function (key) {
+      ['views', 'reach', 'impressions', 'likes', 'comments', 'shares', 'saves', 'caption_length', 'duration_sec'].forEach(function (key) {
         const raw = item[key] || '0';
         if (!/^\d+$/.test(String(raw))) throw new Error('Invalid numeric field: ' + key);
         item[key] = Number(raw);
@@ -1379,13 +1379,30 @@
       const key = row.account_id + '|' + row.platform;
       (groups[key] = groups[key] || []).push(row);
     });
-    const items = [];
+    const items = [], suggestions = [];
     Object.keys(groups).forEach(function (key) {
       const group = groups[key], sorted = group.map(function (row) { return row.views; }).sort(function (a, b) { return a - b; });
       const mid = Math.floor(sorted.length / 2), median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
       group.forEach(function (row) {
         items.push({ row: row, median: median, ready: group.length >= 3,
           above: group.length >= 3 && median > 0 && row.views >= median * 1.5 });
+      });
+      ['content_pillar', 'hook_type'].forEach(function (dimension) {
+        const buckets = {};
+        group.forEach(function (row) {
+          const value = String(row[dimension] || '').trim();
+          if (value) (buckets[value] = buckets[value] || []).push(row.views);
+        });
+        Object.keys(buckets).forEach(function (value) {
+          const samples = buckets[value];
+          if (samples.length < 3 || median <= 0) return;
+          const ordered = samples.slice().sort(function (a, b) { return a - b; });
+          const m = Math.floor(ordered.length / 2);
+          const bucketMedian = ordered.length % 2 ? ordered[m] : (ordered[m - 1] + ordered[m]) / 2;
+          suggestions.push({ account: group[0].account_id, platform: group[0].platform,
+            dimension: dimension, value: value, count: samples.length,
+            median: bucketMedian, baseline: median, uplift: bucketMedian / median });
+        });
       });
     });
     const ready = items.filter(function (item) { return item.ready; }).length;
@@ -1400,6 +1417,17 @@
           (item.above ? 'pill-approved' : 'pill-review') + '">' +
           (item.above ? 'Above usual' : (item.ready ? 'Typical range' : 'Need more data')) + '</span></div>';
       }).join('');
+    suggestions.sort(function (a, b) { return b.uplift - a.uplift; });
+    $('analytics-feedback-list').innerHTML = suggestions.length ? suggestions.slice(0, 30).map(function (item) {
+      return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' +
+        esc(item.account) + ' · ' + esc(item.dimension) + ': ' + esc(item.value) +
+        '</div><div class="run-row-sub">' + esc(item.platform) + ' · ' + item.count +
+        ' posts · median ' + Math.round(item.median).toLocaleString() + ' vs page median ' +
+        Math.round(item.baseline).toLocaleString() + '</div></div><span class="pill ' +
+        (item.uplift > 1 ? 'pill-approved' : 'pill-review') + '">' +
+        (item.uplift > 1 ? '+' : '') + Math.round((item.uplift - 1) * 100) +
+        '% signal</span></div>';
+    }).join('') : '<p class="job-meta">Add content_pillar or hook_type columns with at least 3 posts per label to see page-scoped feedback suggestions. No profile is changed automatically.</p>';
   }
 
   $('analytics-import-btn').addEventListener('click', function () {
@@ -1422,6 +1450,7 @@
     state.analyticsRows = [];
     localStorage.removeItem('denza_metrics_v1');
     $('analytics-summary').innerHTML = '<p class="job-meta">No local metrics imported.</p>';
+    $('analytics-feedback-list').innerHTML = '<p class="job-meta">No local feedback suggestions.</p>';
     setFeedback('analytics-feedback', 'Local metrics cleared.', 'ok');
   });
 
