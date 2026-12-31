@@ -24,6 +24,17 @@ class ParityDashboardTests(unittest.TestCase):
         self.assertIn("Imported metrics stay in this browser only", html)
         self.assertIn("no live platform API is claimed", html)
 
+    def test_analytics_feedback_requires_explicit_approval_and_saves_page_profile(self):
+        js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
+        html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("approveAnalyticsSuggestion", js)
+        self.assertIn("data-approve-feedback", js)
+        self.assertIn("sampleCount < 3 || uplift <= 1", js)
+        self.assertIn("data/pages/' + pageId + '/style.json", js)
+        self.assertIn("preferred_hooks: lines('pp-preferred-hooks')", js)
+        self.assertIn('id="pp-preferred-hooks"', html)
+        self.assertIn("No profile is changed automatically", html)
+
     def test_calendar_is_approval_gated(self):
         js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
         self.assertIn("human_approved: approved", js)
