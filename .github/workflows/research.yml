@@ -8,6 +8,11 @@ on:
         required: false
         type: string
         default: ""
+      competitor_channels:
+        description: Optional comma-separated public YouTube channel IDs
+        required: false
+        type: string
+        default: ""
       limit:
         description: Maximum ranked research topics
         required: true
@@ -34,8 +39,9 @@ jobs:
       - name: Run source-backed niche research
         env:
           PYTHONPATH: src
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: |
-          python -m denza.cli research --topic "${{ inputs.topic }}" --limit "${{ inputs.limit }}"
+          python -m denza.cli research --topic "${{ inputs.topic }}" --limit "${{ inputs.limit }}" --competitor-channels "${{ inputs.competitor_channels }}"
       - name: Upload research report
         uses: actions/upload-artifact@v4
         with:
