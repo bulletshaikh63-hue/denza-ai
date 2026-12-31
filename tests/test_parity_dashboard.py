@@ -45,6 +45,19 @@ class ParityDashboardTests(unittest.TestCase):
         self.assertIn("permission to analyze it", js)
         self.assertIn("explicit recording permission", js)
 
+    def test_video_lab_supports_upload_first_media_import(self):
+        html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+        js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
+        for field in ("long-video-file", "reference-file", "voice-video-file", "voice-audio-file"):
+            self.assertIn('id="' + field + '" class="input" type="file"', html)
+        for button in ("long-video-upload", "reference-upload", "voice-video-upload", "voice-audio-upload"):
+            self.assertIn('id="' + button + '"', html)
+        self.assertIn("async function uploadMediaAsset", js)
+        self.assertIn("uploads.github.com/", js)
+        self.assertIn("500 * 1024 * 1024", js)
+        self.assertIn("browser_download_url", js)
+        self.assertIn("wireMediaUpload('long-video-upload'", js)
+
     def test_calendar_is_approval_gated(self):
         js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
         self.assertIn("human_approved: approved", js)
