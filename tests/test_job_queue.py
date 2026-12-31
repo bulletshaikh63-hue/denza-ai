@@ -426,6 +426,17 @@ class JobQueueTests(unittest.TestCase):
             create_job_record("job-new", "https://example.com/video.mp4", "acme/denza-ai", "token")
         put.assert_not_called()
 
+    @patch("denza.job_queue.requests.put")
+    def test_rejects_credentials_and_query_in_release_url(self, put):
+        urls = [
+            "https://user:pass@github.com/acme/demo/releases/download/v1/source.mp4",
+            "https://github.com/acme/demo/releases/download/v1/source.mp4?token=secret",
+        ]
+        for url in urls:
+            with self.subTest(url=url), self.assertRaises(VideoJobRecordError):
+                create_job_record("job-new", url, "acme/denza-ai", "token")
+        put.assert_not_called()
+
 
 
 if __name__ == "__main__":
