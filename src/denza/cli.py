@@ -1,7 +1,9 @@
 import argparse
 import json
 import os
+import re
 import sys
+from pathlib import Path
 
 from .pipeline import handle_control, listen_telegram, load_queue, run_pipeline, sync_dashboard
 from .carousel import CarouselDraftError, generate_carousel_draft
@@ -28,6 +30,31 @@ def main(argv=None):
     p_video.add_argument("--max-seconds", type=float, default=60)
     p_video.add_argument("--language", default="")
 
+    p_live_job = sub.add_parser("create-live-job", help="Create a persistent authorized HLS live-capture record")
+    p_live_job.add_argument("--job-id", required=True)
+    p_live_job.add_argument("--stream-url", required=True)
+    p_live_job.add_argument("--capture-seconds", type=int, default=300)
+    p_live_job.add_argument("--max-clips", type=int, default=5)
+    p_live_job.add_argument("--language", default="")
+    p_live_job.add_argument("--resume-run-id", default="")
+
+    p_live_process = sub.add_parser("run-live-processing", help="Capture HLS and process completed segments while capture continues")
+    p_live_process.add_argument("--url", required=True)
+    p_live_process.add_argument("--job-id", default="")
+    p_live_process.add_argument("--input-dir", default="worker-input/live-segments")
+    p_live_process.add_argument("--output", default="output/clips")
+    p_live_process.add_argument("--seconds", type=int, default=300)
+    p_live_process.add_argument("--segment-seconds", type=int, default=60)
+    p_live_process.add_argument("--max-clips", type=int, default=5)
+    p_live_process.add_argument("--language", default="")
+
+    p_resume = sub.add_parser("resume-live-processing", help="Resume processing from a restored live-worker artifact")
+    p_resume.add_argument("--job-id", default="")
+    p_resume.add_argument("--input-dir", default="worker-input/live-segments")
+    p_resume.add_argument("--output", default="output/clips")
+    p_resume.add_argument("--max-clips", type=int, default=5)
+    p_resume.add_argument("--language", default="")
+
     p_create_job = sub.add_parser("create-video-job", help="Create a persistent long-video worker queue record")
     p_create_job.add_argument("--job-id", required=True)
     p_create_job.add_argument("--source-url", required=True)
@@ -35,13 +62,15 @@ def main(argv=None):
 
     p_status = sub.add_parser("job-status", help="Update a persistent cloud video job record")
     p_status.add_argument("--job-id", required=True)
-    p_status.add_argument("--status", required=True, choices=["running", "processing", "completed", "failed"])
+    p_status.add_argument("--status", required=True, choices=["running", "capturing", "processing", "completed", "failed"])
     p_status.add_argument("--details", default="{}")
 
     p_validate = sub.add_parser("validate-job-source", help="Verify worker source matches the persistent queue record")
     p_validate.add_argument("--job-id", required=True)
     p_validate.add_argument("--source-url", required=True)
-    p_validate.add_argument("--source-field", choices=["source_url"], default="source_url")
+    p_validate.add_argument("--source-field", choices=["source_url", "stream_url"], default="source_url")
+    p_validate.add_argument("--resume-run-id", default="")
+    p_validate.add_argument("--topic", default="")
 
     p_ctl = sub.add_parser("control", help="Approve / reject / regenerate a job")
     p_ctl.add_argument("--action", type=str, default="")
@@ -87,6 +116,106 @@ def main(argv=None):
             print(f"Video processing failed: {exc}", file=sys.stderr)
             sys.exit(1)
         print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.cmd == "create-live-job":
+        from .job_queue import create_live_job_record
+        try:
+            record = create_live_job_record(args.job_id, args.stream_url,
+                os.environ.get("GITHUB_REPOSITORY", ""), os.environ.get("GITHUB_TOKEN", ""),
+                os.environ.get("GITHUB_REF_NAME", "main"), args.resume_run_id,
+                {"capture_seconds": args.capture_seconds, "max_clips": args.max_clips, "language": args.language})
+        except Exception as exc:
+            print(f"Could not create live job: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(json.dumps(record, ensure_ascii=False, indent=2))
+    elif args.cmd == "run-live-processing":
+        from .live_capture import capture_hls_segments_incremental
+        from .long_video import LongVideoError, finalize_incremental_live_manifest, process_live_segment_incremental
+        from .live_checkpoint import completed_result, load_checkpoint, save_completed_segment, save_failed_segment
+        checkpoint_path = Path(args.output) / "live-processing-checkpoint.json"
+        checkpoint = load_checkpoint(checkpoint_path)
+        processed, failures = [], []
+        processing_status_updated = False
+        def process_one(path):
+            nonlocal processing_status_updated, checkpoint
+            if args.job_id and not processing_status_updated:
+                from .job_queue import update_job_record
+                update_job_record(args.job_id, "processing", os.environ.get("GITHUB_REPOSITORY", ""),
+                    os.environ.get("GITHUB_TOKEN", ""), os.environ.get("GITHUB_REF_NAME", "main"))
+                processing_status_updated = True
+            cached = completed_result(checkpoint, path, args.output)
+            if cached is not None:
+                processed.append(cached)
+                return
+            match = re.search(r"(\\d+)", Path(path).stem)
+            index = int(match.group(1)) if match else len(processed) + len(failures)
+            last_error = None
+            for attempt in range(3):
+                try:
+                    item = process_live_segment_incremental(path, args.output, index, language=args.language or None)
+                    checkpoint = save_completed_segment(checkpoint_path, path, item)
+                    processed.append(item)
+                    return
+                except LongVideoError as exc:
+                    last_error = exc
+                    checkpoint = save_failed_segment(checkpoint_path, path, str(exc))
+                    if attempt < 2:
+                        import time
+                        time.sleep(2 ** attempt)
+            failures.append({"segment": Path(path).name, "error": str(last_error)})
+        try:
+            files = capture_hls_segments_incremental(args.url, args.input_dir, args.seconds,
+                args.segment_seconds, on_segment=process_one)
+            result = finalize_incremental_live_manifest(processed, args.output, args.max_clips)
+            result["capture_segments"] = len(files)
+            result["segment_processing_failures"] = failures
+        except Exception as exc:
+            print(f"Incremental live processing failed: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.cmd == "resume-live-processing":
+        from .long_video import LongVideoError, finalize_incremental_live_manifest, process_live_segment_incremental
+        from .live_checkpoint import completed_result, load_checkpoint, save_completed_segment, save_failed_segment
+        checkpoint_path = Path(args.output) / "live-processing-checkpoint.json"
+        checkpoint = load_checkpoint(checkpoint_path)
+        processed, failures = [], []
+        try:
+            files = sorted(Path(args.input_dir).glob("live_segment_*.mp4"))
+            if not files:
+                raise RuntimeError("Restored artifact contains no live segments.")
+            if args.job_id:
+                from .job_queue import update_job_record
+                update_job_record(args.job_id, "processing", os.environ.get("GITHUB_REPOSITORY", ""),
+                    os.environ.get("GITHUB_TOKEN", ""), os.environ.get("GITHUB_REF_NAME", "main"))
+            for path in files:
+                cached = completed_result(checkpoint, path, args.output)
+                if cached is not None:
+                    processed.append(cached)
+                    continue
+                match = re.search(r"(\\d+)", path.stem)
+                index = int(match.group(1)) if match else len(processed) + len(failures)
+                last_error = None
+                for attempt in range(3):
+                    try:
+                        item = process_live_segment_incremental(path, args.output, index, language=args.language or None)
+                        checkpoint = save_completed_segment(checkpoint_path, path, item)
+                        processed.append(item)
+                        last_error = None
+                        break
+                    except LongVideoError as exc:
+                        last_error = exc
+                        checkpoint = save_failed_segment(checkpoint_path, path, str(exc))
+                        if attempt < 2:
+                            import time
+                            time.sleep(2 ** attempt)
+                if last_error is not None:
+                    failures.append({"segment": path.name, "error": str(last_error)})
+            result = finalize_incremental_live_manifest(processed, args.output, args.max_clips)
+            result["capture_segments"] = len(files)
+            result["segment_processing_failures"] = failures
+        except Exception as exc:
+            print(f"Live artifact resume failed: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     elif args.cmd == "create-video-job":
         from .job_queue import create_job_record
         try:
@@ -115,7 +244,7 @@ def main(argv=None):
         try:
             record = validate_job_source(args.job_id, args.source_url,
                 os.environ.get("GITHUB_REPOSITORY", ""), os.environ.get("GITHUB_TOKEN", ""),
-                os.environ.get("GITHUB_REF_NAME", "main"), args.source_field)
+                os.environ.get("GITHUB_REF_NAME", "main"), args.source_field, args.resume_run_id, args.topic)
         except Exception as exc:
             print(f"Could not validate video job source: {exc}", file=sys.stderr)
             sys.exit(1)
