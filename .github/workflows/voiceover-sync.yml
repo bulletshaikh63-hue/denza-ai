@@ -34,6 +34,7 @@ jobs:
         env:
           VIDEO_URL: ${{ inputs.video_url }}
           AUDIO_URL: ${{ inputs.voiceover_url }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           PYTHONPATH=src python - <<'PY'
           import os
@@ -42,8 +43,8 @@ jobs:
           from denza.video_worker import download_release_video, download_release_audio
           video_suffix = Path(urlparse(os.environ["VIDEO_URL"]).path).suffix.lower()
           audio_suffix = Path(urlparse(os.environ["AUDIO_URL"]).path).suffix.lower()
-          download_release_video(os.environ["VIDEO_URL"], Path("worker-input/source" + video_suffix))
-          download_release_audio(os.environ["AUDIO_URL"], Path("worker-input/voiceover" + audio_suffix))
+          download_release_video(os.environ["VIDEO_URL"], Path("worker-input/source" + video_suffix), token=os.environ.get("GITHUB_TOKEN"))
+          download_release_audio(os.environ["AUDIO_URL"], Path("worker-input/voiceover" + audio_suffix), token=os.environ.get("GITHUB_TOKEN"))
           PY
       - name: Align and mux voiceover
         env:
