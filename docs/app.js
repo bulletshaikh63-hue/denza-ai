@@ -1006,66 +1006,250 @@
   $('carousel-form').addEventListener('submit', async function (e) {
     e.preventDefault();
     const topic = $('carousel-topic').value.trim();
-    if (topic.length < 3) { setFeedback('carousel-feedback', 'Topic kam se kam 3 characters ka hona chahiye.', 'err'); return; }
-    if (!state.settings.token || !state.settings.repo) {
-      requireConnection('Carousel cloud workflow start karne ke liye GitHub connection chahiye.');
+    const topicsText = $('carousel-topics').value.trim();
+    const topics = topicsText ? topicsText.split(/\r?\n/).map(function (item) { return item.trim(); }).filter(Boolean) : [];
+    const allTopics = [topic].concat(topics).filter(Boolean);
+    if (allTopics.length < 1 || allTopics.length > 5 || allTopics.some(function (item) { return item.length < 3 || item.length > 500; })) {
+      setFeedback('carousel-feedback', '1–5 valid topics enter karo; har topic 3–500 characters ka ho.', 'err');
       return;
     }
+    if (new Set(allTopics.map(function (item) { return item.toLowerCase(); })).size !== allTopics.length) {
+      setFeedback('carousel-feedback', 'Duplicate topics hatao.', 'err');
+      return;
+    }
+    if (!requireLiveConnection('Carousel workflow ke liye GitHub connection chahiye.')) return;
     const btn = $('carousel-submit-btn');
     btn.disabled = true;
     btn.classList.add('spin');
-    setFeedback('carousel-feedback', 'Carousel workflow start ho raha hai…', '');
+    setFeedback('carousel-feedback', 'Approval-required draft generate ho raha hai…', '');
     try {
       await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/carousel.yml/dispatches', {
         method: 'POST',
         body: { ref: state.settings.branch || 'main', inputs: {
-          topic: topic,
-          slides: $('carousel-slides').value,
-          language: $('carousel-language').value,
-          theme: $('carousel-theme').value
+          stage: 'draft', topics: allTopics.join('\n'),
+          slides: $('carousel-slides').value, language: $('carousel-language').value,
+          theme: $('carousel-theme').value, style_preset: $('carousel-style-preset').value,
+          caption_style: $('carousel-caption-style').value,
+          analysis_brief: $('carousel-analysis-brief').value.trim(), approved: false
         } },
       });
-      setFeedback('carousel-feedback', 'Carousel cloud job queue ho gaya. Export Actions → Denza Carousel Studio → Artifacts mein milega.', 'ok');
-      toast('Carousel generation started.');
+      setFeedback('carousel-feedback', 'Draft workflow queue ho gaya. Pehle draft review hoga; render abhi nahi hua.', 'ok');
+      toast('Carousel draft started.');
       setTimeout(loadCarouselRuns, 5000);
     } catch (err) {
-      setFeedback('carousel-feedback', 'Carousel start nahi hua: ' + err.message, 'err');
+      setFeedback('carousel-feedback', 'Carousel draft start nahi hua: ' + err.message, 'err');
     } finally {
       btn.disabled = false;
       btn.classList.remove('spin');
     }
   });
 
+  async function fetchCarouselArtifact(artifactId) {
+    const response = await fetch('https://api.github.com/repos/' + state.settings.repo +
+      '/actions/artifacts/' + encodeURIComponent(String(artifactId)) + '/zip', {
+        method: 'GET', headers: ghHeaders(), cache: 'no-store'
+      });
+    if (!response.ok) throw new Error('Artifact download failed (HTTP ' + response.status + ').');
+    const blob = await response.blob();
+    if (!blob.size || blob.size > 40 * 1024 * 1024) throw new Error('Artifact ZIP exceeds the 40 MB preview/download limit.');
+    return blob;
+  }
+
+  async function inflateCarouselEntry(bytes, method) {
+    if (method === 0) return bytes;
+    if (method !== 8 || typeof DecompressionStream === 'undefined') throw new Error('This browser cannot safely decompress this ZIP entry.');
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+
+  async function readCarouselZip(blob) {
+    const buffer = await blob.arrayBuffer();
+    const view = new DataView(buffer);
+    const bytes = new Uint8Array(buffer);
+    const min = Math.max(0, bytes.length - 65557);
+    let eocd = -1;
+    for (let i = bytes.length - 22; i >= min; i--) {
+      if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error('ZIP end directory is missing.');
+    const count = view.getUint16(eocd + 10, true);
+    const centralSize = view.getUint32(eocd + 12, true);
+    let offset = view.getUint32(eocd + 16, true);
+    if (count < 1 || count > 70 || centralSize > 4 * 1024 * 1024 || offset + centralSize > bytes.length) {
+      throw new Error('ZIP preview bounds exceeded.');
+    }
+    const decoder = new TextDecoder();
+    const entries = new Map();
+    let total = 0;
+    for (let i = 0; i < count; i++) {
+      if (offset + 46 > bytes.length || view.getUint32(offset, true) !== 0x02014b50) throw new Error('Invalid ZIP directory entry.');
+      const flags = view.getUint16(offset + 8, true);
+      const method = view.getUint16(offset + 10, true);
+      const compressed = view.getUint32(offset + 20, true);
+      const uncompressed = view.getUint32(offset + 24, true);
+      const nameLength = view.getUint16(offset + 28, true);
+      const extraLength = view.getUint16(offset + 30, true);
+      const commentLength = view.getUint16(offset + 32, true);
+      const localOffset = view.getUint32(offset + 42, true);
+      const name = decoder.decode(bytes.slice(offset + 46, offset + 46 + nameLength));
+      offset += 46 + nameLength + extraLength + commentLength;
+      if ((flags & 1) || !name || name.startsWith('/') || name.includes('\\') ||
+          name.split('/').some(function (part) { return part === '..' || part === '.'; })) throw new Error('Unsafe ZIP path or encrypted entry.');
+      if (!/\.png$/i.test(name) && !/(^|\/)manifest\.json$/i.test(name)) continue;
+      if (uncompressed > 8 * 1024 * 1024 || compressed > bytes.length || total + uncompressed > 100 * 1024 * 1024) {
+        throw new Error('ZIP entry exceeds preview size bounds.');
+      }
+      if (localOffset + 30 > bytes.length || view.getUint32(localOffset, true) !== 0x04034b50) throw new Error('Invalid ZIP local header.');
+      const localNameLength = view.getUint16(localOffset + 26, true);
+      const localExtraLength = view.getUint16(localOffset + 28, true);
+      const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+      if (dataStart + compressed > bytes.length) throw new Error('ZIP entry is truncated.');
+      const content = await inflateCarouselEntry(bytes.slice(dataStart, dataStart + compressed), method);
+      if (content.length !== uncompressed) throw new Error('ZIP entry size mismatch.');
+      total += content.length;
+      entries.set(name, content);
+    }
+    return entries;
+  }
+
+  async function sha256Hex(bytes) {
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest)).map(function (value) { return value.toString(16).padStart(2, '0'); }).join('');
+  }
+
+  function stableJson(value) {
+    if (Array.isArray(value)) return '[' + value.map(stableJson).join(',') + ']';
+    if (value && typeof value === 'object') {
+      return '{' + Object.keys(value).sort().map(function (key) {
+        return JSON.stringify(key) + ':' + stableJson(value[key]);
+      }).join(',') + '}';
+    }
+    return JSON.stringify(value);
+  }
+
+  async function verifyCarouselArtifact(blob) {
+    const entries = await readCarouselZip(blob);
+    const manifests = Array.from(entries.keys()).filter(function (name) { return /(^|\/)manifest\.json$/i.test(name); });
+    if (!manifests.length || manifests.length > 5) throw new Error('Expected one to five integrity manifests.');
+    const previews = [];
+    for (const manifestName of manifests) {
+      const manifest = JSON.parse(new TextDecoder().decode(entries.get(manifestName)));
+      const expectedManifestHash = manifest.manifest_sha256;
+      const unsigned = Object.assign({}, manifest);
+      delete unsigned.manifest_sha256;
+      if (!expectedManifestHash || await sha256Hex(new TextEncoder().encode(stableJson(unsigned))) !== expectedManifestHash) {
+        throw new Error('Manifest integrity check failed for ' + manifestName);
+      }
+      if (!Array.isArray(manifest.slides) || manifest.slides.length < 3 || manifest.slides.length > 10) throw new Error('Manifest slide bounds invalid.');
+      const folder = manifestName.slice(0, manifestName.lastIndexOf('/') + 1);
+      for (const slide of manifest.slides) {
+        if (!slide || !/^slide-\d{2}\.png$/.test(slide.file)) throw new Error('Manifest contains an unsafe slide filename.');
+        const imageBytes = entries.get(folder + slide.file);
+        if (!imageBytes || await sha256Hex(imageBytes) !== slide.sha256) throw new Error('PNG integrity check failed for ' + slide.file);
+        previews.push({ title: slide.title || slide.file, topic: manifest.topic || '', bytes: imageBytes });
+      }
+    }
+    if (!previews.length || previews.length > 50) throw new Error('Preview slide count exceeds limits.');
+    return previews;
+  }
+
+  async function showCarouselPreview(artifactId) {
+    const preview = $('carousel-preview-list');
+    if (preview._urls) preview._urls.forEach(function (url) { URL.revokeObjectURL(url); });
+    preview._urls = [];
+    preview.textContent = 'Downloading and verifying carousel artifact…';
+    try {
+      const blob = await fetchCarouselArtifact(artifactId);
+      const slides = await verifyCarouselArtifact(blob);
+      const cards = slides.map(function (slide) {
+        const url = URL.createObjectURL(new Blob([slide.bytes], { type: 'image/png' }));
+        preview._urls.push(url);
+        return '<figure class="carousel-preview-card"><img src="' + url + '" alt="' + esc(slide.title) + '" loading="lazy"><figcaption><strong>' +
+          esc(slide.title) + '</strong><span>' + esc(slide.topic) + '</span></figcaption></figure>';
+      });
+      preview.innerHTML = '<p class="form-feedback ok">Integrity verified: ' + slides.length + ' PNG slide(s) matched their manifest SHA-256 hashes.</p><div class="carousel-preview-grid">' + cards.join('') + '</div>';
+    } catch (err) {
+      preview.textContent = 'Preview / integrity verification failed: ' + err.message + ' Open the workflow run for the original artifact.';
+    }
+  }
+
+  async function downloadCarouselArtifact(artifactId) {
+    try {
+      const blob = await fetchCarouselArtifact(artifactId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'denza-carousel-export.zip';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+    } catch (err) {
+      toast('ZIP download unavailable: ' + err.message);
+    }
+  }
+
+  async function approveCarouselRun(runId) {
+    if (!requireLiveConnection('Draft approval ke liye GitHub connection zaroori hai.')) return;
+    try {
+      await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/carousel.yml/dispatches', {
+        method: 'POST',
+        body: { ref: state.settings.branch || 'main', inputs: {
+          stage: 'render', source_run_id: String(runId), approved: true
+        } },
+      });
+      setFeedback('carousel-feedback', 'Human approval recorded. Render workflow queued; publishing remains disabled.', 'ok');
+      setTimeout(loadCarouselRuns, 5000);
+    } catch (err) {
+      setFeedback('carousel-feedback', 'Approval/render dispatch failed: ' + err.message, 'err');
+    }
+  }
+
   async function loadCarouselRuns() {
     const box = $('carousel-runs-list');
     if (!box || !state.settings.token || !state.settings.repo) return;
     try {
-      const data = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/carousel.yml/runs?per_page=5');
+      const data = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/carousel.yml/runs?per_page=10');
       const runs = data.workflow_runs || [];
-      const rows = await Promise.all(runs.map(async function (r) {
-        const status = r.status === 'completed' ? (r.conclusion || 'completed') : r.status;
-        let artifactMarkup = '';
-        if (r.status === 'completed' && r.conclusion === 'success') {
+      const rows = await Promise.all(runs.map(async function (run) {
+        const status = run.status === 'completed' ? (run.conclusion || 'completed') : run.status;
+        let actions = '';
+        if (run.status === 'completed' && run.conclusion === 'success') {
           try {
-            const artifactData = await ghRequest('/repos/' + state.settings.repo + '/actions/runs/' + encodeURIComponent(String(r.id)) + '/artifacts?per_page=20');
+            const artifactData = await ghRequest('/repos/' + state.settings.repo + '/actions/runs/' +
+              encodeURIComponent(String(run.id)) + '/artifacts?per_page=10');
             const artifacts = (artifactData.artifacts || []).filter(function (artifact) { return !artifact.expired; });
-            artifactMarkup = artifacts.length
-              ? '<div class="run-row-sub">Export ready: ' + artifacts.map(function (artifact) {
-                  const expiry = artifact.expires_at ? ' · expires ' + formatDate(artifact.expires_at) : '';
-                  return '<span>' + esc(artifact.name || 'Carousel export') + esc(expiry) + '</span>';
-                }).join(' · ') + '</div>'
-              : '<div class="run-row-sub">Run successful; no downloadable artifact is currently listed.</div>';
-          } catch (_) {
-            artifactMarkup = '<div class="run-row-sub">Export details unavailable; open the workflow run to inspect artifacts.</div>';
-          }
+            artifacts.forEach(function (artifact) {
+              if (artifact.name === 'denza-carousel-draft') {
+                actions += '<button type="button" class="btn btn-primary btn-sm" data-carousel-approve="' + esc(String(run.id)) + '">Approve &amp; Render</button>';
+              } else if (artifact.name === 'denza-carousel-export') {
+                actions += '<button type="button" class="btn btn-ghost btn-sm" data-carousel-preview="' + esc(String(artifact.id)) + '">Preview &amp; Verify</button>' +
+                  '<button type="button" class="btn btn-ghost btn-sm" data-carousel-download="' + esc(String(artifact.id)) + '">Download ZIP</button>';
+              }
+            });
+          } catch (_) { actions = '<span class="job-meta">Artifact details unavailable.</span>'; }
         }
-        return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(r.display_title || r.name) + '</div><div class="run-row-sub">' + esc(formatDate(r.created_at)) + '</div>' + artifactMarkup + '</div><span class="pill ' + (r.conclusion === 'success' ? 'pill-posted' : 'pill-review') + '">' + esc(status) + '</span><a href="' + esc(r.html_url) + '" target="_blank" rel="noopener">Open</a></div>';
+        return '<div class="run-row carousel-run-row"><div class="run-row-main"><div class="run-row-title">' +
+          esc(run.display_title || run.name || 'Carousel workflow') + '</div><div class="run-row-sub">' +
+          esc(formatDate(run.created_at)) + ' · Run ' + esc(String(run.id)) + '</div></div><span class="pill ' +
+          (run.conclusion === 'success' ? 'pill-posted' : (run.conclusion === 'failure' ? 'pill-rejected' : 'pill-review')) +
+          '">' + esc(status) + '</span><div class="carousel-run-actions">' + actions +
+          '<a href="' + esc(run.html_url) + '" target="_blank" rel="noopener">Open</a></div></div>';
       }));
       box.innerHTML = rows.length ? rows.join('') : '<p class="job-meta">Abhi carousel run nahi hua.</p>';
     } catch (err) {
       box.innerHTML = '<p class="job-meta">Carousel runs load nahi hue: ' + esc(err.message) + '</p>';
     }
   }
+
+  $('carousel-runs-list').addEventListener('click', function (event) {
+    const approve = event.target.closest('[data-carousel-approve]');
+    const preview = event.target.closest('[data-carousel-preview]');
+    const download = event.target.closest('[data-carousel-download]');
+    if (approve) approveCarouselRun(approve.getAttribute('data-carousel-approve'));
+    if (preview) showCarouselPreview(preview.getAttribute('data-carousel-preview'));
+    if (download) downloadCarouselArtifact(download.getAttribute('data-carousel-download'));
+  });
 
   async function loadRuns() {
     const box = $('runs-list');

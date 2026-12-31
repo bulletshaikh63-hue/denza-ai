@@ -93,6 +93,9 @@ def generate_carousel_draft(
     *,
     slide_count: int = 6,
     language: str = "hinglish",
+    analysis_brief: str = "",
+    style_preset: str = "editorial",
+    caption_style: str = "balanced",
     provider_call=None,
 ) -> tuple[CarouselDraft, str]:
     """Generate original slide copy with the configured Gemini/Groq JSON provider."""
@@ -101,6 +104,12 @@ def generate_carousel_draft(
         raise CarouselDraftError("slide_count must be an integer from 3 to 10")
     if not isinstance(language, str) or language not in {"hinglish", "hindi", "english"}:
         raise CarouselDraftError("language must be hinglish, hindi, or english")
+    if not isinstance(analysis_brief, str) or len(analysis_brief.strip()) > 1200:
+        raise CarouselDraftError("analysis_brief must be text up to 1200 characters")
+    if not isinstance(style_preset, str) or style_preset not in {"editorial", "bold", "minimal"}:
+        raise CarouselDraftError("style_preset must be editorial, bold, or minimal")
+    if not isinstance(caption_style, str) or caption_style not in {"balanced", "concise", "storytelling", "educational"}:
+        raise CarouselDraftError("caption_style is unsupported")
 
     if provider_call is None:
         from .llm import complete_json
@@ -118,8 +127,10 @@ def generate_carousel_draft(
     )
     user = (
         f"Topic: {clean_topic}\nLanguage: {language}\nSlide count: {slide_count}\n"
-        "Return original, editable slide copy. Visual hints should describe simple original graphics, "
-        "not copied artwork or external assets."
+        f"Analysis brief: {analysis_brief.strip() or 'Identify audience need, key takeaways and practical next step.'}\n"
+        f"Style preset: {style_preset}\nCaption style: {caption_style}\n"
+        "Return original, editable slide copy. Match the selected style and caption approach. "
+        "Visual hints should describe simple original graphics, not copied artwork or external assets."
     )
     try:
         data, provider = provider_call(system, user, temperature=0.55, max_tokens=2200)

@@ -34,6 +34,10 @@ class CarouselRendererTests(unittest.TestCase):
             self.assertEqual(manifest["theme"], "paper")
             self.assertEqual(manifest["slide_count"], 3)
             self.assertEqual(manifest["resolution"], {"width": 1080, "height": 1350})
+            expected_manifest_hash = manifest.pop("manifest_sha256")
+            canonical = json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            self.assertEqual(expected_manifest_hash, hashlib.sha256(canonical.encode("utf-8")).hexdigest())
+            manifest["manifest_sha256"] = expected_manifest_hash
             self.assertEqual(
                 manifest["slides"][0]["sha256"],
                 hashlib.sha256(result.slide_paths[0].read_bytes()).hexdigest(),
