@@ -17,6 +17,7 @@ DEFAULT_PROFILE = {
     "niche": "",
     "audience": "",
     "content_pillars": [],
+    "preferred_hooks": [],
     "banned_words": [],
     "caption_style": "",
     "caption_footer": "",
@@ -45,7 +46,7 @@ def validate_profile(data: dict) -> dict:
                 "caption_style", "caption_footer"):
         if not isinstance(result[key], str) or len(result[key]) > 500:
             raise ValueError(f"{key} must be text up to 500 characters")
-    for key in ("content_pillars", "banned_words"):
+    for key in ("content_pillars", "preferred_hooks", "banned_words"):
         value = result[key]
         if not isinstance(value, list) or len(value) > 50 or not all(
             isinstance(item, str) and len(item) <= 120 for item in value
@@ -90,6 +91,38 @@ def list_page_profiles(root: str | Path) -> list[str]:
                   if path.is_dir() and re.fullmatch(r"[A-Za-z0-9_-]{1,80}", path.name)
                   and (path / "style.json").is_file())
 
+
+def approve_feedback_suggestion(root: str | Path, page_id: str, suggestion: dict,
+                                *, human_approved: bool) -> dict:
+    """Apply one evidence-backed analytics suggestion only after explicit page-owner approval."""
+    page = _page_key(page_id)
+    if human_approved is not True:
+        raise ValueError("Human approval is required before learning a page preference")
+    if not isinstance(suggestion, dict) or suggestion.get("account_id") != page:
+        raise ValueError("Feedback suggestion must belong to the selected page")
+    if suggestion.get("dimension") not in {"content_pillar", "hook_type"}:
+        raise ValueError("Unsupported feedback dimension")
+    value = suggestion.get("value")
+    if not isinstance(value, str) or not value.strip() or len(value) > 120:
+        raise ValueError("Feedback value must be short text")
+    try:
+        sample_count = int(suggestion.get("sample_count", 0))
+        uplift = float(suggestion.get("uplift_ratio", 0))
+    except (TypeError, ValueError):
+        raise ValueError("Feedback evidence is invalid")
+    if sample_count < 3 or uplift <= 1:
+        raise ValueError("At least three samples and a positive above-baseline signal are required")
+    profile = load_page_profile(root, page)
+    field = "content_pillars" if suggestion["dimension"] == "content_pillar" else "preferred_hooks"
+    values = profile[field]
+    if value.strip() not in values:
+        if len(values) >= 50:
+            raise ValueError("Page preference list is full")
+        values.append(value.strip())
+    save_page_profile(root, page, profile)
+    return profile
+
+
 def apply_page_profile(brain: dict, profile: dict) -> dict:
     """Return an effective brain without mutating the shared legacy brain."""
     effective = dict(brain)
@@ -112,6 +145,8 @@ def apply_page_profile(brain: dict, profile: dict) -> dict:
         instruction_lines.append("Caption style: " + profile["caption_style"])
     if profile.get("content_pillars"):
         instruction_lines.append("Content pillars: " + ", ".join(profile["content_pillars"]))
+    if profile.get("preferred_hooks"):
+        instruction_lines.append("Preferred hooks supported by approved page analytics: " + ", ".join(profile["preferred_hooks"]))
     effective["custom_instructions"] = "\n".join(line for line in instruction_lines if line)
     if profile.get("banned_words"):
         existing = list(effective.get("banned_words", []))
