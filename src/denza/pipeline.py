@@ -137,6 +137,20 @@ def _pick_topic(brain: dict, state: dict, topic_override: str = ""):
     return evergreen_candidate(brain, state)
 
 
+def autopilot_is_ready(brain: dict, state: dict) -> bool:
+    """Only Instagram can autopublish after ten consecutive human approvals."""
+    try:
+        streak = int(state.get("approval_streak", 0) or 0)
+    except (TypeError, ValueError):
+        streak = 0
+    return (
+        brain.get("autopilot_enabled") is True
+        and streak >= 10
+        and brain.get("auto_post_instagram") is True
+        and publish.has_instagram_creds()
+    )
+
+
 def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = "", force: bool = False, page_id: str = "") -> list:
     root = root_dir()
     brain = load_brain()
@@ -153,13 +167,7 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
     # Autopilot is fail-closed: ten consecutive human approvals, explicit enablement,
     # Instagram toggle and configured credentials are all required. YouTube stays manual.
     requested_mode = mode_override or brain.get("mode", "approve")
-    autopilot_ready = (
-        requested_mode == "auto"
-        and brain.get("autopilot_enabled") is True
-        and int(state.get("approval_streak", 0) or 0) >= 10
-        and brain.get("auto_post_instagram") is True
-        and publish.has_instagram_creds()
-    )
+    autopilot_ready = requested_mode == "auto" and autopilot_is_ready(brain, state)
     mode = "approve" if team_mode or requested_mode != "auto" or not autopilot_ready else "autopilot_instagram"
     count = max(1, min(int(count or 1), int(brain.get("max_videos_per_run", 2))))
     created_jobs = []
@@ -406,9 +414,11 @@ def handle_control(action: str, job_id: str) -> str:
                 sync_dashboard()
                 return "MP4 download error: " + str(e)[:200]
         results, status, summary_msg = publish_job_now(job, brain)
-        state = load_state()
-        state["approval_streak"] = min(1000, int(state.get("approval_streak", 0) or 0) + 1)
-        save_state(state)
+        if not job.get("approval_recorded"):
+            state = load_state()
+            state["approval_streak"] = min(1000, int(state.get("approval_streak", 0) or 0) + 1)
+            save_state(state)
+            job["approval_recorded"] = True
         job["publish_results"] = results
         job["status"] = status
         save_queue(queue)
