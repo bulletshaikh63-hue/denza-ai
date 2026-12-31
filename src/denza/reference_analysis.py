@@ -16,8 +16,12 @@ def analyze_reference_video(video_path: str | Path, language: str | None = None,
     path = Path(video_path)
     if not path.is_file():
         raise ReferenceAnalysisError("Reference video file does not exist.")
-    if isinstance(max_sections, bool) or not 1 <= max_sections <= 12:
-        raise ReferenceAnalysisError("max_sections must be 1..12.")
+    if isinstance(max_sections, bool) or not isinstance(max_sections, int) or not 1 <= max_sections <= 12:
+        raise ReferenceAnalysisError("max_sections must be an integer from 1 to 12.")
+    if language is not None:
+        if not isinstance(language, str) or len(language.strip()) > 32 or any(ord(char) < 32 for char in language):
+            raise ReferenceAnalysisError("language must be text up to 32 characters.")
+        language = language.strip() or None
     duration = probe_duration(path)
     segments = transcribe_video(path, language=language)
     windows = select_clip_windows(segments, duration, max_clips=max_sections,
