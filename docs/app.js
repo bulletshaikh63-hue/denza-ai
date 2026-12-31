@@ -43,6 +43,8 @@
     jobsUpdatedAt: null,
     pageProfiles: [],
     activePageId: '',
+    calendarEntries: [],
+    calendarAudit: [],
   };
 
   function loadLS(key, fallback) {
@@ -1259,16 +1261,19 @@
 
   function loadCalendar() {
     if (!state.verified || !state.settings.repo) {
-      $('calendar-list').innerHTML = '<p class="job-meta">GitHub connect karke calendar sync karo.</p>'; return;
+      $('calendar-list').innerHTML = '<p class="job-meta">GitHub connect karke calendar sync karo.</p>';
+      $('calendar-audit-list').innerHTML = '<p class="job-meta">GitHub connection required.</p>';
+      return;
     }
     ghRequest('/repos/' + state.settings.repo + '/contents/data/calendar.json?ref=' + encodeURIComponent(state.settings.branch || 'main'))
       .then(function (file) {
         const data = JSON.parse(b64DecodeUnicode(file.content));
         state.calendarEntries = Array.isArray(data.entries) ? data.entries : [];
+        state.calendarAudit = Array.isArray(data.audit) ? data.audit : [];
         renderCalendar();
       })
       .catch(function (err) {
-        if (err.status === 404) { state.calendarEntries = []; renderCalendar(); }
+        if (err.status === 404) { state.calendarEntries = []; state.calendarAudit = []; renderCalendar(); }
         else $('calendar-list').innerHTML = '<p class="job-meta">Calendar load failed: ' + esc(err.message) + '</p>';
       });
   }
@@ -1284,6 +1289,14 @@
         (entry.status === 'scheduled' ? 'pill-approved' : 'pill-review') + '">' + esc(entry.status) +
         '</span></div>';
     }).join('') : '<p class="job-meta">Calendar empty hai. Pehla content slot add karo.</p>';
+    const audit = (state.calendarAudit || []).slice().reverse();
+    $('calendar-audit-list').innerHTML = audit.length ? audit.slice(0, 100).map(function (event) {
+      return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' +
+        esc(event.action) + ' · ' + esc(event.content_id) + '</div><div class="run-row-sub">' +
+        esc(event.page_id) + ' · ' + esc(event.platform) + ' · ' + esc(formatDate(event.at)) +
+        '</div></div><span class="pill ' + (event.human_approved ? 'pill-approved' : 'pill-review') +
+        '">' + (event.human_approved ? 'Human approved' : 'Draft') + '</span></div>';
+    }).join('') : '<p class="job-meta">No audit events yet.</p>';
   }
 
   $('calendar-form').addEventListener('submit', async function (event) {
@@ -1294,19 +1307,27 @@
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(pageId) || !contentId || !localTime) {
       setFeedback('calendar-feedback', 'Valid Page ID, content ID aur date/time required.', 'err'); return;
     }
+    const now = new Date().toISOString();
     const entry = {
       id: 'slot-' + Date.now().toString(36), page_id: pageId, content_id: contentId,
       platform: $('calendar-platform').value, scheduled_at: new Date(localTime).toISOString(),
+      created_at: now, approved_at: approved ? now : null,
       status: approved ? 'scheduled' : 'draft', human_approved: approved
     };
     const entries = (state.calendarEntries || []).concat([entry]);
+    const audit = (state.calendarAudit || []).concat([{
+      id: 'audit-' + Date.now().toString(36), action: approved ? 'slot_created_and_approved' : 'slot_created_as_draft',
+      at: now, page_id: pageId, content_id: contentId, platform: entry.platform,
+      human_approved: approved
+    }]);
     try {
-      await writeRepoFile('data/calendar.json', JSON.stringify({ entries: entries }, null, 2),
-        'Update Denza approval calendar');
+      await writeRepoFile('data/calendar.json', JSON.stringify({ entries: entries, audit: audit }, null, 2),
+        'Update Denza approval calendar and audit trail');
       state.calendarEntries = entries;
+      state.calendarAudit = audit;
       renderCalendar();
-      setFeedback('calendar-feedback', approved ? 'Approved slot saved in calendar. Publishing is still a separate action.' :
-        'Draft slot saved. Mark approved only after reviewing the content.', 'ok');
+      setFeedback('calendar-feedback', approved ? 'Approved slot saved with audit event. Publishing is still a separate action.' :
+        'Draft slot saved with audit event. Mark approved only after reviewing the content.', 'ok');
       $('calendar-form').reset();
     } catch (err) {
       setFeedback('calendar-feedback', 'Calendar save failed: ' + err.message, 'err');
