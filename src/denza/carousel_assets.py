@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib
 import re
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlsplit
 from .util import load_json, save_json
 
 _LICENSES = {"owned", "licensed", "public_domain", "cc0", "cc_by", "cc_by_sa"}
@@ -45,10 +45,18 @@ def validate_asset_record(root: str | Path, record: dict) -> dict:
     if not isinstance(creator, str) or not creator.strip() or len(creator) > 160:
         raise CarouselAssetError("Creator/owner name is required.")
     source_url = record.get("source_url", "")
+    if not isinstance(source_url, str) or len(source_url) > 2048:
+        raise CarouselAssetError("Source URL must be text up to 2048 characters.")
     if source_url:
-        parsed = urlparse(source_url)
-        if parsed.scheme != "https" or not parsed.netloc or parsed.username or parsed.password:
-            raise CarouselAssetError("Source URL must be HTTPS.")
+        try:
+            parsed = urlsplit(source_url)
+            valid_port = parsed.port is None or 1 <= parsed.port <= 65535
+        except ValueError as exc:
+            raise CarouselAssetError("Source URL must be a valid HTTPS URL.") from exc
+        if (parsed.scheme.lower() != "https" or not parsed.hostname or parsed.username
+                or parsed.password or parsed.fragment or not valid_port
+                or any(ord(char) < 32 for char in source_url)):
+            raise CarouselAssetError("Source URL must be a valid HTTPS URL without credentials or fragments.")
     if license_type in {"licensed", "cc_by", "cc_by_sa"} and not source_url:
         raise CarouselAssetError("A source URL is required for licensed and attribution-required assets.")
     attribution = record.get("attribution", "")
