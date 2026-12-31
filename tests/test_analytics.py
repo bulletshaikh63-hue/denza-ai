@@ -89,6 +89,15 @@ class AnalyticsTests(unittest.TestCase):
                     validate_metric_row({**base, field: value})
         self.assertEqual(validate_metric_row({**base, "views": "001"})["views"], 1)
 
+    def test_direct_analytics_helpers_bound_row_counts(self):
+        base = {"account_id": "a", "platform": "youtube", "posted_at": "2026-12-20", "views": 10}
+        for rows in (None, [], [{**base, "content_id": str(i)} for i in range(10001)]):
+            with self.subTest(row_count=None if rows is None else len(rows)):
+                with self.assertRaises(AnalyticsError):
+                    summarize_performance(rows)
+                with self.assertRaises(AnalyticsError):
+                    derive_feedback_suggestions(rows)
+
     def test_rejects_invalid_metrics(self):
         with self.assertRaises(AnalyticsError):
             import_metrics_csv("account_id,content_id,platform,posted_at,views\na,b,instagram,2026-01-01,-1\n")
