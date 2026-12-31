@@ -90,5 +90,53 @@ class AnalyticsTests(unittest.TestCase):
             build_import_provenance([row], stale_after_days=0)
 
 
+
+    def test_stale_or_unknown_metrics_cannot_be_approved_as_feedback(self):
+        rows = []
+        for index, views in enumerate([100, 110, 120, 300, 320, 350]):
+            rows.append({
+                "account_id": "page_a", "content_id": str(index), "platform": "instagram",
+                "posted_at": "2026-10-01", "views": views,
+                "content_pillar": "tutorial" if index >= 3 else "news",
+            })
+        stale = derive_feedback_suggestions(rows, imported_at="2026-12-31T00:00:00+00:00")
+        tutorial = next(item for item in stale["suggestions"] if item["value"] == "tutorial")
+        self.assertEqual(stale["provenance"]["freshness_status"], "stale")
+        self.assertFalse(tutorial["eligible_for_approval"])
+        self.assertEqual(tutorial["approval_block_reason"], "stale_or_unknown_metrics_freshness")
+
+        unknown_rows = [dict(rows[0], posted_at="not-a-date")]
+        unknown = derive_feedback_suggestions(unknown_rows, imported_at="2026-12-31T00:00:00+00:00")
+        self.assertEqual(unknown["provenance"]["freshness_status"], "unknown")
+        self.assertFalse(any(item["eligible_for_approval"] for item in unknown["suggestions"]))
+
+    def test_fresh_positive_feedback_is_eligible_for_human_approval(self):
+        rows = []
+        for index, views in enumerate([100, 110, 120, 300, 320, 350]):
+            rows.append({
+                "account_id": "page_a", "content_id": str(index), "platform": "instagram",
+                "posted_at": "2026-12-20", "views": views,
+                "content_pillar": "tutorial" if index >= 3 else "news",
+            })
+        result = derive_feedback_suggestions(rows, imported_at="2026-12-31T00:00:00+00:00")
+        tutorial = next(item for item in result["suggestions"] if item["value"] == "tutorial")
+        self.assertTrue(tutorial["eligible_for_approval"])
+        self.assertIsNone(tutorial["approval_block_reason"])
+    def test_fresh_metrics_with_future_post_dates_are_not_approval_eligible(self):
+        rows = []
+        for index, views in enumerate([100, 110, 120, 300, 320, 350]):
+            rows.append({
+                "account_id": "page_a", "content_id": str(index), "platform": "instagram",
+                "posted_at": "2026-12-20" if index < 5 else "2027-01-05", "views": views,
+                "content_pillar": "tutorial" if index >= 3 else "news",
+            })
+        result = derive_feedback_suggestions(rows, imported_at="2026-12-31T00:00:00+00:00")
+        tutorial = next(item for item in result["suggestions"] if item["value"] == "tutorial")
+        self.assertEqual(result["provenance"]["freshness_status"], "fresh")
+        self.assertEqual(result["provenance"]["invalid_or_future_date_count"], 1)
+        self.assertFalse(tutorial["eligible_for_approval"])
+        self.assertEqual(tutorial["approval_block_reason"], "invalid_or_future_post_dates")
+
+
 if __name__ == "__main__":
     unittest.main()

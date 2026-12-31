@@ -47,6 +47,7 @@
     calendarAudit: [],
     analyticsSuggestions: [],
     analyticsImportedAt: '',
+    analyticsApprovalEligible: false,
   };
 
   function loadLS(key, fallback) {
@@ -1594,6 +1595,7 @@
     });
     const ready = items.filter(function (item) { return item.ready; }).length;
     const parsedDates = rows.map(function (row) { return Date.parse(row.posted_at); }).filter(function (value) { return Number.isFinite(value) && value <= Date.now(); });
+    const invalidOrFutureDates = rows.filter(function (row) { const value = Date.parse(row.posted_at); return !Number.isFinite(value) || value > Date.now(); }).length;
     const latestPost = parsedDates.length ? Math.max.apply(null, parsedDates) : null;
     const earliestPost = parsedDates.length ? Math.min.apply(null, parsedDates) : null;
     const ageDays = latestPost === null ? null : Math.floor((Date.now() - latestPost) / 86400000);
@@ -1604,7 +1606,7 @@
       new Date(earliestPost).toLocaleDateString() + ' – ' + new Date(latestPost).toLocaleDateString();
     $('analytics-summary').innerHTML = '<p class="job-meta">Source: user-imported CSV · Not a live API connection · Imported: ' +
       esc(importedLabel) + ' · ' + esc(freshness) + (ageDays === null ? '' : ' (latest post ' + ageDays + ' days old)') +
-      ' · Post date range: ' + esc(dateRange) + '</p>' +
+      ' · Post date range: ' + esc(dateRange) + ' · Invalid/future post dates: ' + invalidOrFutureDates + '</p>' +
       '<p class="job-meta">' + rows.length + ' imported posts · ' +
       Object.keys(groups).length + ' isolated page/platform baselines · ' + ready +
       ' posts with a reliable baseline. Threshold: 1.5× median views; minimum 3 samples.</p>' +
@@ -1618,6 +1620,7 @@
       }).join('');
     suggestions.sort(function (a, b) { return b.uplift - a.uplift; });
     state.analyticsSuggestions = suggestions;
+    state.analyticsApprovalEligible = freshness === 'Fresh data' && invalidOrFutureDates === 0 && Boolean(state.analyticsImportedAt && Number.isFinite(Date.parse(state.analyticsImportedAt)));
     $('analytics-feedback-list').innerHTML = suggestions.length ? suggestions.slice(0, 30).map(function (item) {
       return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' +
         esc(item.account) + ' · ' + esc(item.dimension) + ': ' + esc(item.value) +
@@ -1626,7 +1629,7 @@
         Math.round(item.baseline).toLocaleString() + '</div></div><span class="pill ' +
         (item.uplift > 1 ? 'pill-approved' : 'pill-review') + '">' +
         (item.uplift > 1 ? '+' : '') + Math.round((item.uplift - 1) * 100) +
-        '% signal</span>' + (item.uplift > 1 && item.count >= 3 ? '<button type="button" class="btn btn-ghost btn-sm" data-analytics-approve="' + suggestions.indexOf(item) + '">Approve &amp; save</button>' : '') + '</div>';
+        '% signal</span>' + (item.uplift > 1 && item.count >= 3 && state.analyticsApprovalEligible ? '<button type="button" class="btn btn-ghost btn-sm" data-analytics-approve="' + suggestions.indexOf(item) + '">Approve &amp; save</button>' : (item.uplift > 1 && item.count >= 3 ? '<span class="pill pill-review">Approval paused: stale or unverified import</span>' : '')) + '</div>';
     }).join('') : '<p class="job-meta">Add content_pillar or hook_type columns with at least 3 posts per label to see page-scoped feedback suggestions. No profile is changed automatically.</p>';
   }
 
@@ -1634,6 +1637,10 @@
     const button = event.target.closest('[data-analytics-approve]');
     if (!button) return;
     const suggestion = state.analyticsSuggestions[Number(button.getAttribute('data-analytics-approve'))];
+    if (!state.analyticsApprovalEligible) {
+      setFeedback('analytics-feedback', 'Feedback approval is paused. Re-import a CSV with a recorded import time, valid post dates and posts from the last 30 days.', 'err');
+      return;
+    }
     if (!suggestion || !state.activePageId || suggestion.account !== state.activePageId) {
       setFeedback('analytics-feedback', 'Selected Page Profile ID must exactly match the suggestion account_id before approval.', 'err');
       return;
