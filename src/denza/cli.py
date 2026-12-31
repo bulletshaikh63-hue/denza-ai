@@ -22,6 +22,21 @@ def main(argv=None):
     p_run.add_argument("--force", action="store_true")
     p_run.add_argument("--page-id", type=str, default="", help="Use an isolated saved page style profile")
 
+    p_research = sub.add_parser("research", help="Fetch and rank niche research candidates")
+    p_research.add_argument("--topic", default="")
+    p_research.add_argument("--limit", type=int, default=10)
+    p_research.add_argument("--output", default="output/research/latest.json")
+
+    p_reference = sub.add_parser("analyze-reference", help="Analyze an authorized reference video into an original edit brief")
+    p_reference.add_argument("--input", required=True)
+    p_reference.add_argument("--language", default="")
+    p_reference.add_argument("--output", default="output/reference/brief.json")
+
+    p_mux = sub.add_parser("mux-voiceover", help="Synchronize a voiceover audio track with video")
+    p_mux.add_argument("--video", required=True)
+    p_mux.add_argument("--audio", required=True)
+    p_mux.add_argument("--output", required=True)
+
     p_video = sub.add_parser("process-video", help="Process a local long video into review clips")
     p_video.add_argument("--input", required=True)
     p_video.add_argument("--output", default="output/clips")
@@ -106,6 +121,47 @@ def main(argv=None):
             print("control needs --action and --job-id (or --payload JSON)")
             sys.exit(2)
         print(handle_control(action, job_id))
+    elif args.cmd == "research":
+        from .research import rank_research_candidates
+        from .sources import fetch_candidates
+        from .util import load_json, root_dir, save_json
+        root = root_dir()
+        brain = load_json(root / "brain.json", {})
+        state = load_json(root / "data" / "state.json", {})
+        if args.topic:
+            brain["search_query"] = args.topic
+        try:
+            candidates = fetch_candidates(brain, state, limit=30)
+            ranked = rank_research_candidates(candidates, args.topic or brain.get("niche", ""), args.limit)
+        except Exception as exc:
+            print(f"Research failed: {exc}", file=sys.stderr)
+            sys.exit(1)
+        result = {"query": args.topic or brain.get("search_query", ""), "niche": brain.get("niche", ""),
+                  "items": ranked, "source_count": len(candidates), "live_competitor_scrape": False}
+        target = root / args.output
+        target.parent.mkdir(parents=True, exist_ok=True)
+        save_json(target, result)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.cmd == "analyze-reference":
+        from .reference_analysis import analyze_reference_video
+        from .util import root_dir, save_json
+        try:
+            result = analyze_reference_video(args.input, language=args.language or None)
+        except Exception as exc:
+            print(f"Reference analysis failed: {exc}", file=sys.stderr)
+            sys.exit(1)
+        target = root_dir() / args.output
+        target.parent.mkdir(parents=True, exist_ok=True)
+        save_json(target, result)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.cmd == "mux-voiceover":
+        from .voice_sync import mux_voiceover
+        try:
+            result = mux_voiceover(args.video, args.audio, args.output)
+        except Exception as exc:
+            print(f"Voiceover sync failed: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(json.dumps({"output": str(result), "status": "ready_for_review"}, ensure_ascii=False))
     elif args.cmd == "process-video":
         from .long_video import create_long_video_clips
         try:
