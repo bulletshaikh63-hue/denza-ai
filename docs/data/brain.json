@@ -9,6 +9,7 @@
   "target_duration_sec": 38,
   "resolution": "720x1280",
   "mode": "approve",
+  "team_mode_enabled": false,
   "paused": false,
   "qc_min_score": 72,
   "daily_post_limit": 4,
