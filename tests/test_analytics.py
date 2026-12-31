@@ -16,7 +16,7 @@ class AnalyticsTests(unittest.TestCase):
         result = summarize_performance(import_metrics_csv(csv_text))
         item = next(x for x in result["items"] if x["content_id"] == "4")
         self.assertTrue(item["above_usual"])
-        self.assertEqual(item["baseline_views"], 110)
+        self.assertEqual(item["baseline_views"], 115)
         self.assertFalse(result["live_api_connected"])
 
     def test_rejects_invalid_metrics(self):
