@@ -78,7 +78,8 @@ def fetch_youtube_competitor_baselines(channel_ids: str | Iterable[str], api_key
             except (TypeError, ValueError):
                 continue
             if any(value < 0 for value in (views, likes, comments)):
-                continue\n            video_id = str(item.get("id", ""))
+                continue
+            video_id = str(item.get("id", ""))
             videos.append({"video_id": video_id, "title": str(snippet.get("title", ""))[:300],
                            "published_at": snippet.get("publishedAt", ""), "views": views,
                            "likes": likes, "comments": comments,
