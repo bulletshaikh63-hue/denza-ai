@@ -155,7 +155,7 @@ def summarize_performance(rows: list[dict], min_samples: int = 3, uplift_ratio: 
 
 
 def derive_feedback_suggestions(rows: list[dict], min_samples: int = 3, imported_at: str | None = None) -> dict:
-    """Explain page-scoped content-pillar/hook correlations without auto-editing profiles."""
+    """Explain page-scoped content-pillar/hook correlations against other labels only."""
     normalized = [validate_metric_row(row) for row in rows]
     if isinstance(min_samples, bool) or not 2 <= min_samples <= 100:
         raise AnalyticsError("min_samples must be between 2 and 100.")
@@ -166,7 +166,6 @@ def derive_feedback_suggestions(rows: list[dict], min_samples: int = 3, imported
         groups[(row["account_id"], row["platform"])].append(row)
     suggestions = []
     for (account, platform), page_rows in groups.items():
-        baseline = float(statistics.median([row["views"] for row in page_rows]))
         for dimension in ("content_pillar", "hook_type"):
             buckets = defaultdict(list)
             for row in page_rows:
@@ -174,14 +173,26 @@ def derive_feedback_suggestions(rows: list[dict], min_samples: int = 3, imported
                 if label:
                     buckets[label].append(row["views"])
             for label, values in buckets.items():
-                if len(values) < min_samples or baseline <= 0:
+                # Compare a label only with posts carrying a different label. Including
+                # the candidate label in its own baseline can dilute or inflate its signal.
+                comparison_values = [
+                    row["views"] for row in page_rows
+                    if row.get(dimension, "").strip() and row[dimension].strip() != label
+                ]
+                if len(values) < min_samples or len(comparison_values) < min_samples:
+                    continue
+                comparison_median = float(statistics.median(comparison_values))
+                if comparison_median <= 0:
                     continue
                 median = float(statistics.median(values))
-                uplift = round(median / baseline, 3)
+                uplift = round(median / comparison_median, 3)
                 suggestions.append({
                     "account_id": account, "platform": platform, "dimension": dimension,
                     "value": label, "sample_count": len(values), "median_views": median,
-                    "page_median_views": baseline, "uplift_ratio": uplift,
+                    "comparison_sample_count": len(comparison_values),
+                    "comparison_median_views": comparison_median,
+                    "comparison_basis": "other_labeled_posts_same_page_and_platform",
+                    "uplift_ratio": uplift,
                     "suggestion": "consider_in_next_draft" if uplift > 1 else "no_positive_signal",
                     "eligible_for_approval": bool(approval_data_fresh and uplift > 1),
                     "approval_block_reason": None if approval_data_fresh else ("invalid_or_future_post_dates" if provenance["invalid_or_future_date_count"] else "stale_or_unknown_metrics_freshness"),
