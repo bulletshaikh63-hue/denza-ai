@@ -50,6 +50,8 @@ See [12-feature implementation and acceptance matrix](FEATURE_PARITY_IMPLEMENTAT
 
 ## Latest implementation update — 31 December 2026
 
+- PR #78 merged as `047f880f495438d078625755ca73ce4ce49f82d1`: analytics CSV provenance, coverage, import timestamp and freshness metadata now appear in Python results and the dashboard; fresh/stale/unknown and invalid-threshold regression tests are included. Six feature CI workflows and Android APK workflow passed on the PR head. Live insights API remains unconnected.
+
 - Added a five-minute GitHub Actions calendar monitor that scans persisted calendar entries.
 - Due entries move idempotently from `scheduled` to `due_for_review` only when `human_approved` is explicitly true.
 - Added the `calendar-review-due` CLI command and regression tests for due detection, idempotency and the approval gate.
