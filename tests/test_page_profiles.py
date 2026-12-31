@@ -71,7 +71,11 @@ class PageProfileTests(unittest.TestCase):
     def test_feedback_learning_requires_approval_and_page_scoped_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
             suggestion = {"account_id": "brand_one", "platform": "instagram", "dimension": "hook_type",
-                          "value": "question", "sample_count": 4, "uplift_ratio": 1.6}
+                          "value": "question", "sample_count": 4, "uplift_ratio": 1.6,
+                          "eligible_for_approval": True, "approval_block_reason": None,
+                          "evidence_provenance": {"source": "user_imported_platform_insights_csv",
+                              "freshness_status": "fresh", "invalid_or_future_date_count": 0,
+                              "imported_at": "2026-12-31T12:00:00+00:00"}}
             with self.assertRaisesRegex(ValueError, "Human approval"):
                 approve_feedback_suggestion(tmp, "brand_one", suggestion, human_approved=False)
             with self.assertRaisesRegex(ValueError, "selected page"):
@@ -96,6 +100,27 @@ class PageProfileTests(unittest.TestCase):
         self.assertEqual(effective["language"], "hindi")
         self.assertEqual(effective["banned_words"], ["spam", "fake"])
         self.assertEqual(effective["page_framing"], "1:1")
+
+
+    def test_feedback_learning_rejects_missing_stale_or_invalid_provenance(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = {"account_id": "brand_one", "platform": "youtube", "dimension": "content_pillar",
+                    "value": "education", "sample_count": 5, "uplift_ratio": 1.7,
+                    "eligible_for_approval": True, "approval_block_reason": None,
+                    "evidence_provenance": {"source": "user_imported_platform_insights_csv",
+                        "freshness_status": "fresh", "invalid_or_future_date_count": 0,
+                        "imported_at": "2026-12-31T12:00:00+00:00"}}
+            cases = [
+                {key: value for key, value in base.items() if key != "evidence_provenance"},
+                {**base, "evidence_provenance": {**base["evidence_provenance"], "freshness_status": "stale"}},
+                {**base, "evidence_provenance": {**base["evidence_provenance"], "invalid_or_future_date_count": 1}},
+                {**base, "evidence_provenance": {**base["evidence_provenance"], "source": "unknown"}},
+                {**base, "evidence_provenance": {**base["evidence_provenance"], "imported_at": "not-a-date"}},
+                {**base, "eligible_for_approval": False},
+            ]
+            for suggestion in cases:
+                with self.subTest(suggestion=suggestion), self.assertRaises(ValueError):
+                    approve_feedback_suggestion(tmp, "brand_one", suggestion, human_approved=True)
 
 if __name__ == "__main__":
     unittest.main()
