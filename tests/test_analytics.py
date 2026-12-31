@@ -122,6 +122,21 @@ class AnalyticsTests(unittest.TestCase):
         tutorial = next(item for item in result["suggestions"] if item["value"] == "tutorial")
         self.assertTrue(tutorial["eligible_for_approval"])
         self.assertIsNone(tutorial["approval_block_reason"])
+    def test_fresh_metrics_with_future_post_dates_are_not_approval_eligible(self):
+        rows = []
+        for index, views in enumerate([100, 110, 120, 300, 320, 350]):
+            rows.append({
+                "account_id": "page_a", "content_id": str(index), "platform": "instagram",
+                "posted_at": "2026-12-20" if index < 5 else "2027-01-05", "views": views,
+                "content_pillar": "tutorial" if index >= 3 else "news",
+            })
+        result = derive_feedback_suggestions(rows, imported_at="2026-12-31T00:00:00+00:00")
+        tutorial = next(item for item in result["suggestions"] if item["value"] == "tutorial")
+        self.assertEqual(result["provenance"]["freshness_status"], "fresh")
+        self.assertEqual(result["provenance"]["invalid_or_future_date_count"], 1)
+        self.assertFalse(tutorial["eligible_for_approval"])
+        self.assertEqual(tutorial["approval_block_reason"], "invalid_or_future_post_dates")
+
 
 if __name__ == "__main__":
     unittest.main()
