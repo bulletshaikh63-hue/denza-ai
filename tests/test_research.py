@@ -29,7 +29,7 @@ class ResearchRankingTests(unittest.TestCase):
             {"title": "Local file", "url": "file:///etc/passwd"},
             {"title": "Credentials", "url": "https://user:pass@news.example/story"},
             {"title": "Bad port", "url": "https://news.example:99999/story"},
-            {"title": "Control", "url": "https://news.example/story\\nnext"},
+            {"title": "Control", "url": "https://news.example/story\nnext"},
             {"title": "Valid", "url": "https://news.example/story"},
         ]
         result = rank_research_candidates(rows, "news")
