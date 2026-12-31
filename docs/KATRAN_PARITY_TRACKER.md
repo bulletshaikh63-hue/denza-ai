@@ -75,3 +75,11 @@ Sources: https://katran.solodac.com/ ; https://solodac.com/katran ; https://katr
 - Android debug APK workflow run `52944931710` completed successfully (Build debug APK).
 - These checks verify the tested commits only. Real Instagram/YouTube account acceptance, live insights ingestion, OAuth lifecycle, licensed-media acceptance and live-stream end-to-end acceptance remain outstanding. Open stacked PRs are not counted as merged/main functionality.
 - PR #52 (cloud long-video worker) remains open and is not merged; its current base/mergeability needs dependency/conflict resolution and a fresh full required-workflow run before it can be safely merged.
+
+
+## Verified main-branch update — 31 December 2026 (PR #87)
+
+- PR #87 merged as `45df615abdf0b41e62c4312a3fc8e252ba1421bc` after all six required feature workflows passed.
+- The five-agent/two-judge orchestration validates provider containers and enforces a fail-closed Publisher boundary: explicit publish/send/autopost or approval-bypass requests are blocked; human approval remains required and the pipeline result remains unpublished.
+- PR #45 was closed as superseded because its DM Drafts UI and local-only composer are already present on main; its stale divergent branch was not merged.
+- This is a safety/integration hardening update, not an increase in the 12-feature end-to-end completion score.

@@ -39,7 +39,7 @@ Recent main-branch merges verified in the project history:
 Open work must not be counted as shipped merely because a PR exists. The following items remain open or stacked and need dependency-aware integration and fresh CI:
 - PRs #64-67: media rights confirmation, upload-first media import, failed-upload cleanup, carousel rights/provenance validation
 - PRs #35-44: page-isolated analytics, authorized media ingestion, page style, carousel export/preview/quality chain and agent-review evidence
-- PRs #45-47: approval-only DM drafts and multi-agent review pipeline
+- PR #45: closed as superseded because the DM Drafts UI and local composer are already present on current main; PR #46 is a stale conflicting agent-team core duplicate, while PR #47 remains stacked and requires dependency-aware review
 - PRs #52-53: cloud long-video worker and persistent per-page style profiles
 
 ## Scoring rules
@@ -59,3 +59,11 @@ Until then, any overall percentage is a provisional engineering estimate only. D
 - Keep publishing approval-first; do not bypass platform permissions or account controls.
 - Keep DM/comment sending disabled until permissions, consent, rate limits and moderation controls are reviewed.
 - Build original Denza workflows and UI; no copying private prompts, source, proprietary assets, or branding.
+
+
+## Latest main-branch verification — 31 December 2026
+
+- PR #87 merged to main as `45df615abdf0b41e62c4312a3fc8e252ba1421bc` after all six required feature workflows passed.
+- The five-agent/two-judge orchestration now validates provider containers and fail-closes publisher requests that attempt publish/send/autopost or bypass human approval. It remains preparation-only; human approval is mandatory and no publish occurs from this team stage.
+- PR #45's dashboard DM Drafts UI and local composer are already present on main; its old divergent PR was closed as superseded rather than merged over newer dashboard work.
+- These changes improve safety and integration hygiene, not production acceptance of a new feature group. Real social-account OAuth, live insights, licensed-media and live-stream acceptance remain outstanding.
