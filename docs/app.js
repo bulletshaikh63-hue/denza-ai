@@ -1393,22 +1393,60 @@
     }, 'live-capture-feedback', 'Authorized live capture');
   });
 
-  function loadCalendar() {
+  async function calendarAuditDigest(payload) {
+    if (!window.crypto || !window.crypto.subtle) {
+      throw new Error('Secure browser cryptography is unavailable; audit integrity cannot be verified.');
+    }
+    const bytes = new TextEncoder().encode(JSON.stringify(payload));
+    const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest)).map(function (value) {
+      return value.toString(16).padStart(2, '0');
+    }).join('');
+  }
+
+  async function verifyCalendarAudit(events) {
+    let previousHash = '0'.repeat(64), chained = 0, legacy = 0, chainStarted = false;
+    for (const event of events || []) {
+      if (!event.hash) {
+        if (chainStarted) return { valid: false, chained: chained, legacy: legacy };
+        legacy++;
+        continue;
+      }
+      chainStarted = true;
+      if (event.previous_hash !== previousHash) return { valid: false, chained: chained, legacy: legacy };
+      const payload = {
+        id: event.id, action: event.action, at: event.at, page_id: event.page_id,
+        content_id: event.content_id, platform: event.platform,
+        human_approved: event.human_approved, previous_hash: event.previous_hash
+      };
+      const expected = await calendarAuditDigest(payload);
+      if (expected !== event.hash) return { valid: false, chained: chained, legacy: legacy };
+      previousHash = event.hash;
+      chained++;
+    }
+    return { valid: true, chained: chained, legacy: legacy, lastHash: previousHash };
+  }
+
+  async function loadCalendar() {
     if (!state.verified || !state.settings.repo) {
       $('calendar-list').innerHTML = '<p class="job-meta">GitHub connect karke calendar sync karo.</p>';
       $('calendar-audit-list').innerHTML = '<p class="job-meta">GitHub connection required.</p>';
       return;
     }
     ghRequest('/repos/' + state.settings.repo + '/contents/data/calendar.json?ref=' + encodeURIComponent(state.settings.branch || 'main'))
-      .then(function (file) {
+      .then(async function (file) {
         const data = JSON.parse(b64DecodeUnicode(file.content));
         state.calendarEntries = Array.isArray(data.entries) ? data.entries : [];
         state.calendarAudit = Array.isArray(data.audit) ? data.audit : [];
+        state.calendarAuditIntegrity = await verifyCalendarAudit(state.calendarAudit);
         renderCalendar();
       })
       .catch(function (err) {
-        if (err.status === 404) { state.calendarEntries = []; state.calendarAudit = []; renderCalendar(); }
-        else $('calendar-list').innerHTML = '<p class="job-meta">Calendar load failed: ' + esc(err.message) + '</p>';
+        if (err.status === 404) {
+          state.calendarEntries = []; state.calendarAudit = [];
+          state.calendarAuditIntegrity = { valid: true, chained: 0, legacy: 0 };
+          renderCalendar();
+        } else $('calendar-list').innerHTML = '<p class="job-meta">Calendar load failed: ' + esc(err.message) + '</p>';
       });
   }
 
@@ -1423,6 +1461,13 @@
         (entry.status === 'scheduled' ? 'pill-approved' : 'pill-review') + '">' + esc(entry.status) +
         '</span></div>';
     }).join('') : '<p class="job-meta">Calendar empty hai. Pehla content slot add karo.</p>';
+    const integrity = state.calendarAuditIntegrity || { valid: true, chained: 0, legacy: (state.calendarAudit || []).length };
+    const integrityLabel = !integrity.valid ? 'Integrity check failed — do not trust this audit trail' :
+      integrity.chained ? ('Verified SHA-256 chain · ' + integrity.chained + ' events' +
+        (integrity.legacy ? ' · ' + integrity.legacy + ' older legacy events unverified' : '')) :
+      (integrity.legacy ? 'Legacy audit events · cryptographic verification unavailable for older entries' : 'No audit events yet');
+    $('calendar-audit-integrity').textContent = integrityLabel;
+    $('calendar-audit-integrity').className = 'job-meta ' + (integrity.valid ? 'status-ok' : 'status-error');
     const audit = (state.calendarAudit || []).slice().reverse();
     $('calendar-audit-list').innerHTML = audit.length ? audit.slice(0, 100).map(function (event) {
       return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' +
@@ -1449,16 +1494,23 @@
       status: approved ? 'scheduled' : 'draft', human_approved: approved
     };
     const entries = (state.calendarEntries || []).concat([entry]);
-    const audit = (state.calendarAudit || []).concat([{
-      id: 'audit-' + Date.now().toString(36), action: approved ? 'slot_created_and_approved' : 'slot_created_as_draft',
-      at: now, page_id: pageId, content_id: contentId, platform: entry.platform,
-      human_approved: approved
-    }]);
     try {
+      const integrity = await verifyCalendarAudit(state.calendarAudit || []);
+      if (!integrity.valid) throw new Error('Audit chain integrity check failed. Calendar save is blocked.');
+      const previousHash = integrity.chained ? integrity.lastHash : '0'.repeat(64);
+      const auditPayload = {
+        id: 'audit-' + Date.now().toString(36),
+        action: approved ? 'slot_created_and_approved' : 'slot_created_as_draft',
+        at: now, page_id: pageId, content_id: contentId, platform: entry.platform,
+        human_approved: approved, previous_hash: previousHash
+      };
+      const auditEvent = Object.assign({}, auditPayload, { hash: await calendarAuditDigest(auditPayload) });
+      const audit = (state.calendarAudit || []).concat([auditEvent]);
       await writeRepoFile('data/calendar.json', JSON.stringify({ entries: entries, audit: audit }, null, 2),
         'Update Denza approval calendar and audit trail');
       state.calendarEntries = entries;
       state.calendarAudit = audit;
+      state.calendarAuditIntegrity = await verifyCalendarAudit(audit);
       renderCalendar();
       setFeedback('calendar-feedback', approved ? 'Approved slot saved with audit event. Publishing is still a separate action.' :
         'Draft slot saved with audit event. Mark approved only after reviewing the content.', 'ok');

@@ -81,6 +81,17 @@ class ParityDashboardTests(unittest.TestCase):
         self.assertIn("human_approved: approved", js)
         self.assertIn("Publishing is still a separate action", js)
 
+    def test_calendar_audit_uses_verified_sha256_chain(self):
+        js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
+        html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("async function calendarAuditDigest(payload)", js)
+        self.assertIn("window.crypto.subtle.digest('SHA-256'", js)
+        self.assertIn("async function verifyCalendarAudit(events)", js)
+        self.assertIn("event.previous_hash !== previousHash", js)
+        self.assertIn("Audit chain integrity check failed", js)
+        self.assertIn("calendar-audit-integrity", html)
+        self.assertIn("older legacy events unverified", js)
+
     def test_github_token_is_session_scoped_not_persisted(self):
         js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
         self.assertIn("sessionStorage.setItem('denza_github_token_v1'", js)
