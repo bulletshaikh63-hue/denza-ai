@@ -36,6 +36,30 @@ class AnalyticsTests(unittest.TestCase):
         with self.assertRaisesRegex(AnalyticsError, "Duplicate content_id"):
             derive_feedback_suggestions([row, {**row, "views": 900}])
 
+    def test_csv_rejects_duplicate_or_blank_headers(self):
+        for csv_text in (
+            "account_id,content_id,platform,posted_at,views,views\n",
+            "account_id,,platform,posted_at,views\n",
+        ):
+            with self.subTest(csv_text=csv_text), self.assertRaisesRegex(AnalyticsError, "headers"):
+                import_metrics_csv(csv_text + "a,b,instagram,2026-12-01,10\n")
+
+    def test_csv_rejects_short_and_overwide_rows(self):
+        cases = (
+            "account_id,content_id,platform,posted_at,views\na,b,instagram,2026-12-01\n",
+            "account_id,content_id,platform,posted_at,views\na,b,instagram,2026-12-01,10,unexpected\n",
+        )
+        for csv_text in cases:
+            with self.subTest(csv_text=csv_text), self.assertRaises(AnalyticsError):
+                import_metrics_csv(csv_text)
+
+    def test_csv_header_count_is_bounded(self):
+        headers = ["account_id", "content_id", "platform", "posted_at", "views"]
+        headers.extend(f"extra_{index}" for index in range(60))
+        csv_text = ",".join(headers) + "\n" + ",".join(["a", "b", "instagram", "2026-12-01", "10"] + [""] * 60) + "\n"
+        with self.assertRaisesRegex(AnalyticsError, "headers"):
+            import_metrics_csv(csv_text)
+
     def test_rejects_invalid_metrics(self):
         with self.assertRaises(AnalyticsError):
             import_metrics_csv("account_id,content_id,platform,posted_at,views\na,b,instagram,2026-01-01,-1\n")
