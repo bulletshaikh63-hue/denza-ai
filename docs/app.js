@@ -45,6 +45,7 @@
     activePageId: '',
     calendarEntries: [],
     calendarAudit: [],
+    analyticsSuggestions: [],
   };
 
   function loadLS(key, fallback) {
@@ -58,6 +59,21 @@
   function saveLS(key, obj) {
     try { localStorage.setItem(key, JSON.stringify(obj)); } catch (_) {}
   }
+
+  // GitHub credentials are session-scoped; never persist a PAT in localStorage.
+  function loadSessionToken() {
+    try { return sessionStorage.getItem('denza_github_token_v1') || ''; } catch (_) { return ''; }
+  }
+  function persistSettings() {
+    saveLS(LS_SETTINGS, { repo: state.settings.repo || '', branch: state.settings.branch || 'main' });
+    try {
+      if (state.settings.token) sessionStorage.setItem('denza_github_token_v1', state.settings.token);
+      else sessionStorage.removeItem('denza_github_token_v1');
+    } catch (_) {}
+  }
+  state.settings.token = loadSessionToken() || state.settings.token || '';
+  // Also migrate and remove any legacy token previously stored in localStorage.
+  persistSettings();
   function esc(str) {
     return String(str == null ? '' : str)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -300,7 +316,7 @@
       state.settings.repo = repo;
       state.settings.branch = branch;
       state.verified = true;
-      saveLS(LS_SETTINGS, state.settings);
+      persistSettings();
       updateConnectionUI();
       setFeedback('settings-feedback', 'Connected! Repo: ' + info.full_name, 'ok');
       closeModal($('settings-modal'));
@@ -323,7 +339,7 @@
   $('settings-clear-btn').addEventListener('click', function () {
     state.settings.token = '';
     state.verified = false;
-    saveLS(LS_SETTINGS, state.settings);
+    persistSettings();
     updateConnectionUI();
     closeModal($('settings-modal'));
     toast('GitHub token is browser se hata diya.');
@@ -1024,10 +1040,26 @@
     try {
       const data = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/carousel.yml/runs?per_page=5');
       const runs = data.workflow_runs || [];
-      box.innerHTML = runs.length ? runs.map(function (r) {
+      const rows = await Promise.all(runs.map(async function (r) {
         const status = r.status === 'completed' ? (r.conclusion || 'completed') : r.status;
-        return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(r.display_title || r.name) + '</div><div class="run-row-sub">' + esc(formatDate(r.created_at)) + '</div></div><span class="pill ' + (r.conclusion === 'success' ? 'pill-posted' : 'pill-review') + '">' + esc(status) + '</span><a href="' + esc(r.html_url) + '" target="_blank" rel="noopener">Open</a></div>';
-      }).join('') : '<p class="job-meta">Abhi carousel run nahi hua.</p>';
+        let artifactMarkup = '';
+        if (r.status === 'completed' && r.conclusion === 'success') {
+          try {
+            const artifactData = await ghRequest('/repos/' + state.settings.repo + '/actions/runs/' + encodeURIComponent(String(r.id)) + '/artifacts?per_page=20');
+            const artifacts = (artifactData.artifacts || []).filter(function (artifact) { return !artifact.expired; });
+            artifactMarkup = artifacts.length
+              ? '<div class="run-row-sub">Export ready: ' + artifacts.map(function (artifact) {
+                  const expiry = artifact.expires_at ? ' · expires ' + formatDate(artifact.expires_at) : '';
+                  return '<span>' + esc(artifact.name || 'Carousel export') + esc(expiry) + '</span>';
+                }).join(' · ') + '</div>'
+              : '<div class="run-row-sub">Run successful; no downloadable artifact is currently listed.</div>';
+          } catch (_) {
+            artifactMarkup = '<div class="run-row-sub">Export details unavailable; open the workflow run to inspect artifacts.</div>';
+          }
+        }
+        return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(r.display_title || r.name) + '</div><div class="run-row-sub">' + esc(formatDate(r.created_at)) + '</div>' + artifactMarkup + '</div><span class="pill ' + (r.conclusion === 'success' ? 'pill-posted' : 'pill-review') + '">' + esc(status) + '</span><a href="' + esc(r.html_url) + '" target="_blank" rel="noopener">Open</a></div>';
+      }));
+      box.innerHTML = rows.length ? rows.join('') : '<p class="job-meta">Abhi carousel run nahi hua.</p>';
     } catch (err) {
       box.innerHTML = '<p class="job-meta">Carousel runs load nahi hue: ' + esc(err.message) + '</p>';
     }
@@ -1506,6 +1538,7 @@
           (item.above ? 'Above usual' : (item.ready ? 'Typical range' : 'Need more data')) + '</span></div>';
       }).join('');
     suggestions.sort(function (a, b) { return b.uplift - a.uplift; });
+    state.analyticsSuggestions = suggestions;
     $('analytics-feedback-list').innerHTML = suggestions.length ? suggestions.slice(0, 30).map(function (item) {
       return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' +
         esc(item.account) + ' · ' + esc(item.dimension) + ': ' + esc(item.value) +
@@ -1514,69 +1547,41 @@
         Math.round(item.baseline).toLocaleString() + '</div></div><span class="pill ' +
         (item.uplift > 1 ? 'pill-approved' : 'pill-review') + '">' +
         (item.uplift > 1 ? '+' : '') + Math.round((item.uplift - 1) * 100) +
-        '% signal</span>' + (item.uplift > 1 && item.count >= 3
-          ? '<button type="button" class="btn btn-ghost" data-approve-feedback data-account="' + esc(item.account) +
-            '" data-dimension="' + esc(item.dimension) + '" data-value="' + esc(item.value) +
-            '" data-count="' + item.count + '" data-uplift="' + item.uplift.toFixed(3) +
-            '">Approve &amp; save</button>' : '') + '</div>';
+        '% signal</span>' + (item.uplift > 1 && item.count >= 3 ? '<button type="button" class="btn btn-ghost btn-sm" data-analytics-approve="' + suggestions.indexOf(item) + '">Approve &amp; save</button>' : '') + '</div>';
     }).join('') : '<p class="job-meta">Add content_pillar or hook_type columns with at least 3 posts per label to see page-scoped feedback suggestions. No profile is changed automatically.</p>';
   }
 
-  async function approveAnalyticsSuggestion(button) {
-    const pageId = button.dataset.account || '';
-    const dimension = button.dataset.dimension || '';
-    const value = button.dataset.value || '';
-    const sampleCount = Number(button.dataset.count || 0);
-    const uplift = Number(button.dataset.uplift || 0);
-    if (!/^[A-Za-z0-9_-]{1,80}$/.test(pageId) || !['content_pillar', 'hook_type'].includes(dimension) ||
-        !value.trim() || value.length > 120 || sampleCount < 3 || uplift <= 1) {
-      setFeedback('analytics-feedback', 'Suggestion evidence invalid hai ya approval threshold meet nahi hua.', 'err');
+  $('analytics-feedback-list').addEventListener('click', async function (event) {
+    const button = event.target.closest('[data-analytics-approve]');
+    if (!button) return;
+    const suggestion = state.analyticsSuggestions[Number(button.getAttribute('data-analytics-approve'))];
+    if (!suggestion || !state.activePageId || suggestion.account !== state.activePageId) {
+      setFeedback('analytics-feedback', 'Selected Page Profile ID must exactly match the suggestion account_id before approval.', 'err');
       return;
     }
-    if (!state.settings.token || !state.settings.repo) {
-      setFeedback('analytics-feedback', 'Suggestion save karne ke liye GitHub connect karo.', 'err');
-      requireConnection('Page-scoped analytics feedback save karne ke liye Contents: Read and Write permission chahiye.');
-      return;
-    }
+    if (!requireLiveConnection('Approved feedback ko page memory mein save karne ke liye GitHub connect karo.')) return;
     button.disabled = true;
-    const originalLabel = button.textContent;
-    button.textContent = 'Saving…';
     try {
-      const path = 'data/pages/' + pageId + '/style.json';
+      const path = 'data/pages/' + state.activePageId + '/style.json';
       let profile = Object.assign({}, PAGE_PROFILE_DEFAULTS);
       try {
-        const existing = await ghRequest('/repos/' + state.settings.repo + '/contents/' + path +
-          '?ref=' + encodeURIComponent(state.settings.branch || 'main'));
-        profile = Object.assign({}, profile, JSON.parse(b64DecodeUnicode(existing.content)));
-      } catch (err) {
-        if (err.status !== 404) throw err;
+        const current = await ghRequest('/repos/' + state.settings.repo + '/contents/' + path + '?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+        profile = Object.assign(profile, JSON.parse(b64DecodeUnicode(current.content)));
+      } catch (error) { if (error.status !== 404) throw error; }
+      const key = suggestion.dimension === 'content_pillar' ? 'content_pillars' : 'preferred_hooks';
+      if (!Array.isArray(profile[key])) profile[key] = [];
+      if (!profile[key].includes(suggestion.value)) {
+        if (profile[key].length >= 50) throw new Error('Page preference list is full.');
+        profile[key].push(suggestion.value);
       }
-      const field = dimension === 'content_pillar' ? 'content_pillars' : 'preferred_hooks';
-      if (!Array.isArray(profile[field])) profile[field] = [];
-      if (profile[field].indexOf(value.trim()) === -1) {
-        if (profile[field].length >= 50) throw new Error('Page profile list is full.');
-        profile[field].push(value.trim());
-      }
-      await writeRepoFile(path, JSON.stringify(profile, null, 2),
-        'denza: approve analytics feedback for ' + pageId);
-      if (state.pageProfiles.indexOf(pageId) === -1) {
-        state.pageProfiles.push(pageId);
-        state.pageProfiles.sort();
-        renderPageProfileOptions();
-      }
-      button.textContent = 'Saved to page profile';
-      setFeedback('analytics-feedback', 'Approved: ' + dimension + ' "' + value.trim() +
-        '" saved to ' + pageId + ' style profile.', 'ok');
-    } catch (err) {
+      await writeRepoFile(path, JSON.stringify(profile, null, 2), 'denza: approve analytics feedback for ' + state.activePageId);
+      pageProfileFields(profile);
+      setFeedback('analytics-feedback', 'Human-approved ' + suggestion.dimension + ' saved to ' + state.activePageId + ' page memory. No content was published.', 'ok');
+      button.textContent = 'Saved to page memory';
+    } catch (error) {
+      setFeedback('analytics-feedback', 'Could not save approved feedback: ' + error.message, 'err');
       button.disabled = false;
-      button.textContent = originalLabel;
-      setFeedback('analytics-feedback', 'Approval save failed: ' + err.message, 'err');
     }
-  }
-
-  $('analytics-feedback-list').addEventListener('click', function (event) {
-    const button = event.target.closest('[data-approve-feedback]');
-    if (button) approveAnalyticsSuggestion(button);
   });
 
   $('analytics-import-btn').addEventListener('click', function () {
