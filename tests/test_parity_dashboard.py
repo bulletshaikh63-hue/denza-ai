@@ -54,6 +54,13 @@ class ParityDashboardTests(unittest.TestCase):
         self.assertIn("browser_download_url", js)
         self.assertIn("wireMediaUpload('long-video-upload'", js)
 
+    def test_failed_media_upload_cleans_up_empty_private_draft_release(self):
+        js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("Failed uploads must not leave empty private draft releases behind", js)
+        self.assertIn("releases/' + release.id", js)
+        self.assertIn("method: 'DELETE'", js)
+        self.assertIn("Preserve the original upload error", js)
+
     def test_upload_first_media_import_uses_private_release_assets(self):
         html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
         js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
