@@ -33,6 +33,8 @@ def run_denza_team(brief: Mapping[str, Any], *, agents: Mapping[str, AgentCall],
                    judges: Mapping[str, JudgeCall], max_revisions: int = 2) -> TeamResult:
     if not isinstance(brief, Mapping) or not brief:
         raise ValueError("A non-empty project brief is required")
+    if not isinstance(agents, Mapping) or not isinstance(judges, Mapping):
+        raise ValueError("Agent and judge providers must be mappings")
     if isinstance(max_revisions, bool) or not isinstance(max_revisions, int) or not 0 <= max_revisions <= 5:
         raise ValueError("max_revisions must be an integer from 0 to 5")
     if set(agents) != set(AGENT_ROLES) or set(judges) != set(JUDGE_ROLES):
@@ -52,6 +54,18 @@ def run_denza_team(brief: Mapping[str, Any], *, agents: Mapping[str, AgentCall],
             outputs[role] = result
             if result.get("status", "ok") != "ok":
                 return TeamResult("blocked_by_agent", outputs, {}, True, False, revision_round)
+            # The publisher stage can prepare metadata only. Treat any explicit
+            # request to publish/send or bypass human approval as a hard block.
+            if role == "publisher" and (
+                result.get("publish") is True
+                or result.get("published") is True
+                or result.get("send") is True
+                or result.get("sent") is True
+                or result.get("auto_publish") is True
+                or result.get("autopost") is True
+                or result.get("approval_required") is False
+            ):
+                return TeamResult("blocked_by_publishing_gate", outputs, {}, True, False, revision_round)
         last_outputs = outputs
 
         judge_payload = {"brief": dict(brief), "agent_outputs": dict(outputs)}
