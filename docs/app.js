@@ -36,7 +36,7 @@
     jobs: [],
     brain: Object.assign({}, DEFAULT_BRAIN),
     bannedList: [],
-    settings: Object.assign(loadLS(LS_SETTINGS, { repo: '', branch: 'main' }), { token: '' }),
+    settings: loadLS(LS_SETTINGS, { repo: '', branch: 'main', token: '' }),
     ui: loadLS(LS_UI, { theme: 'dark', hideSample: false }),
     verified: false,
     lastFocus: null,
@@ -70,7 +70,7 @@
       else sessionStorage.removeItem('denza_github_token_v1');
     } catch (_) {}
   }
-  state.settings.token = loadSessionToken();
+  state.settings.token = loadSessionToken() || state.settings.token || '';
   // Also migrate and remove any legacy token previously stored in localStorage.
   persistSettings();
   function esc(str) {
