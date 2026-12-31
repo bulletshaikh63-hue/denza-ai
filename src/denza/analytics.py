@@ -76,10 +76,22 @@ def import_metrics_csv(text: str) -> list[dict]:
     if not isinstance(text, str) or len(text.encode("utf-8")) > 2_000_000:
         raise AnalyticsError("CSV must be text under 2 MB.")
     reader = csv.DictReader(io.StringIO(text))
+    fieldnames = reader.fieldnames or []
+    if (not fieldnames or len(fieldnames) > 64
+            or any(not isinstance(name, str) or not name.strip() for name in fieldnames)
+            or len(fieldnames) != len(set(fieldnames))):
+        raise AnalyticsError("CSV headers must be non-empty, unique, and limited to 64 columns.")
     required = {"account_id", "content_id", "platform", "posted_at", "views"}
-    if not required.issubset(set(reader.fieldnames or [])):
+    if not required.issubset(set(fieldnames)):
         raise AnalyticsError("CSV requires account_id, content_id, platform, posted_at and views columns.")
-    rows = _validate_unique_content_rows([validate_metric_row(row) for row in reader])
+    rows = []
+    for row in reader:
+        if None in row:
+            raise AnalyticsError("CSV row contains unexpected extra columns.")
+        if any(value is None for value in row.values()):
+            raise AnalyticsError("CSV row is missing one or more column values.")
+        rows.append(validate_metric_row(row))
+    rows = _validate_unique_content_rows(rows)
     if not rows or len(rows) > 10000:
         raise AnalyticsError("CSV must contain 1..10000 metric rows.")
     return rows
