@@ -4,6 +4,7 @@ from __future__ import annotations
 import csv
 import io
 import statistics
+from datetime import datetime, timezone
 from collections import defaultdict
 
 _NUMERIC = ("views", "reach", "impressions", "likes", "comments", "shares", "saves")
@@ -72,6 +73,64 @@ def import_metrics_csv(text: str) -> list[dict]:
     return rows
 
 
+
+def build_import_provenance(rows: list[dict], imported_at: str | None = None, stale_after_days: int = 30) -> dict:
+    """Describe imported-metrics origin, coverage and recency without implying a live API link."""
+    normalized = [validate_metric_row(row) for row in rows]
+    if not normalized:
+        raise AnalyticsError("At least one metric row is required for provenance.")
+    if isinstance(stale_after_days, bool) or not isinstance(stale_after_days, int) or not 1 <= stale_after_days <= 365:
+        raise AnalyticsError("stale_after_days must be an integer between 1 and 365.")
+
+    if imported_at is None:
+        imported = datetime.now(timezone.utc)
+    else:
+        try:
+            imported = datetime.fromisoformat(str(imported_at).replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            raise AnalyticsError("imported_at must be an ISO-8601 timestamp.")
+        if imported.tzinfo is None:
+            imported = imported.replace(tzinfo=timezone.utc)
+        imported = imported.astimezone(timezone.utc)
+
+    parsed_dates = []
+    invalid_dates = 0
+    for row in normalized:
+        try:
+            posted = datetime.fromisoformat(row["posted_at"].replace("Z", "+00:00"))
+            if posted.tzinfo is None:
+                posted = posted.replace(tzinfo=timezone.utc)
+            posted = posted.astimezone(timezone.utc)
+            if posted > imported:
+                invalid_dates += 1
+                continue
+            parsed_dates.append(posted)
+        except (TypeError, ValueError):
+            invalid_dates += 1
+
+    latest = max(parsed_dates) if parsed_dates else None
+    earliest = min(parsed_dates) if parsed_dates else None
+    age_days = int((imported - latest).total_seconds() // 86400) if latest else None
+    freshness = "unknown" if age_days is None else ("fresh" if age_days <= stale_after_days else "stale")
+    return {
+        "source": "user_imported_platform_insights_csv",
+        "live_api_connected": False,
+        "imported_at": imported.isoformat(),
+        "row_count": len(normalized),
+        "account_count": len({row["account_id"] for row in normalized}),
+        "platform_count": len({row["platform"] for row in normalized}),
+        "date_range": {
+            "earliest_posted_at": earliest.isoformat() if earliest else None,
+            "latest_posted_at": latest.isoformat() if latest else None,
+        },
+        "parseable_date_count": len(parsed_dates),
+        "invalid_or_future_date_count": invalid_dates,
+        "latest_post_age_days": age_days,
+        "freshness_status": freshness,
+        "stale_after_days": stale_after_days,
+    }
+
+
 def summarize_performance(rows: list[dict], min_samples: int = 3, uplift_ratio: float = 1.5) -> dict:
     normalized = [validate_metric_row(row) for row in rows]
     if isinstance(min_samples, bool) or min_samples < 2 or not 1.0 <= uplift_ratio <= 10.0:
@@ -92,7 +151,7 @@ def summarize_performance(rows: list[dict], min_samples: int = 3, uplift_ratio: 
                           "uplift_ratio": round(item["views"] / baseline, 2) if baseline else None})
     return {"items": items, "baselines": baselines, "minimum_samples": min_samples,
             "above_usual_threshold": uplift_ratio, "source": "user_imported_platform_insights",
-            "live_api_connected": False}
+            "live_api_connected": False, "provenance": build_import_provenance(normalized)}
 
 
 def derive_feedback_suggestions(rows: list[dict], min_samples: int = 3) -> dict:
