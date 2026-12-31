@@ -23,7 +23,7 @@ def _trusted_asset_url(value: str) -> bool:
 
 
 def download_release_video(url: str, destination: str | Path, max_bytes: int = MAX_VIDEO_BYTES,
-                           allowed_suffixes: set[str] | None = None) -> Path:
+                           allowed_suffixes: set[str] | None = None, token: str | None = None) -> Path:
     parsed = urlparse((url or "").strip())
     try:
         port = parsed.port
@@ -38,7 +38,9 @@ def download_release_video(url: str, destination: str | Path, max_bytes: int = M
     target = Path(destination)
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
-        with requests.get(url, stream=True, timeout=(15, 90), allow_redirects=False) as first:
+        auth_headers = {"Authorization": f"Bearer {token}", "Accept": "application/octet-stream"} if token else {}
+        with requests.get(url, stream=True, timeout=(15, 90), allow_redirects=False,
+                          headers=auth_headers) as first:
             if first.status_code in {301, 302, 303, 307, 308}:
                 from urllib.parse import urljoin
                 final_url = urljoin(url, first.headers.get("Location", ""))
@@ -82,6 +84,8 @@ def _stream_response(response, target: Path, max_bytes: int) -> Path:
 
 
 
-def download_release_audio(url: str, destination: str | Path, max_bytes: int = 100 * 1024 * 1024) -> Path:
+def download_release_audio(url: str, destination: str | Path, max_bytes: int = 100 * 1024 * 1024,
+                           token: str | None = None) -> Path:
     """Download an authorized GitHub Release audio asset using the same redirect/size guards."""
-    return download_release_video(url, destination, max_bytes=max_bytes, allowed_suffixes=ALLOWED_AUDIO_SUFFIXES)
+    return download_release_video(url, destination, max_bytes=max_bytes,
+                                  allowed_suffixes=ALLOWED_AUDIO_SUFFIXES, token=token)
