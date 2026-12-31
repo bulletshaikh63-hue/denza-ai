@@ -3,7 +3,7 @@ import json
 import unittest
 from unittest.mock import MagicMock, patch
 
-from denza.job_queue import VideoJobRecordError, create_job_record, update_job_record, validate_job_source
+from denza.job_queue import VideoJobRecordError, create_job_record, create_live_job_record, update_job_record, validate_job_source
 
 
 class JobQueueTests(unittest.TestCase):
@@ -435,6 +435,33 @@ class JobQueueTests(unittest.TestCase):
         for url in urls:
             with self.subTest(url=url), self.assertRaises(VideoJobRecordError):
                 create_job_record("job-new", url, "acme/denza-ai", "token")
+        put.assert_not_called()
+
+    @patch("denza.job_queue.requests.put")
+    @patch.dict("denza.job_queue.os.environ", {"DENZA_LIVE_ALLOWED_HOSTS": "media.example"})
+    def test_creates_allowlisted_live_job_record(self, put):
+        response = MagicMock()
+        response.status_code = 201
+        put.return_value = response
+        record = create_live_job_record(
+            "live-job-1", "https://media.example/live/index.m3u8",
+            "acme/denza-ai", "token", resume_run_id="12345",
+            details={"capture_seconds": 300, "max_clips": 3},
+        )
+        self.assertEqual(record["status"], "queued")
+        self.assertEqual(record["source_type"], "authorized_hls_live")
+        self.assertEqual(record["stream_url"], "https://media.example/live/index.m3u8")
+        self.assertEqual(record["resume_run_id"], "12345")
+        self.assertEqual(record["max_clips"], 3)
+
+    @patch("denza.job_queue.requests.put")
+    @patch.dict("denza.job_queue.os.environ", {"DENZA_LIVE_ALLOWED_HOSTS": "media.example"})
+    def test_rejects_non_allowlisted_live_host(self, put):
+        with self.assertRaisesRegex(VideoJobRecordError, "DENZA_LIVE_ALLOWED_HOSTS"):
+            create_live_job_record(
+                "live-job-2", "https://other.example/live/index.m3u8",
+                "acme/denza-ai", "token",
+            )
         put.assert_not_called()
 
 
