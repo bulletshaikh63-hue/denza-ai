@@ -187,6 +187,19 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
                 provider = "five-agents-two-judges"
                 attempts = int(team_meta.get("revision_rounds", 0)) + 1
             except Exception as team_error:
+                team_meta = getattr(team_error, "review", None) or {
+                    "team_status": "blocked",
+                    "agents": ["scout", "strategist", "creator", "editor", "publisher"],
+                    "judges": ["sentinel", "oracle"],
+                    "agent_results": {},
+                    "judge_results": {},
+                    "error": str(team_error)[:500],
+                    "human_approval_required": True,
+                    "published": False,
+                }
+                team_meta.setdefault("error", str(team_error)[:500])
+                team_meta["human_approval_required"] = True
+                team_meta["published"] = False
                 script = {"topic": topic_info.get("title", ""), "hook": "", "scenes": [], "caption": "", "hashtags": []}
                 provider = "five-agents-two-judges-blocked"
                 qc = {"passed": False, "score": 0, "critical": True, "checks": [
@@ -216,12 +229,35 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
             job["status"] = "rejected"
             job["script"] = script
             job["qc"] = qc
-            job["error"] = "QC Controller ne script reject kar di (auto-rewrite ke baad bhi score low)."
+            job["error"] = (
+                str(team_meta.get("error") or "Five-agent review did not pass; render and publish blocked.")
+                if team_mode and team_meta and team_meta.get("team_status") != "ready_for_human_approval"
+                else "QC Controller ne script reject kar di (auto-rewrite ke baad bhi score low)."
+            )
             queue.insert(0, job)
             save_queue(queue)
             sync_dashboard()
             telegram.send_message(
                 f"DENZA QC REJECT\nTopic: {script.get('topic')[:90]}\nQC Score: {qc['score']}/100\nKoi video upload nahi kiya — page safe raha."
+            )
+            created_jobs.append(job)
+            continue
+
+        if team_mode:
+            # Approval-first: persist the reviewed script and evidence before rendering.
+            job.update({
+                "status": "awaiting_approval",
+                "script": script,
+                "qc": qc,
+                "topic_info": topic_info,
+                "rendered": False,
+            })
+            queue.insert(0, job)
+            save_queue(queue)
+            sync_dashboard()
+            telegram.send_approval_request(
+                job_id, topic_info.get("title", ""), script.get("hook", ""),
+                script.get("caption", ""), int(qc.get("score", 0))
             )
             created_jobs.append(job)
             continue
@@ -399,6 +435,34 @@ def handle_control(action: str, job_id: str) -> str:
     if action == "approve":
         if job.get("status") == "posted":
             return "Yeh reel pehle se posted hai."
+        if job.get("team_review") and job.get("team_review", {}).get("team_status") != "ready_for_human_approval":
+            return "Team review pass nahi hua; render/publish blocked hai."
+        if job.get("team_review") and not job.get("rendered"):
+            if job.get("status") != "awaiting_approval":
+                return "Team job human approval ke liye ready nahi hai."
+            try:
+                render_info = render_reel(
+                    job.get("script", {}),
+                    job.get("topic_info", {}),
+                    brain,
+                    root_dir() / "output" / job_id,
+                )
+                job["rendered"] = True
+                job["duration_sec"] = render_info.get("duration_sec", 0)
+                job["resolution"] = render_info.get("resolution", "")
+                job["size_mb"] = render_info.get("size_mb", 0)
+                job["local_cover_path"] = render_info.get("cover_path", "")
+                # Keep the rendered file in the private job workspace. Do not upload
+                # it to a public GitHub Release or copy it into the public dashboard.
+                job["video_url"] = ""
+                save_queue(queue)
+                sync_dashboard()
+            except Exception as exc:
+                job["status"] = "failed"
+                job["error"] = f"Approved job render failed: {str(exc)[:300]}"
+                save_queue(queue)
+                sync_dashboard()
+                return job["error"]
         video_path = root_dir() / "output" / job_id / "reel.mp4"
         # If running in a fresh runner for a previously committed job, MP4 is hosted on Release;
         # YouTube upload needs local file — download it from release URL if missing.

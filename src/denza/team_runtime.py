@@ -28,6 +28,14 @@ def _model_call(system: str, payload: Mapping[str, Any]) -> dict:
     return data
 
 
+class TeamReviewError(RuntimeError):
+    """A fail-closed team error that carries JSON-safe review evidence to the job."""
+
+    def __init__(self, message: str, review: Mapping[str, Any]):
+        super().__init__(message)
+        self.review = dict(review)
+
+
 def run_team_for_script(topic: Mapping[str, Any], brain: Mapping[str, Any],
                         history: list[dict]) -> tuple[dict, dict]:
     brief = {"topic": dict(topic), "brand": dict(brain), "recent_history": history[-12:],
@@ -36,16 +44,40 @@ def run_team_for_script(topic: Mapping[str, Any], brain: Mapping[str, Any],
               for role in AGENT_ROLES}
     judges = {role: (lambda payload, role=role: _model_call(_JUDGE_PROMPTS[role], payload))
               for role in JUDGE_ROLES}
-    result = run_denza_team(brief, agents=agents, judges=judges, max_revisions=2)
+    try:
+        result = run_denza_team(brief, agents=agents, judges=judges, max_revisions=2)
+    except Exception as exc:
+        evidence = {
+            "team_status": "error",
+            "agents": list(AGENT_ROLES),
+            "judges": list(JUDGE_ROLES),
+            "agent_results": {},
+            "judge_results": {},
+            "error": str(exc)[:500],
+            "human_approval_required": True,
+            "published": False,
+        }
+        raise TeamReviewError(f"Denza team execution failed: {exc}", evidence) from exc
+
+    evidence = {
+        "team_status": result.status,
+        "revision_rounds": result.revision_rounds,
+        "agents": list(AGENT_ROLES),
+        "judges": list(JUDGE_ROLES),
+        "agent_results": dict(result.agent_outputs),
+        "judge_results": dict(result.judge_results),
+        "provider_calls": "separate calls via configured Gemini/Groq fallback chain",
+        "human_approval_required": True,
+        "published": False,
+    }
     if result.status != "ready_for_human_approval":
-        raise RuntimeError(f"Denza team blocked content: {result.status}")
+        evidence["error"] = f"Team review blocked content: {result.status}"
+        raise TeamReviewError(evidence["error"], evidence)
     editor = result.agent_outputs.get("editor", {})
     creator = result.agent_outputs.get("creator", {})
     script = editor.get("script") or creator.get("script")
     if not isinstance(script, dict):
-        raise RuntimeError("Denza Editor/Creator did not return a script object.")
-    return script, {"team_status": result.status, "revision_rounds": result.revision_rounds,
-                    "agents": list(AGENT_ROLES), "judges": list(JUDGE_ROLES),
-                    "judge_results": dict(result.judge_results),
-                    "provider_calls": "separate calls via configured Gemini/Groq fallback chain",
-                    "human_approval_required": True, "published": False}
+        evidence["team_status"] = "invalid_script"
+        evidence["error"] = "Denza Editor/Creator did not return a script object."
+        raise TeamReviewError(evidence["error"], evidence)
+    return script, evidence
