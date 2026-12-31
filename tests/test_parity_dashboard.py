@@ -58,6 +58,21 @@ class ParityDashboardTests(unittest.TestCase):
         self.assertIn("browser_download_url", js)
         self.assertIn("wireMediaUpload('long-video-upload'", js)
 
+    def test_upload_first_media_import_uses_private_release_assets(self):
+        html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+        js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
+        for field in ("long-video-file", "reference-file", "voice-video-file", "voice-audio-file"):
+            self.assertIn('id="' + field + '" class="input" type="file"', html)
+        self.assertIn("async function uploadMediaAsset", js)
+        self.assertIn("draft: true", js)
+        self.assertIn("uploads.github.com/", js)
+        self.assertIn("500 * 1024 * 1024", js)
+        self.assertIn("browser_download_url", js)
+        for workflow in ("long-video-worker.yml", "reference-analysis.yml", "voiceover-sync.yml"):
+            content = (ROOT / ".github" / "workflows" / workflow).read_text(encoding="utf-8")
+            self.assertIn("GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", content)
+            self.assertIn("token=os.environ.get(\"GITHUB_TOKEN\")", content)
+
     def test_calendar_is_approval_gated(self):
         js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
         self.assertIn("human_approved: approved", js)
