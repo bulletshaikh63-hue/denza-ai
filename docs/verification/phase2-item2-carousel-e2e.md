@@ -13,7 +13,8 @@
 4. This workflow has no social publishing step. Rendered media remains a review artifact; only user-owned/licensed registered image assets are allowed.
 
 ## Verification
-- Unit and dashboard regression tests added for provider brief/style/caption wiring, manifest hashing, batch UI, approval stages, preview/download controls and ZIP bounds.
-- Hosted Python, dashboard JavaScript and Android APK checks must pass on the final PR head.
+- Unit and dashboard regression tests cover provider brief/style/caption wiring, manifest hashing, batch UI, approval stages, fail-closed CLI rendering, preview/download controls and ZIP bounds.
+- Initial stale dashboard artifact-listing assertion was updated to the new approval/preview/download actions after the first CI run; rerun the complete suite on the final head.
+- Hosted Python, dashboard JavaScript and Android APK checks are required on the final PR head; no production acceptance is inferred from mocked unit tests.
 - Live Gemini/Groq and mobile account execution requires the repository owner to configure the provider secrets and connect the dashboard PAT. No credentials are stored in source or chat.
 - Production acceptance is pending until a real authorized provider run is approved, rendered, downloaded and verified in the dashboard.
