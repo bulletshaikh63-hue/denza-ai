@@ -46,6 +46,7 @@
     calendarEntries: [],
     calendarAudit: [],
     analyticsSuggestions: [],
+    analyticsImportedAt: '',
   };
 
   function loadLS(key, fallback) {
@@ -1592,7 +1593,19 @@
       });
     });
     const ready = items.filter(function (item) { return item.ready; }).length;
-    $('analytics-summary').innerHTML = '<p class="job-meta">' + rows.length + ' imported posts · ' +
+    const parsedDates = rows.map(function (row) { return Date.parse(row.posted_at); }).filter(function (value) { return Number.isFinite(value) && value <= Date.now(); });
+    const latestPost = parsedDates.length ? Math.max.apply(null, parsedDates) : null;
+    const earliestPost = parsedDates.length ? Math.min.apply(null, parsedDates) : null;
+    const ageDays = latestPost === null ? null : Math.floor((Date.now() - latestPost) / 86400000);
+    const freshness = ageDays === null ? 'Unknown date freshness' : (ageDays <= 30 ? 'Fresh data' : 'Stale data');
+    const importedLabel = state.analyticsImportedAt && Number.isFinite(Date.parse(state.analyticsImportedAt))
+      ? new Date(state.analyticsImportedAt).toLocaleString() : 'Import time unavailable';
+    const dateRange = earliestPost === null ? 'No parseable post dates' :
+      new Date(earliestPost).toLocaleDateString() + ' – ' + new Date(latestPost).toLocaleDateString();
+    $('analytics-summary').innerHTML = '<p class="job-meta">Source: user-imported CSV · Not a live API connection · Imported: ' +
+      esc(importedLabel) + ' · ' + esc(freshness) + (ageDays === null ? '' : ' (latest post ' + ageDays + ' days old)') +
+      ' · Post date range: ' + esc(dateRange) + '</p>' +
+      '<p class="job-meta">' + rows.length + ' imported posts · ' +
       Object.keys(groups).length + ' isolated page/platform baselines · ' + ready +
       ' posts with a reliable baseline. Threshold: 1.5× median views; minimum 3 samples.</p>' +
       items.sort(function (a, b) { return b.row.views - a.row.views; }).slice(0, 30).map(function (item) {
@@ -1658,6 +1671,8 @@
     reader.onload = function () {
       try {
         state.analyticsRows = parseCsv(String(reader.result || ''));
+        state.analyticsImportedAt = new Date().toISOString();
+        localStorage.setItem('denza_metrics_imported_at_v1', state.analyticsImportedAt);
         localStorage.setItem('denza_metrics_v1', JSON.stringify(state.analyticsRows));
         renderAnalytics(state.analyticsRows);
         setFeedback('analytics-feedback', 'Metrics imported locally. Live Instagram/YouTube API connection nahi hai.', 'ok');
@@ -1669,6 +1684,8 @@
   $('analytics-clear-btn').addEventListener('click', function () {
     state.analyticsRows = [];
     localStorage.removeItem('denza_metrics_v1');
+    localStorage.removeItem('denza_metrics_imported_at_v1');
+    state.analyticsImportedAt = '';
     $('analytics-summary').innerHTML = '<p class="job-meta">No local metrics imported.</p>';
     $('analytics-feedback-list').innerHTML = '<p class="job-meta">No local feedback suggestions.</p>';
     setFeedback('analytics-feedback', 'Local metrics cleared.', 'ok');
@@ -1683,6 +1700,7 @@
     loadRuns();
     loadCarouselRuns();
     try { state.analyticsRows = JSON.parse(localStorage.getItem("denza_metrics_v1") || "[]"); } catch (_) { state.analyticsRows = []; }
+    try { state.analyticsImportedAt = localStorage.getItem('denza_metrics_imported_at_v1') || ''; } catch (_) { state.analyticsImportedAt = ''; }
     if (state.analyticsRows.length) renderAnalytics(state.analyticsRows);
     await loadLiveData(true);
     applyDeepLink();

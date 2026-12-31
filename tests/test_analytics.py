@@ -1,5 +1,5 @@
 import unittest
-from denza.analytics import AnalyticsError, derive_feedback_suggestions, import_metrics_csv, summarize_performance
+from denza.analytics import AnalyticsError, build_import_provenance, derive_feedback_suggestions, import_metrics_csv, summarize_performance
 
 
 class AnalyticsTests(unittest.TestCase):
@@ -52,6 +52,42 @@ class AnalyticsTests(unittest.TestCase):
         rows = [{"account_id":"a","content_id":str(i),"platform":"youtube","posted_at":"2026-12-01","views":1000} for i in range(2)]
         result = summarize_performance(rows)
         self.assertFalse(any(x["above_usual"] for x in result["items"]))
+
+
+    def test_provenance_reports_source_coverage_and_freshness(self):
+        rows = [
+            {"account_id": "page_a", "content_id": "1", "platform": "instagram",
+             "posted_at": "2026-12-20T10:00:00+05:30", "views": 100},
+            {"account_id": "page_b", "content_id": "2", "platform": "youtube",
+             "posted_at": "2026-11-01T10:00:00+05:30", "views": 200},
+        ]
+        result = summarize_performance(rows)
+        self.assertEqual(result["provenance"]["source"], "user_imported_platform_insights_csv")
+        provenance = build_import_provenance(rows, imported_at="2026-12-31T00:00:00+00:00")
+        self.assertEqual(provenance["source"], "user_imported_platform_insights_csv")
+        self.assertFalse(provenance["live_api_connected"])
+        self.assertEqual(provenance["row_count"], 2)
+        self.assertEqual(provenance["account_count"], 2)
+        self.assertEqual(provenance["platform_count"], 2)
+        self.assertEqual(provenance["freshness_status"], "fresh")
+        self.assertEqual(provenance["latest_post_age_days"], 10)
+
+    def test_provenance_marks_old_or_unparseable_data(self):
+        old_rows = [{"account_id": "a", "content_id": "1", "platform": "youtube",
+                     "posted_at": "2026-10-01T00:00:00+00:00", "views": 10}]
+        old = build_import_provenance(old_rows, imported_at="2026-12-31T00:00:00+00:00")
+        self.assertEqual(old["freshness_status"], "stale")
+        bad_rows = [{"account_id": "a", "content_id": "1", "platform": "youtube",
+                     "posted_at": "not-a-date", "views": 10}]
+        unknown = build_import_provenance(bad_rows, imported_at="2026-12-31T00:00:00+00:00")
+        self.assertEqual(unknown["freshness_status"], "unknown")
+        self.assertEqual(unknown["invalid_or_future_date_count"], 1)
+
+    def test_provenance_rejects_invalid_freshness_configuration(self):
+        row = {"account_id": "a", "content_id": "1", "platform": "youtube",
+               "posted_at": "2026-12-01", "views": 10}
+        with self.assertRaises(AnalyticsError):
+            build_import_provenance([row], stale_after_days=0)
 
 
 if __name__ == "__main__":
