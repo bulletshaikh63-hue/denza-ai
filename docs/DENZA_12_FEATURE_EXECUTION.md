@@ -17,25 +17,24 @@ Updated: 31 December 2026
 | 2 | AI Reels/Shorts generation | Research → script → QC → voice/captions → visuals → render → approval backend | Real provider/account acceptance and quality review |
 | 3 | Voiceover-to-video sync | Word-timed captions, timeline remapping, voiceover mux workflow | Owned/licensed footage/music end-to-end acceptance |
 | 4 | Reference video/Reel analysis | Authorized reference analysis and original recreation guidance | End-to-end media acceptance; no copying protected expression |
-| 5 | Live/VOD highlight clipping | Allowlisted HLS capture, checkpoints and resumable worker work | Resolve stacked PR dependencies, test authorized stream end-to-end |
+| 5 | Live/VOD highlight clipping | Allowlisted HLS capture, checkpoints and resumable worker code exists in an open PR | PR #52 has unresolved branch divergence; authorized stream end-to-end acceptance remains |
 | 6 | Topic-to-carousel | Original slide copy, QC, PNG/ZIP export | Licensed/owned photo sourcing and in-dashboard preview |
-| 7 | Per-page persistent brand/style memory | Isolated profiles and approval-gated evidence feedback | Finish profile UI/integration and multi-page acceptance |
+| 7 | Per-page persistent brand/style memory | Isolated profiles and approval-gated evidence feedback exist in an open stacked PR | PR #53 depends on PR #52; profile UI integration and multi-page acceptance remain |
 | 8 | AI scripting/planning in page voice | Profile overlay and multi-agent backend work | Verify complete integration on main and page-by-page acceptance |
 | 9 | Semantic highlight detection/ranking | Provider scoring with transcript heuristic fallback | Configured provider acceptance and editorial review |
-| 10 | Unified board, calendar, approval and audit | Board/calendar, due-for-review queue and tamper-evident audit trail | End-to-end scheduler acceptance; never bypass human approval |
+| 10 | Unified board, calendar, approval and audit | Board/calendar, due-for-review queue and audit events | End-to-end scheduler acceptance; never bypass human approval |
 | 11 | Instagram/YouTube publishing | Existing Graph/API paths and human gates | OAuth lifecycle, permission/token rotation, real account acceptance |
 | 12 | Analytics and feedback loop | CSV provenance, page/platform baselines, approved feedback and cohort checks | Live insights ingestion and analytics-to-research integration |
 
-## Fresh public Katran benchmark (31 Dec 2026)
-Official public pages describe:
-- Six helpers/roles: Kestrel (research), Quill (planning/writing), Snip (editing/captions/music), Chief (quality/trend checks), Pilot (approval/scheduling/publishing), Ping (DM/link replies).
-- Research, competitor/page baselines, Reels/Shorts, voiceover video, reference-Reel workflows, live-stream clipping, carousels, page memory, approval-first workflow, 10-consecutive-approval Instagram autopilot, analytics/performance display and DM/comment replies.
-- Public product pages distinguish current features from coming-next features, including long-form YouTube and Instagram carousel workflows on one page. Marketing statements are not independently verified product-performance evidence.
+## Public Katran benchmark
+The official Katran product page describes six helpers/roles: Kestrel (research), Quill (planning/writing), Snip (editing/captions/music), Chief (quality/trend checks), Pilot (approval/scheduling/publishing), and Ping (DM/link replies). It advertises niche research, competitor/page baselines, Reels/Shorts, voiceover video, reference-Reel workflows, live-stream clipping, carousels, page style memory, approval-first publishing, an Instagram autopilot gate after ten consecutive approvals, performance analytics and DM/comment replies. Its Katran Business section labels several features as works today and others as coming soon; vendor marketing is not independent proof of performance.
 
 ## Immediate blockers verified from GitHub
 - Repository: `bulletshaikh63-hue/denza-ai`, default branch `main`; connected GitHub permissions include push/admin.
-- PR #83 (`Harden analytics configuration validation`) is open and mergeable. Its six feature CI workflows: five completed successfully; Cloud video worker CI was still in progress at last check. Do not merge until it finishes successfully.
-- Open/stacked PR work is not counted as shipped until dependency-aware integration, merge, and fresh required CI.
+- PR #83 (analytics configuration validation) is merged to main. Its previous CI issue is no longer an open blocker.
+- PR #52 (cloud long-video worker and Clips Library) was retargeted to `main` during this execution. GitHub reports the branch as diverged: 252 commits ahead and 166 behind main, with `mergeable=false`. Two recorded Python test runs on its head passed, but these are not a fresh complete required-check suite after retargeting. Do not merge until branch history/conflicts are reconciled and fresh required checks pass.
+- PR #53 (per-page style profiles) remains stacked on PR #52 and is also reported non-mergeable. Do not merge it before #52 is integrated safely.
+- PR #84 is an open documentation-only plan; it is not feature implementation and must not be counted as shipped functionality.
 
 ## Acceptance checklist for each feature
 1. Code integrated on main.
@@ -46,11 +45,11 @@ Official public pages describe:
 6. Human approval, auditability, retries and safe failure behavior are demonstrated where applicable.
 
 ## Progress scoring
-The previously recorded 62.5% Katran comparison and 60% overall DENZA project estimate are provisional engineering estimates, not independently re-audited production-parity scores. This document does not raise either score. Recalculate only after the above evidence is refreshed; open PRs, demos, mock data and unconfigured integrations do not earn production-complete credit.
+The previous 62.5% Katran comparison and 60% overall DENZA AI project estimate are provisional engineering estimates, not verified production-readiness scores. The scores are not increased by open PRs, documentation, demos, mock data, or unconfigured integrations. Recalculate only when implementation, merge, CI and acceptance evidence are refreshed.
 
 ## Next execution order
-1. Finish PR #83 CI and merge only if all six workflows pass.
-2. Resolve and integrate stacked long-video and per-page-profile PR dependencies without counting them early.
+1. Reconcile PR #52 with current main without losing later main-branch work; run all required checks on the resulting candidate.
+2. Rebase/retarget PR #53 only after #52 is integrated; verify per-page isolation and dashboard acceptance.
 3. Close carousel media provenance/preview gaps.
 4. Complete supported account connection and live analytics integrations.
 5. Run real-device, real-account and authorized-media acceptance across all 12 features.
