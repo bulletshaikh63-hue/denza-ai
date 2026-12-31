@@ -6,7 +6,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from denza.tts import build_ass
 from denza.page_profiles import (
-    apply_page_profile, list_page_profiles, load_page_profile,
+    apply_page_profile, approve_feedback_suggestion, list_page_profiles, load_page_profile,
     save_page_profile, validate_profile,
 )
 
@@ -66,6 +66,24 @@ class PageProfileTests(unittest.TestCase):
             "Caption style: short readable lines\nContent pillars: education, behind the scenes",
         )
         self.assertNotIn("\\n", effective["custom_instructions"])
+
+
+    def test_feedback_learning_requires_approval_and_page_scoped_evidence(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            suggestion = {"account_id": "brand_one", "dimension": "hook_type",
+                          "value": "question", "sample_count": 4, "uplift_ratio": 1.6}
+            with self.assertRaisesRegex(ValueError, "Human approval"):
+                approve_feedback_suggestion(tmp, "brand_one", suggestion, human_approved=False)
+            with self.assertRaisesRegex(ValueError, "selected page"):
+                approve_feedback_suggestion(tmp, "brand_two", suggestion, human_approved=True)
+            weak = {**suggestion, "sample_count": 2}
+            with self.assertRaisesRegex(ValueError, "three samples"):
+                approve_feedback_suggestion(tmp, "brand_one", weak, human_approved=True)
+            profile = approve_feedback_suggestion(tmp, "brand_one", suggestion, human_approved=True)
+            self.assertEqual(profile["preferred_hooks"], ["question"])
+            effective = apply_page_profile({}, profile)
+            self.assertIn("Preferred hooks supported by approved page analytics: question",
+                          effective["custom_instructions"])
 
     def test_profile_overlay_does_not_mutate_legacy_brain(self):
         brain = {"language": "hinglish", "custom_instructions": "base",
