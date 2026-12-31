@@ -42,6 +42,8 @@ def download_release_video(url: str, destination: str | Path, max_bytes: int = M
                 if not _trusted_asset_url(final_url):
                     raise VideoDownloadError("GitHub Release redirected to an untrusted host.")
             else:
+                if not _trusted_asset_url(first.url):
+                    raise VideoDownloadError("Release asset response used an untrusted host.")
                 first.raise_for_status()
                 return _stream_response(first, target, max_bytes)
         with requests.get(final_url, stream=True, timeout=(15, 90), allow_redirects=False) as response:
