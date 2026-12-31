@@ -62,6 +62,10 @@
           <button type="button" class="tab-btn" data-tab="brain">Brain</button>
           <button type="button" class="tab-btn" data-tab="run">Create</button>
           <button type="button" class="tab-btn" data-tab="carousel">Carousel</button>
+          <button type="button" class="tab-btn" data-tab="research">Research</button>
+          <button type="button" class="tab-btn" data-tab="media">Video Lab</button>
+          <button type="button" class="tab-btn" data-tab="calendar">Calendar</button>
+          <button type="button" class="tab-btn" data-tab="analytics">Analytics</button>
           <button type="button" class="tab-btn" data-tab="dm">DM Drafts</button>
         </nav>
 
@@ -251,8 +255,8 @@
                 </label>
                 <label class="mode-card">
                   <input type="radio" name="b-mode" value="auto" />
-                  <span class="mode-card-title">Full Auto</span>
-                  <span class="mode-card-desc">QC pass hua video enabled platforms par auto-post hoga.</span>
+                  <span class="mode-card-title">Instagram Autopilot (10 approvals)</span>
+                  <span class="mode-card-desc">10 consecutive human approvals, explicit enablement aur Instagram credentials ke baad hi Instagram autopost. YouTube manual rahega.</span>
                 </label>
               </div>
               <div class="form-grid-2">
@@ -363,7 +367,7 @@
                 <span>Publishing mode</span>
                 <select id="run-mode" class="input">
                   <option value="approve">Approve-first (Telegram review)</option>
-                  <option value="auto">Full Auto (QC pass → auto-post)</option>
+                  <option value="auto">Instagram Autopilot (10 approvals)</option>
                 </select>
               </label>
             </div>
@@ -427,6 +431,82 @@
             <p class="job-meta">Denza cloud par copy generate, quality-check aur PNG/ZIP render hoga. Export GitHub Actions artifact mein milega. Har slide ko publish se pehle review karna zaroori hai.</p>
             <div id="carousel-runs-list" class="runs-list"></div>
           </div>
+        </section>
+
+        <!-- NICHE RESEARCH VIEW -->
+        <section class="view" id="view-research" aria-labelledby="research-heading">
+          <div class="section-head"><div><h2 id="research-heading" class="page-title">Niche Research</h2><p class="page-sub">RSS/news sources se ranked topics. Scores relevance aur recency heuristics hain, views ya viral guarantee nahi.</p></div></div>
+          <form id="research-form" class="panel form-panel" novalidate>
+            <label class="field"><span>Niche / research query</span><input id="research-topic" class="input" maxlength="200" placeholder="AI tools for Indian creators"></label>
+            <label class="field"><span>Topics to discover</span><select id="research-limit" class="input"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option></select></label>
+            <label class="field"><span>Competitor YouTube channel IDs (optional, comma-separated)</span><input id="research-competitors" class="input" maxlength="280" placeholder="UCxxxxxxxxxxxxxxxxxxxxxx"></label>
+            <p class="job-meta">Public video medians come from YouTube Data API v3. Configure YOUTUBE_API_KEY as a GitHub Actions secret. No scraping or private metrics.</p>
+            <button type="submit" class="btn btn-primary btn-lg" id="research-submit-btn">Research topics</button>
+            <p id="research-feedback" class="form-feedback" role="status"></p>
+          </form>
+          <div class="panel"><h3 class="block-title">Research runs</h3><p class="job-meta">Report JSON artifact Actions run mein milega. Competitor baselines use official public YouTube video statistics when configured.</p><div id="research-runs-list" class="runs-list"></div></div>
+        </section>
+
+        <!-- VIDEO / REFERENCE / LIVE WORKSPACE -->
+        <section class="view" id="view-media" aria-labelledby="media-heading">
+          <div class="section-head"><div><h2 id="media-heading" class="page-title">Video Lab</h2><p class="page-sub">Long video clips, reference analysis, voiceover sync aur authorized live capture.</p></div></div>
+          <form id="long-video-form" class="panel form-panel" novalidate>
+            <h3 class="block-title">Long video → Shorts</h3>
+            <p class="job-meta">Source ko GitHub Release par upload karo; supported MP4/MOV/MKV/WebM, max 500 MB. Output review artifact hoga.</p>
+            <label class="field"><span>GitHub Release video URL</span><input id="long-video-url" class="input" type="url" required maxlength="2048" placeholder="https://github.com/owner/repo/releases/download/tag/video.mp4"></label>
+            <div class="form-grid-2"><label class="field"><span>Language code (optional)</span><input id="long-video-language" class="input" maxlength="12" placeholder="hi / en"></label><label class="field"><span>Maximum clips</span><select id="long-video-count" class="input"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label></div>
+            <button type="submit" class="btn btn-primary" id="long-video-submit">Create review clips</button><p id="long-video-feedback" class="form-feedback" role="status"></p>
+          </form>
+          <form id="reference-form" class="panel form-panel" novalidate>
+            <h3 class="block-title">Reference Reel analysis</h3>
+            <p class="job-meta">Only analyze videos you own or are licensed to use. Denza extracts broad pacing/structure guidance and creates a fresh brief; it does not copy dialogue or exact edits.</p>
+            <label class="field"><span>Authorized GitHub Release video URL</span><input id="reference-url" class="input" type="url" required maxlength="2048" placeholder="https://github.com/owner/repo/releases/download/tag/reference.mp4"></label>
+            <label class="field"><span>Transcript language (optional)</span><input id="reference-language" class="input" maxlength="12" placeholder="hi / en"></label>
+            <button type="submit" class="btn btn-primary" id="reference-submit">Analyze reference</button><p id="reference-feedback" class="form-feedback" role="status"></p>
+          </form>
+          <form id="voice-sync-form" class="panel form-panel" novalidate>
+            <h3 class="block-title">Voiceover → video sync</h3>
+            <p class="job-meta">Provide your own or licensed video and voiceover as GitHub Release assets. Denza aligns both tracks from the start and trims to the shorter track.</p>
+            <label class="field"><span>Video asset URL (MP4/MOV/MKV/WebM)</span><input id="voice-video-url" class="input" type="url" required maxlength="2048"></label>
+            <label class="field"><span>Voiceover asset URL (MP3/M4A/WAV/AAC)</span><input id="voice-audio-url" class="input" type="url" required maxlength="2048"></label>
+            <button type="submit" class="btn btn-primary" id="voice-sync-submit">Sync voiceover</button><p id="voice-sync-feedback" class="form-feedback" role="status"></p>
+          </form>
+          <form id="live-capture-form" class="panel form-panel" novalidate>
+            <h3 class="block-title">Authorized live-stream clips</h3>
+            <p class="job-meta">Requires repository Actions variable DENZA_LIVE_ALLOWED_HOSTS. Use only streams you own or have permission to record. No DRM, private hosts or arbitrary domains.</p>
+            <label class="field"><span>Allowlisted HTTPS HLS media playlist</span><input id="live-stream-url" class="input" type="url" required maxlength="2048" placeholder="https://media.example/live/index.m3u8"></label>
+            <div class="form-grid-2"><label class="field"><span>Capture duration</span><select id="live-capture-seconds" class="input"><option value="60">1 minute</option><option value="180">3 minutes</option><option value="300" selected>5 minutes</option><option value="600">10 minutes</option><option value="900">15 minutes</option></select></label><label class="field"><span>Language (optional)</span><input id="live-language" class="input" maxlength="12" placeholder="hi / en"></label></div>
+            <button type="submit" class="btn btn-primary" id="live-capture-submit">Capture and create clips</button><p id="live-capture-feedback" class="form-feedback" role="status"></p>
+          </form>
+          <div class="panel"><h3 class="block-title">Media worker runs</h3><div id="media-runs-list" class="runs-list"></div></div>
+        </section>
+
+        <!-- APPROVAL CALENDAR -->
+        <section class="view" id="view-calendar" aria-labelledby="calendar-heading">
+          <div class="section-head"><div><h2 id="calendar-heading" class="page-title">Approval Calendar</h2><p class="page-sub">Page-wise content schedule. Human approval is required before a slot can be marked scheduled.</p></div></div>
+          <form id="calendar-form" class="panel form-panel" novalidate>
+            <label class="field"><span>Page ID</span><input id="calendar-page-id" class="input" maxlength="80" required placeholder="instagram_main"></label>
+            <label class="field"><span>Content / job ID</span><input id="calendar-content-id" class="input" maxlength="160" required placeholder="denza-job-id"></label>
+            <div class="form-grid-2"><label class="field"><span>Platform</span><select id="calendar-platform" class="input"><option value="instagram">Instagram</option><option value="youtube">YouTube</option></select></label><label class="field"><span>Date and time (your local timezone)</span><input id="calendar-time" class="input" type="datetime-local" required></label></div>
+            <label class="field"><span><input id="calendar-approved" type="checkbox"> I have reviewed and approve this content</span></label>
+            <button type="submit" class="btn btn-primary" id="calendar-submit">Save calendar slot</button><p id="calendar-feedback" class="form-feedback" role="status"></p>
+          </form>
+          <div class="panel"><h3 class="block-title">Scheduled content</h3><div id="calendar-list" class="runs-list"></div></div>
+          <div class="panel"><h3 class="block-title">Approval audit trail</h3><p class="job-meta">Calendar record ke saath append-only activity entries save hoti hain.</p><div id="calendar-audit-list" class="runs-list"></div></div>
+        </section>
+
+        <!-- ANALYTICS -->
+        <section class="view" id="view-analytics" aria-labelledby="analytics-heading">
+          <div class="section-head"><div><h2 id="analytics-heading" class="page-title">Page Analytics</h2><p class="page-sub">Import official Instagram/YouTube insights CSV to calculate per-page baselines and above-usual signals.</p></div></div>
+          <div class="panel form-panel">
+            <p class="job-meta">CSV fields: account_id, content_id, platform, posted_at, views. Optional: reach, impressions, likes, comments, shares, saves, content_pillar, hook_type, caption_length, duration_sec. Imported metrics stay in this browser only; no live platform API is claimed.</p>
+            <label class="field"><span>Import platform insights CSV</span><input id="analytics-file" class="input" type="file" accept=".csv,text/csv"></label>
+            <button type="button" class="btn btn-primary" id="analytics-import-btn">Analyze metrics</button>
+            <button type="button" class="btn btn-ghost" id="analytics-clear-btn">Clear local metrics</button>
+            <p id="analytics-feedback" class="form-feedback" role="status"></p>
+          </div>
+          <div class="panel"><h3 class="block-title">Above-usual performance</h3><div id="analytics-summary" class="runs-list"><p class="job-meta">Import an official insights CSV to calculate a baseline.</p></div></div>
+          <div class="panel"><h3 class="block-title">Page feedback suggestions</h3><p class="job-meta">Optional CSV columns content_pillar and hook_type se minimum 3 samples par signals. Suggestions automatic style changes nahi karte.</p><div id="analytics-feedback-list" class="runs-list"><p class="job-meta">Import rows with content_pillar or hook_type to calculate suggestions.</p></div></div>
         </section>
 
         <!-- APPROVAL-ONLY DM DRAFT VIEW -->

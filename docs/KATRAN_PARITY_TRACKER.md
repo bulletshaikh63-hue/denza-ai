@@ -1,37 +1,35 @@
-# Katran feature parity tracker
+# Denza feature parity tracker
 
-Last reviewed: 27 December 2026. Status is based on Katran's public website, documentation, Business feature table, terms and privacy policy. Katran itself marks some features as coming soon or pilot-only; Denza must not claim those as live until independently implemented and verified.
+Last reviewed: 31 December 2026. Denza implements independent equivalents; it does not copy Katran/SoloDac proprietary code, prompts, assets or branding.
 
-| Katran capability | Katran public status | Denza status in this integration |
+See [12-feature implementation and acceptance matrix](FEATURE_PARITY_IMPLEMENTATION.md) for evidence and remaining limitations.
+
+| # | Capability | Current Denza status |
 |---|---|---|
-| Niche research and trend discovery, including competitor pages and above-usual views | Publicly described as included | Partial: RSS/news topic selection exists; competitor baselines, page scans and above-usual view detection are not complete |
-| Six helpers: Kestrel, Quill, Snip, Chief, Pilot, Ping | Six roles described | Partial: five production roles + two judges; Ping/DM backend automation remains missing |
-| Research → plan → script in the user's voice | Publicly demonstrated | Partial: topic research and script generation exist; persistent per-page learned voice needs completion |
-| Auto edit own footage: remove silences/fillers, vertical/square framing, captions, loudness, hook title | Business table says works today | Partial: existing reel renderer/TTS/captions; upload-first auto-edit/transcription timeline still needs completion |
-| Batch upload up to 20 videos and choose page later | Business table says works today | Missing |
-| Long video to short clips with captions | Business table says works today | Missing |
-| Voiceover to edited long-form YouTube video | SoloDac service page claim | Missing |
-| Reference reel in → finished reel out | SoloDac service page claim; creator-copy flow on Katran page marked coming soon | Missing |
-| Live stream link → clips while it runs | SoloDac service page claim | Missing |
-| Carousel from topic, captions and ZIP download | Publicly demonstrated | Partial: text-to-carousel, QC and PNG/ZIP export in branch; licensed photo sourcing and dashboard preview need completion |
-| Per-page style settings: cuts, captions, fonts, colours, positions, aspect, banned words, pronunciations | Business table says works today | Partial: brand Brain settings exist; per-page style profiles and edit-feedback learning need completion |
-| Draft board, review and scheduled dates in IST | Business table says works today | Partial: approval queue exists; unified Board columns and persistent schedule calendar need completion |
-| Autopilot after 10 consecutive approvals; Instagram only; YouTube always manual | Docs/terms say this is the rule | Missing: do not expose full auto mode as Katran-equivalent until streak gate and platform-specific safeguards exist |
-| Instagram OAuth and token lifecycle | Public docs describe Instagram login and disconnect | Partial: current repository has token-based publishing paths; production OAuth lifecycle and secure token storage need completion |
-| Auto DM for keyword comments / story replies / inbound messages | Public pages show feature; privacy says not open to every account | Draft only: local composer; webhook, keyword rules, opt-in, permissions and send backend missing |
-| Analytics: views, uplift vs usual, best posting time, learn from performance | Publicly shown | Partial: operational queue stats only; social insights ingestion and learning loop missing |
-| Always-on cloud worker | Katran product page claim | Partial: scheduled GitHub Actions; not a persistent worker or always-on queue |
-| Account privacy, encrypted tokens, disconnect and deletion | Katran privacy policy describes these controls | Needs implementation audit: secure server-side secret handling, deletion workflow and account-scoped isolation |
+| 1 | Niche research, trend discovery and competitor/page baselines | Partial — RSS/news ranking and imported page metrics; no direct competitor scan or insights API |
+| 2 | AI short-form Reel generation | Backend implemented; real account acceptance pending |
+| 3 | Voiceover-to-video synchronization | Backend workflow implemented; real media acceptance pending |
+| 4 | Authorized reference-Reel analysis/recreation | Partial — original structural brief; no copied dialogue/edits |
+| 5 | Livestream/VOD ingestion and highlight clips | Partial — cloud worker, allowlisted HLS capture and resume; real-stream acceptance pending |
+| 6 | Topic-to-carousel with QC and export | Partial — copy/QC/PNG/ZIP; licensed image sourcing and inline preview pending |
+| 7 | Persistent per-page brand/style memory | Partial — isolated profiles; automatic feedback learning pending |
+| 8 | AI scripting/planning in each page's voice | Backend implemented via profile overlay and agent pipeline |
+| 9 | Semantic highlight detection/ranking | Partial — provider-assisted scoring with heuristic fallback |
+| 10 | Unified approval board, calendar and audit trail | Partial — approval board and persistent calendar; no scheduler service yet |
+| 11 | Safe Instagram/YouTube publishing and OAuth lifecycle | Partial — existing publishing paths and human gates; Instagram token lifecycle/permissions need acceptance |
+| 12 | Per-page analytics and feedback loop | Partial — local CSV insights and account-isolated baselines; live API/automatic feedback pending |
 
-## Integration rules
+## Guardrails
 
-1. Do not merge the old diverged feature branch wholesale. Port verified features onto main-based branches.
-2. Keep human approval as the default. Add autopilot only after a measured approval-streak gate, platform-specific permissions and pause controls are implemented.
-3. Distinguish implemented, partial, coming soon and not implemented in the UI.
-4. No fake connected status, demo counts or fabricated analytics in production views.
-5. Validate the complete Python suite, JavaScript syntax and Android build for each integration batch.
+- Human approval is the default.
+- Instagram autopilot is disabled by default and requires explicit enablement, 10 consecutive human approvals, the Instagram toggle and valid credentials.
+- Reject/regenerate resets the approval streak.
+- Eligible autopilot is Instagram-only; YouTube remains manual.
+- Do not show demo counts or fabricate analytics.
+- Only process user-owned/licensed media and explicitly allowlisted live sources.
+- Mark a capability complete only after implementation, automated tests, successful CI and documented manual acceptance.
 
-## Official references
+## Official public references
 
 - https://katran.solodac.com/
 - https://katran.solodac.com/docs

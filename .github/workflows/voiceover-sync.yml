@@ -1,0 +1,61 @@
+name: Denza Voiceover Synchronization
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: Authorized GitHub Release video asset URL
+        required: true
+        type: string
+      voiceover_url:
+        description: Authorized GitHub Release audio asset URL (MP3/M4A/WAV/AAC)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Download authorized release assets
+        env:
+          VIDEO_URL: ${{ inputs.video_url }}
+          AUDIO_URL: ${{ inputs.voiceover_url }}
+        run: |
+          PYTHONPATH=src python - <<'PY'
+          import os
+          from pathlib import Path
+          from urllib.parse import urlparse
+          from denza.video_worker import download_release_video, download_release_audio
+          video_suffix = Path(urlparse(os.environ["VIDEO_URL"]).path).suffix.lower()
+          audio_suffix = Path(urlparse(os.environ["AUDIO_URL"]).path).suffix.lower()
+          download_release_video(os.environ["VIDEO_URL"], Path("worker-input/source" + video_suffix))
+          download_release_audio(os.environ["AUDIO_URL"], Path("worker-input/voiceover" + audio_suffix))
+          PY
+      - name: Align and mux voiceover
+        env:
+          PYTHONPATH: src
+        run: |
+          VIDEO="$(find worker-input -name 'source*' -type f | head -n 1)"
+          AUDIO="$(find worker-input -name 'voiceover*' -type f | head -n 1)"
+          python -m denza.cli mux-voiceover --video "$VIDEO" --audio "$AUDIO" --output output/voice-synced.mp4
+      - name: Upload synchronized review video
+        uses: actions/upload-artifact@v4
+        with:
+          name: denza-voice-synced-${{ github.run_id }}
+          path: output/voice-synced.mp4
+          if-no-files-found: error
+          retention-days: 14

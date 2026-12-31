@@ -6,6 +6,7 @@ import requests
 MAX_VIDEO_BYTES = 500 * 1024 * 1024
 ALLOWED_HOSTS = {"github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"}
 ALLOWED_SUFFIXES = {".mp4", ".mov", ".mkv", ".webm"}
+ALLOWED_AUDIO_SUFFIXES = {".mp3", ".m4a", ".wav", ".aac"}
 
 
 class VideoDownloadError(RuntimeError):
@@ -21,7 +22,8 @@ def _trusted_asset_url(value: str) -> bool:
     return parsed.scheme == "https" and parsed.hostname in ALLOWED_HOSTS and not parsed.username and not parsed.password and port in (None, 443)
 
 
-def download_release_video(url: str, destination: str | Path, max_bytes: int = MAX_VIDEO_BYTES) -> Path:
+def download_release_video(url: str, destination: str | Path, max_bytes: int = MAX_VIDEO_BYTES,
+                           allowed_suffixes: set[str] | None = None) -> Path:
     parsed = urlparse((url or "").strip())
     try:
         port = parsed.port
@@ -30,8 +32,9 @@ def download_release_video(url: str, destination: str | Path, max_bytes: int = M
     if (parsed.scheme != "https" or parsed.hostname != "github.com" or port not in (None, 443)
             or parsed.username or parsed.password or "/releases/download/" not in parsed.path):
         raise VideoDownloadError("Only HTTPS GitHub Release asset URLs are accepted.")
-    if Path(parsed.path).suffix.lower() not in ALLOWED_SUFFIXES:
-        raise VideoDownloadError("Use an MP4, MOV, MKV or WebM release asset.")
+    allowed = ALLOWED_SUFFIXES if allowed_suffixes is None else allowed_suffixes
+    if Path(parsed.path).suffix.lower() not in allowed:
+        raise VideoDownloadError("Release asset type is not allowed for this task.")
     target = Path(destination)
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -76,3 +79,9 @@ def _stream_response(response, target: Path, max_bytes: int) -> Path:
         target.unlink(missing_ok=True)
         raise VideoDownloadError("Downloaded video is empty.")
     return target
+
+
+
+def download_release_audio(url: str, destination: str | Path, max_bytes: int = 100 * 1024 * 1024) -> Path:
+    """Download an authorized GitHub Release audio asset using the same redirect/size guards."""
+    return download_release_video(url, destination, max_bytes=max_bytes, allowed_suffixes=ALLOWED_AUDIO_SUFFIXES)

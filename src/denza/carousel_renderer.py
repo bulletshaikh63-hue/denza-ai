@@ -11,7 +11,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from .carousel import CarouselDraft
 
@@ -92,6 +92,7 @@ def _draw_slide(
     theme: str,
     width: int,
     height: int,
+    slide_asset: dict | None = None,
 ) -> Image.Image:
     background, foreground, accent, panel = _THEMES[theme]
     image = Image.new("RGB", (width, height), background)
@@ -134,7 +135,20 @@ def _draw_slide(
         draw.text((bar_x, body_y), line, font=body_font, fill=foreground)
         body_y += body_spacing
 
-    if slide.visual_hint:
+    if slide_asset:
+        asset_path = Path(slide_asset.get("path", ""))
+        if not asset_path.is_file():
+            raise ValueError("Registered carousel asset file is missing.")
+        try:
+            with Image.open(asset_path) as source:
+                photo = ImageOps.fit(source.convert("RGB"), (bar_width, 112), method=Image.Resampling.LANCZOS)
+        except (OSError, ValueError) as exc:
+            raise ValueError("Registered carousel asset is not a supported image.") from exc
+        image.paste(photo, (bar_x, height - margin - 214))
+        credit = str(slide_asset.get("attribution") or ("Image: " + str(slide_asset.get("creator", "creator"))))[:100]
+        credit_font = _font(16)
+        draw.text((bar_x, height - margin - 92), credit, font=credit_font, fill=accent)
+    elif slide.visual_hint:
         hint_y = height - margin - 170
         draw.rounded_rectangle(
             (bar_x, hint_y - 20, bar_x + bar_width, height - margin - 92),
@@ -161,6 +175,7 @@ def render_carousel(
     theme: str = "midnight",
     width: int = 1080,
     height: int = 1350,
+    slide_assets: dict[int, dict] | None = None,
 ) -> CarouselRenderResult:
     """Render an approval-required text carousel to PNG files and one ZIP."""
     if not isinstance(draft, CarouselDraft) or draft.status != "approval_required":
@@ -176,6 +191,17 @@ def render_carousel(
 
     target = Path(output_dir).expanduser()
     target.mkdir(parents=True, exist_ok=True)
+    if slide_assets is None:
+        slide_assets = {}
+    if not isinstance(slide_assets, dict) or any(
+        isinstance(index, bool) or not isinstance(index, int) or not 1 <= index <= len(draft.slides)
+        or not isinstance(asset, dict) or not asset.get("path")
+        or asset.get("license") not in {"owned", "licensed", "public_domain", "cc0", "cc_by", "cc_by_sa"}
+        or asset.get("rights_confirmed") is not True
+        for index, asset in slide_assets.items()
+    ):
+        raise ValueError("slide_assets must map slide numbers to rights-confirmed registry records")
+
     paths: list[Path] = []
     for index, slide in enumerate(draft.slides, start=1):
         image = _draw_slide(
@@ -186,6 +212,7 @@ def render_carousel(
             theme=theme,
             width=width,
             height=height,
+            slide_asset=slide_assets.get(index),
         )
         path = target / f"slide-{index:02d}.png"
         image.save(path, format="PNG", optimize=True)
@@ -205,6 +232,14 @@ def render_carousel(
                 "file": path.name,
                 "title": draft.slides[index].title,
                 "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                "asset": ({
+                    "id": slide_assets[index + 1].get("id"),
+                    "license": slide_assets[index + 1].get("license"),
+                    "creator": slide_assets[index + 1].get("creator"),
+                    "attribution": slide_assets[index + 1].get("attribution"),
+                    "source_url": slide_assets[index + 1].get("source_url"),
+                    "sha256": slide_assets[index + 1].get("sha256"),
+                } if index + 1 in slide_assets else None),
             }
             for index, path in enumerate(paths)
         ],
@@ -218,5 +253,13 @@ def render_carousel(
     with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
         for path in paths:
             bundle.write(path, arcname=path.name)
+        archived_assets = set()
+        for index, asset in slide_assets.items():
+            source = Path(asset["path"])
+            suffix = source.suffix.lower()
+            asset_name = f"assets/slide-{index:02d}-{asset['id']}{suffix}"
+            if asset_name not in archived_assets:
+                bundle.write(source, arcname=asset_name)
+                archived_assets.add(asset_name)
         bundle.write(manifest_path, arcname=manifest_path.name)
     return CarouselRenderResult(tuple(paths), archive, manifest_path, width, height)

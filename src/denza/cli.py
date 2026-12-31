@@ -22,6 +22,22 @@ def main(argv=None):
     p_run.add_argument("--force", action="store_true")
     p_run.add_argument("--page-id", type=str, default="", help="Use an isolated saved page style profile")
 
+    p_research = sub.add_parser("research", help="Fetch and rank niche research candidates")
+    p_research.add_argument("--topic", default="")
+    p_research.add_argument("--limit", type=int, default=10)
+    p_research.add_argument("--output", default="output/research/latest.json")
+    p_research.add_argument("--competitor-channels", default="", help="Comma-separated public YouTube channel IDs")
+
+    p_reference = sub.add_parser("analyze-reference", help="Analyze an authorized reference video into an original edit brief")
+    p_reference.add_argument("--input", required=True)
+    p_reference.add_argument("--language", default="")
+    p_reference.add_argument("--output", default="output/reference/brief.json")
+
+    p_mux = sub.add_parser("mux-voiceover", help="Synchronize a voiceover audio track with video")
+    p_mux.add_argument("--video", required=True)
+    p_mux.add_argument("--audio", required=True)
+    p_mux.add_argument("--output", required=True)
+
     p_video = sub.add_parser("process-video", help="Process a local long video into review clips")
     p_video.add_argument("--input", required=True)
     p_video.add_argument("--output", default="output/clips")
@@ -83,6 +99,16 @@ def main(argv=None):
     p_carousel.add_argument("--language", choices=["hinglish", "hindi", "english"], default="hinglish")
     p_carousel.add_argument("--theme", choices=["midnight", "paper", "mint"], default="midnight")
     p_carousel.add_argument("--output", type=str, default="output/carousels")
+    p_carousel.add_argument("--asset-map", type=str, default="{}", help="JSON object mapping 1-based slide numbers to registered asset IDs")
+
+    p_asset = sub.add_parser("register-carousel-asset", help="Register an owned or commercially licensed carousel image")
+    p_asset.add_argument("--id", required=True)
+    p_asset.add_argument("--path", required=True, help="Image path relative to the Denza project root")
+    p_asset.add_argument("--license", required=True, choices=["owned", "licensed", "public_domain", "cc0", "cc_by", "cc_by_sa"])
+    p_asset.add_argument("--creator", required=True)
+    p_asset.add_argument("--source-url", default="")
+    p_asset.add_argument("--attribution", default="")
+    p_asset.add_argument("--rights-confirmed", action="store_true", help="Confirm commercial-use rights")
 
     sub.add_parser("listen", help="Process pending Telegram commands/callbacks")
     sub.add_parser("sync", help="Rebuild dashboard JSON data")
@@ -106,6 +132,53 @@ def main(argv=None):
             print("control needs --action and --job-id (or --payload JSON)")
             sys.exit(2)
         print(handle_control(action, job_id))
+    elif args.cmd == "research":
+        from .research import rank_research_candidates
+        from .competitor_research import fetch_youtube_competitor_baselines
+        from .sources import fetch_candidates
+        from .util import load_json, root_dir, save_json
+        root = root_dir()
+        brain = load_json(root / "brain.json", {})
+        state = load_json(root / "data" / "state.json", {})
+        if args.topic:
+            brain["search_query"] = args.topic
+        try:
+            candidates = fetch_candidates(brain, state, limit=30)
+            ranked = rank_research_candidates(candidates, args.topic or brain.get("niche", ""), args.limit)
+        except Exception as exc:
+            print(f"Research failed: {exc}", file=sys.stderr)
+            sys.exit(1)
+        competitor_baselines = fetch_youtube_competitor_baselines(
+            args.competitor_channels, os.environ.get("YOUTUBE_API_KEY", "")
+        ) if args.competitor_channels else []
+        result = {"query": args.topic or brain.get("search_query", ""), "niche": brain.get("niche", ""),
+                  "items": ranked, "source_count": len(candidates),
+                  "competitor_baselines": competitor_baselines,
+                  "competitor_source": "YouTube Data API v3" if competitor_baselines else "not_configured"}
+        target = root / args.output
+        target.parent.mkdir(parents=True, exist_ok=True)
+        save_json(target, result)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.cmd == "analyze-reference":
+        from .reference_analysis import analyze_reference_video
+        from .util import root_dir, save_json
+        try:
+            result = analyze_reference_video(args.input, language=args.language or None)
+        except Exception as exc:
+            print(f"Reference analysis failed: {exc}", file=sys.stderr)
+            sys.exit(1)
+        target = root_dir() / args.output
+        target.parent.mkdir(parents=True, exist_ok=True)
+        save_json(target, result)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.cmd == "mux-voiceover":
+        from .voice_sync import mux_voiceover
+        try:
+            result = mux_voiceover(args.video, args.audio, args.output)
+        except Exception as exc:
+            print(f"Voiceover sync failed: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(json.dumps({"output": str(result), "status": "ready_for_review"}, ensure_ascii=False))
     elif args.cmd == "process-video":
         from .long_video import create_long_video_clips
         try:
@@ -249,6 +322,19 @@ def main(argv=None):
             print(f"Could not validate video job source: {exc}", file=sys.stderr)
             sys.exit(1)
         print(json.dumps({"job_id": record["job_id"], "source_valid": True}, ensure_ascii=False))
+    elif args.cmd == "register-carousel-asset":
+        from .carousel_assets import register_carousel_asset
+        from .util import root_dir
+        try:
+            asset = register_carousel_asset(root_dir(), {
+                "id": args.id, "path": args.path, "license": args.license,
+                "creator": args.creator, "source_url": args.source_url,
+                "attribution": args.attribution, "rights_confirmed": args.rights_confirmed,
+            })
+            print(json.dumps({"registered": True, "asset": asset}, ensure_ascii=False, indent=2))
+        except (ValueError, OSError) as exc:
+            print(f"Carousel asset registration failed: {exc}", file=sys.stderr)
+            sys.exit(2)
     elif args.cmd == "carousel":
         try:
             draft, provider = generate_carousel_draft(args.topic, slide_count=args.slides, language=args.language)
@@ -256,7 +342,22 @@ def main(argv=None):
             if not qc["passed"]:
                 print(json.dumps({"status": "approval_required", "qc": qc, "rendered": False}, ensure_ascii=False, indent=2))
                 sys.exit(3)
-            result = render_carousel(draft, args.output, theme=args.theme)
+            from .carousel_assets import get_carousel_asset
+            from .util import root_dir
+            try:
+                asset_map = json.loads(args.asset_map)
+            except json.JSONDecodeError as exc:
+                raise ValueError("--asset-map must be a JSON object") from exc
+            if not isinstance(asset_map, dict):
+                raise ValueError("--asset-map must be a JSON object")
+            root = root_dir()
+            slide_assets = {}
+            for slide_number, asset_id in asset_map.items():
+                index = int(slide_number)
+                record = get_carousel_asset(root, asset_id)
+                record["path"] = str(root / record["path"])
+                slide_assets[index] = record
+            result = render_carousel(draft, args.output, theme=args.theme, slide_assets=slide_assets)
             print(json.dumps({"status": draft.status, "qc": qc, "provider": provider, "topic": draft.topic,
                               "slides": [str(path) for path in result.slide_paths],
                               "archive": str(result.archive_path), "manifest": str(result.manifest_path),

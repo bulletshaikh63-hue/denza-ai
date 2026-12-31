@@ -33,5 +33,6 @@
   "auto_post_instagram": true,
   "visual_style": "auto",
   "caption_footer": "",
-  "max_videos_per_run": 2
+  "max_videos_per_run": 2,
+  "autopilot_enabled": false
 }
