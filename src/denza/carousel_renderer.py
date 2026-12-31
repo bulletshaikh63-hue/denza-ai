@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import zipfile
+from urllib.parse import urlsplit
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -167,6 +169,66 @@ def _draw_slide(
     return image
 
 
+def _validate_slide_assets(slide_assets: dict, slide_count: int) -> dict[int, dict]:
+    """Validate asset provenance, file identity and safe archive names before rendering."""
+    allowed_licenses = {"owned", "licensed", "public_domain", "cc0", "cc_by", "cc_by_sa"}
+    external_licenses = {"licensed", "public_domain", "cc0", "cc_by", "cc_by_sa"}
+    if not isinstance(slide_assets, dict):
+        raise ValueError("slide_assets must map slide numbers to rights-confirmed registry records")
+
+    validated: dict[int, dict] = {}
+    seen_ids: set[str] = set()
+    for index, asset in slide_assets.items():
+        if (isinstance(index, bool) or not isinstance(index, int)
+                or not 1 <= index <= slide_count or not isinstance(asset, dict)):
+            raise ValueError("slide_assets contains an invalid slide mapping")
+        asset_id = asset.get("id")
+        if not isinstance(asset_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", asset_id):
+            raise ValueError("carousel asset id must use 1 to 80 safe letters, numbers, '_' or '-'")
+        if asset_id in seen_ids:
+            raise ValueError("carousel asset ids must be unique")
+        seen_ids.add(asset_id)
+
+        license_name = asset.get("license")
+        if license_name not in allowed_licenses or asset.get("rights_confirmed") is not True:
+            raise ValueError("carousel assets require an allowed license and explicit rights confirmation")
+        path_value = asset.get("path")
+        if not isinstance(path_value, (str, Path)) or not str(path_value).strip():
+            raise ValueError("carousel asset path is required")
+        source_path = Path(path_value).expanduser()
+        if not source_path.is_file():
+            raise ValueError("Registered carousel asset file is missing.")
+        if source_path.suffix.lower() not in {".png", ".jpg", ".jpeg", ".webp"}:
+            raise ValueError("Carousel assets must be PNG, JPG, JPEG or WebP images")
+
+        creator = asset.get("creator")
+        attribution = asset.get("attribution")
+        if not isinstance(creator, str) or not creator.strip() or len(creator) > 160:
+            raise ValueError("carousel asset creator must be identified")
+        if not isinstance(attribution, str) or not attribution.strip() or len(attribution) > 300:
+            raise ValueError("carousel asset attribution must be provided")
+        source_url = asset.get("source_url", "")
+        if not isinstance(source_url, str) or len(source_url) > 2048:
+            raise ValueError("carousel asset source_url must be text up to 2048 characters")
+        if license_name in external_licenses:
+            parsed = urlsplit(source_url)
+            if (parsed.scheme != "https" or not parsed.hostname or parsed.username
+                    or parsed.password or parsed.fragment):
+                raise ValueError("externally licensed carousel assets require a valid HTTPS source URL")
+        elif source_url:
+            parsed = urlsplit(source_url)
+            if (parsed.scheme != "https" or not parsed.hostname or parsed.username
+                    or parsed.password or parsed.fragment):
+                raise ValueError("carousel asset source_url must be a valid HTTPS URL")
+
+        digest = hashlib.sha256(source_path.read_bytes()).hexdigest()
+        supplied_digest = asset.get("sha256")
+        if supplied_digest and supplied_digest != digest:
+            raise ValueError("carousel asset SHA-256 does not match the registered file")
+        validated[index] = {**asset, "path": str(source_path), "sha256": digest}
+    return validated
+
+
 def render_carousel(
     draft: CarouselDraft,
     output_dir: str | Path,
@@ -193,14 +255,7 @@ def render_carousel(
     target.mkdir(parents=True, exist_ok=True)
     if slide_assets is None:
         slide_assets = {}
-    if not isinstance(slide_assets, dict) or any(
-        isinstance(index, bool) or not isinstance(index, int) or not 1 <= index <= len(draft.slides)
-        or not isinstance(asset, dict) or not asset.get("path")
-        or asset.get("license") not in {"owned", "licensed", "public_domain", "cc0", "cc_by", "cc_by_sa"}
-        or asset.get("rights_confirmed") is not True
-        for index, asset in slide_assets.items()
-    ):
-        raise ValueError("slide_assets must map slide numbers to rights-confirmed registry records")
+    slide_assets = _validate_slide_assets(slide_assets, len(draft.slides))
 
     paths: list[Path] = []
     for index, slide in enumerate(draft.slides, start=1):
