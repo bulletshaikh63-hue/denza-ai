@@ -16,6 +16,7 @@
     target_duration_sec: 38,
     resolution: '720x1280',
     mode: 'approve',
+    autopilot_enabled: false,
     paused: false,
     qc_min_score: 72,
     daily_post_limit: 4,
@@ -634,6 +635,7 @@
     $('b-auto_post_youtube').checked = Boolean(b.auto_post_youtube);
     $('b-youtube_privacy').value = b.youtube_privacy || 'private';
     $('b-auto_post_instagram').checked = Boolean(b.auto_post_instagram);
+    $('b-autopilot_enabled').checked = Boolean(b.autopilot_enabled);
     $('b-team_mode_enabled').checked = Boolean(b.team_mode_enabled);
     $('b-paused').checked = Boolean(b.paused);
     state.bannedList = Array.isArray(b.banned_words) ? b.banned_words.slice() : [];
@@ -705,6 +707,7 @@
       auto_post_youtube: $('b-auto_post_youtube').checked,
       youtube_privacy: $('b-youtube_privacy').value,
       auto_post_instagram: $('b-auto_post_instagram').checked,
+      autopilot_enabled: $('b-autopilot_enabled').checked,
       team_mode_enabled: $('b-team_mode_enabled').checked,
       paused: $('b-paused').checked,
     });
