@@ -62,12 +62,26 @@ def load_calendar(root: str | Path) -> list[dict]:
     return [validate_entry(item) for item in entries if isinstance(item, dict)]
 
 
-def save_calendar(root: str | Path, entries: list[dict]) -> list[dict]:
+def _persist_calendar(root: str | Path, entries: list[dict],
+                      audit_events: list[dict] | None = None) -> list[dict]:
     validated = [validate_entry(item) for item in entries]
     if len({item["id"] for item in validated}) != len(validated):
         raise ScheduleError("Schedule IDs must be unique.")
-    save_json(calendar_path(root), {"entries": validated})
+    path = calendar_path(root)
+    existing = load_json(path, {"entries": []})
+    payload = dict(existing) if isinstance(existing, dict) else {}
+    payload["entries"] = validated
+    if audit_events:
+        audit = payload.get("audit", [])
+        if not isinstance(audit, list):
+            audit = []
+        payload["audit"] = (audit + audit_events)[-500:]
+    save_json(path, payload)
     return validated
+
+
+def save_calendar(root: str | Path, entries: list[dict]) -> list[dict]:
+    return _persist_calendar(root, entries)
 
 
 def add_calendar_entry(root: str | Path, entry: dict) -> list[dict]:
@@ -100,5 +114,13 @@ def move_due_entries_to_review(root: str | Path, now: datetime | None = None) ->
             item["review_ready_at"] = current.isoformat()
             changed.append(item)
     if changed:
-        save_calendar(root, entries)
+        audit_events = [{
+            "action": "due_for_review",
+            "entry_id": item["id"],
+            "page_id": item["page_id"],
+            "platform": item["platform"],
+            "timestamp": current.isoformat(),
+            "actor": "calendar-monitor",
+        } for item in changed]
+        _persist_calendar(root, entries, audit_events)
     return changed
