@@ -60,6 +60,12 @@ class AnalyticsTests(unittest.TestCase):
         with self.assertRaisesRegex(AnalyticsError, "headers"):
             import_metrics_csv(csv_text)
 
+    def test_rejects_future_import_timestamps(self):
+        base = {"account_id": "a", "content_id": "1", "platform": "youtube",
+                "posted_at": "2026-12-20", "views": 10}
+        with self.assertRaisesRegex(AnalyticsError, "cannot be in the future"):
+            build_import_provenance([base], imported_at="2999-01-01T00:00:00+00:00")
+
     def test_rejects_non_text_identity_and_import_timestamps(self):
         base = {"account_id": "a", "content_id": "1", "platform": "youtube",
                 "posted_at": "2026-12-20", "views": 10}
