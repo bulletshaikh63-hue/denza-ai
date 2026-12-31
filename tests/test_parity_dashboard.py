@@ -33,7 +33,7 @@ class ParityDashboardTests(unittest.TestCase):
         self.assertIn("data/pages/' + pageId + '/style.json", js)
         self.assertIn("preferred_hooks: lines('pp-preferred-hooks')", js)
         self.assertIn('id="pp-preferred-hooks"', html)
-        self.assertIn("No profile is changed automatically", html)
+        self.assertIn("No profile is changed automatically", js)
 
     def test_calendar_is_approval_gated(self):
         js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
