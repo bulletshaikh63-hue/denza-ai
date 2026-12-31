@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: denza-calendar-review
+  group: denza-pipeline
   cancel-in-progress: false
 
 jobs:
@@ -34,5 +34,6 @@ jobs:
           git add data/calendar.json
           if ! git diff --cached --quiet; then
             git commit -m "denza: surface due calendar items for review"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
             git push
           fi
