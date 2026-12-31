@@ -21,6 +21,56 @@ class CompetitorResearchTests(unittest.TestCase):
         with self.assertRaises(CompetitorResearchError):
             fetch_youtube_competitor_baselines(CHANNEL, "")
 
+    def test_max_results_requires_a_bounded_integer(self):
+        for value in (True, 3.5, "25", 2, 51):
+            with self.subTest(max_results=value), self.assertRaises(CompetitorResearchError):
+                fetch_youtube_competitor_baselines(CHANNEL, "test-key", max_results=value)
+
+    def test_duplicate_video_ids_are_deduplicated_before_statistics_request(self):
+        channel = Mock()
+        channel.raise_for_status.return_value = None
+        channel.json.return_value = {"items": []}
+        search = Mock()
+        search.raise_for_status.return_value = None
+        search.json.return_value = {"items": [
+            {"id": {"videoId": "abcdefghijk"}},
+            {"id": {"videoId": "abcdefghijk"}},
+            {"id": {"videoId": "lmnopqrstuv"}},
+            {"id": {"videoId": "wxyz1234567"}},
+        ]}
+        videos = Mock()
+        videos.raise_for_status.return_value = None
+        videos.json.return_value = {"items": []}
+        session = Mock()
+        session.get.side_effect = [channel, search, videos]
+        fetch_youtube_competitor_baselines(CHANNEL, "test-key", session=session)
+        requested_ids = session.get.call_args_list[2].kwargs["params"]["id"].split(",")
+        self.assertEqual(requested_ids, ["abcdefghijk", "lmnopqrstuv", "wxyz1234567"])
+
+    def test_negative_public_metrics_are_not_used_in_baselines(self):
+        channel = Mock()
+        channel.raise_for_status.return_value = None
+        channel.json.return_value = {"items": []}
+        search = Mock()
+        search.raise_for_status.return_value = None
+        search.json.return_value = {"items": [
+            {"id": {"videoId": "abcdefghijk"}},
+            {"id": {"videoId": "lmnopqrstuv"}},
+            {"id": {"videoId": "wxyz1234567"}},
+        ]}
+        videos = Mock()
+        videos.raise_for_status.return_value = None
+        videos.json.return_value = {"items": [
+            {"id": "abcdefghijk", "snippet": {}, "statistics": {"viewCount": "100", "likeCount": "10", "commentCount": "2"}},
+            {"id": "lmnopqrstuv", "snippet": {}, "statistics": {"viewCount": "-5", "likeCount": "1", "commentCount": "1"}},
+            {"id": "wxyz1234567", "snippet": {}, "statistics": {"viewCount": "200", "likeCount": "20", "commentCount": "4"}},
+        ]}
+        session = Mock()
+        session.get.side_effect = [channel, search, videos]
+        result = fetch_youtube_competitor_baselines(CHANNEL, "test-key", session=session)
+        self.assertEqual(result[0]["sample_count"], 2)
+        self.assertEqual(result[0]["median_views"], 150)
+
     def test_uses_public_video_statistics_and_median_baseline(self):
         channel = Mock()
         channel.raise_for_status.return_value = None
