@@ -133,7 +133,7 @@ def main(argv=None):
             sys.exit(2)
         print(handle_control(action, job_id))
     elif args.cmd == "research":
-        from .research import rank_research_candidates
+        from .research import attach_competitor_signals, rank_research_candidates
         from .competitor_research import fetch_youtube_competitor_baselines
         from .sources import fetch_candidates
         from .util import load_json, root_dir, save_json
@@ -151,10 +151,12 @@ def main(argv=None):
         competitor_baselines = fetch_youtube_competitor_baselines(
             args.competitor_channels, os.environ.get("YOUTUBE_API_KEY", "")
         ) if args.competitor_channels else []
+        ranked = attach_competitor_signals(ranked, competitor_baselines)
         result = {"query": args.topic or brain.get("search_query", ""), "niche": brain.get("niche", ""),
                   "items": ranked, "source_count": len(candidates),
                   "competitor_baselines": competitor_baselines,
-                  "competitor_source": "YouTube Data API v3" if competitor_baselines else "not_configured"}
+                  "competitor_source": "YouTube Data API v3" if competitor_baselines else "not_configured",
+                  "trend_signal_note": "Competitor matches are directional public-video evidence, not a prediction of reach."}
         target = root / args.output
         target.parent.mkdir(parents=True, exist_ok=True)
         save_json(target, result)
