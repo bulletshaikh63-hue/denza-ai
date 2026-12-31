@@ -12,7 +12,7 @@ This is an independent Denza implementation of comparable creator-workflow capab
 | 4 | Reference-Reel analysis/recreation | Authorized release-asset analysis, transcript/structure report and fresh recreation guidance | Partial. It deliberately does not copy dialogue, exact edits, music or visuals; real media acceptance remains. |
 | 5 | Livestream/VOD highlight clips | Secure long-video worker, allowlisted HLS capture, incremental processing, checkpoints and resumable review artifacts | Partial. Real authorized stream test and artifact restore acceptance remain. |
 | 6 | Topic-to-carousel | Provider-backed original slide copy, QC, PNG/ZIP renderer and approval-gated workflow | Partial. Licensed/owned photo sourcing and final dashboard preview remain. |
-| 7 | Persistent per-page brand/style memory | Isolated page profiles with brand voice, audience, captions, framing and style presets | Partial. Feedback-driven style learning is not yet automatic. |
+| 7 | Persistent per-page brand/style memory | Isolated page profiles with brand voice, audience, captions, framing and style presets | Partial. Explicit human-approved feedback application is implemented with page/evidence validation; automatic suggestion generation remains pending. |
 | 8 | AI scripting/planning in configured page voice | Page profile is overlaid into Brain before script/team generation; five agents and two judges remain approval-gated | Implemented backend. Manual multi-page acceptance remains. |
 | 9 | Semantic highlight detection/ranking | Optional Gemini/Grok/Groq semantic scoring with transparent transcript heuristic fallback and per-clip reason | Partial. Semantic provider scoring requires configured provider keys; manual editorial acceptance remains. |
 | 10 | Unified approval board, calendar and audit trail | Existing approval/reject/regenerate board plus page/platform calendar entries and visible audit events for draft/approved slot creation; scheduling requires human approval | Partial. Audit JSON is repository-editable, not tamper-proof; calendar is a planning record and no background scheduler is claimed. |
@@ -38,7 +38,7 @@ The mobile dashboard now exposes Research, Video Lab, Calendar and Analytics alo
 - Full Python unit suite: 128 tests passed in the recorded CI run.
 - Python compile check: passed.
 - Dashboard JavaScript syntax check: passed.
-- Android APK build: run separately; status must be checked before merge.
+- Android APK build: passed for corrected commit `62d1f8e8cd95df5ad7ab5d5f6be0a8559cc3092f` (GitHub Actions run `52937617619`).
 - Manual acceptance of real social accounts, licensed assets, live streams and OAuth permissions has not been performed.
 
 ## Remaining work
