@@ -75,3 +75,26 @@ Local run par MP4 `output/<job_id>/reel.mp4` mein save hoti hai aur dashboard ke
 - `docs/` — GitHub Pages dashboard (`index.html`, `styles.css`, `app.js`), icons, sample reel
 - `scripts/github_uploader.py` — Zero-dependency GitHub repo creator/uploader for Android Termux
 - `tests/` — Unit tests (`python3 -m unittest discover -s tests`)
+
+
+## Katran-style production workspace
+
+The mobile workspace uses **Board, Brain, Create, Carousel and DM** navigation; the setup-guide tab has been removed from the app.
+
+- **Board:** review the reel queue and approval status.
+- **Brain:** configure niche, brand voice, rules and optional five-agent/two-judge review.
+- **Create:** launch the existing research-to-reel cloud pipeline.
+- **Carousel:** start a cloud carousel run and retrieve PNG/ZIP exports from the GitHub Actions artifact.
+- **DM:** prepare local link-message drafts for manual review; this dashboard does not send messages.
+
+### AI team mode
+
+Enable `team_mode_enabled` in Brain. Scout, Strategist, Creator, Editor and Publisher make role-specific calls through the configured Gemini/Groq provider chain. Sentinel and Oracle must approve. The pipeline always retains a human approval gate; it never publishes automatically from the team workflow.
+
+### Carousel Studio
+
+Use the dashboard Carousel tab or run:
+
+    python -m denza.cli carousel --topic "Your topic" --slides 6 --language hinglish --theme midnight
+
+Exports are generated as local 1080×1350 PNG slides, a ZIP and a manifest. The current design renderer is typography-led; automatic licensed-photo sourcing is not yet implemented.

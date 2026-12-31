@@ -58,10 +58,11 @@
     <div class="layout">
       <div class="main-col">
         <nav class="top-tabs" aria-label="Primary views">
-          <button type="button" class="tab-btn active" data-tab="studio">Studio</button>
+          <button type="button" class="tab-btn active" data-tab="studio">Board</button>
           <button type="button" class="tab-btn" data-tab="brain">Brain</button>
-          <button type="button" class="tab-btn" data-tab="run">New Run</button>
-          <button type="button" class="tab-btn" data-tab="guide">Setup Guide</button>
+          <button type="button" class="tab-btn" data-tab="run">Create</button>
+          <button type="button" class="tab-btn" data-tab="carousel">Carousel</button>
+          <button type="button" class="tab-btn" data-tab="dm">DM Drafts</button>
         </nav>
 
         <!-- STUDIO VIEW -->
@@ -265,6 +266,13 @@
               </label>
               <label class="switch-row">
                 <span>
+                  <strong>Enable AI Team (5 agents + 2 judges)</strong>
+                  <small>Separate role-based Gemini/Groq calls. Both judges must approve; human approval remains mandatory.</small>
+                </span>
+                <input type="checkbox" id="b-team_mode_enabled" class="switch" />
+              </label>
+              <label class="switch-row">
+                <span>
                   <strong>Pause Autopilot</strong>
                   <small>Pause on rakhte hi scheduled runs video generate nahi karenge.</small>
                 </span>
@@ -332,138 +340,72 @@
           </div>
         </section>
 
-        <!-- GUIDE VIEW -->
-        <section class="view" id="view-guide" aria-labelledby="guide-heading">
+        <!-- CAROUSEL STUDIO VIEW -->
+        <section class="view" id="view-carousel" aria-labelledby="carousel-heading">
           <div class="section-head">
             <div>
-              <h2 id="guide-heading" class="page-title">Phone Setup Guide</h2>
-              <p class="page-sub">Sirf Android/iPhone browser se poora autopilot live karne ke steps.</p>
+              <h2 id="carousel-heading" class="page-title">Carousel Studio</h2>
+              <p class="page-sub">Topic se branded 1080×1350 carousel drafts, PNG slides aur ZIP export.</p>
             </div>
           </div>
-
-          <div class="guide-stack">
-            <div class="head-actions">
-              <a class="btn btn-primary btn-sm" href="Denza-Phone-Setup-Guide.pdf" target="_blank" rel="noopener">
-                <svg class="ico"><use href="#i-book"></use></svg><span>Download Full Setup Guide (PDF)</span>
-              </a>
+          <form id="carousel-form" class="panel form-panel" novalidate>
+            <label class="field">
+              <span>Carousel topic</span>
+              <input type="text" id="carousel-topic" class="input" maxlength="200" required placeholder="e.g. 5 AI tools for students" />
+            </label>
+            <div class="form-grid-2">
+              <label class="field">
+                <span>Slides</span>
+                <select id="carousel-slides" class="input">
+                  <option value="4">4 slides</option><option value="5">5 slides</option><option value="6" selected>6 slides</option><option value="7">7 slides</option><option value="8">8 slides</option><option value="9">9 slides</option><option value="10">10 slides</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Language</span>
+                <select id="carousel-language" class="input">
+                  <option value="hinglish">Hinglish</option><option value="hindi">Hindi</option><option value="english">English</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Visual theme</span>
+                <select id="carousel-theme" class="input">
+                  <option value="midnight">Midnight</option><option value="paper">Paper</option><option value="mint">Mint</option>
+                </select>
+              </label>
             </div>
-            <article class="guide-block">
-              <h3 class="block-title">1. GitHub Secrets daalo (sabse zaroori)</h3>
-              <p>API keys kabhi code mein nahi likhi jaati. Yeh sirf encrypted GitHub Secrets mein jaati hain.</p>
-              <div class="secret-links">
-                <a class="btn btn-ghost btn-sm" id="link-secrets" href="https://github.com" target="_blank" rel="noopener">
-                  <svg class="ico"><use href="#i-external"></use></svg><span>Open GitHub Secrets page</span>
-                </a>
-                <a class="btn btn-ghost btn-sm" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">
-                  <svg class="ico"><use href="#i-external"></use></svg><span>Get free Gemini API key</span>
-                </a>
-                <a class="btn btn-ghost btn-sm" href="https://t.me/BotFather" target="_blank" rel="noopener">
-                  <svg class="ico"><use href="#i-external"></use></svg><span>Telegram BotFather</span>
-                </a>
-              </div>
-              <ul class="clean-list">
-                <li><code>GEMINI_API_KEY</code> — Google AI Studio se free (ya <code>GROQ_API_KEY</code> GroqConsole se free).</li>
-                <li><code>TELEGRAM_BOT_TOKEN</code> — Telegram mein <strong>@BotFather</strong> kholo → <code>/newbot</code> bhejo → token copy karo.</li>
-                <li><code>TELEGRAM_CHAT_ID</code> — Telegram mein <strong>@userinfobot</strong> ko <code>/start</code> bhejo → woh tumhara numeric Id dega.</li>
-                <li><strong>Zaroori:</strong> Apne bot ko Telegram par <code>/start</code> karke start karna mat bhoolna — warna bot message nahi bhej sakta.</li>
-                <li><code>PEXELS_API_KEY</code> (optional free) — real stock video clips ke liye; bina iske clean graphic cards render hote hain.</li>
-              </ul>
-            </article>
-
-            <article class="guide-block">
-              <h3 class="block-title">2. Actions enable karo aur pehli reel chalao</h3>
-              <ol class="num-list">
-                <li>GitHub repo ka <strong>Actions</strong> tab kholo → agar banner aaye “Workflows aren’t being run” toh <strong>I understand my workflows, go ahead and enable them</strong> click karo.</li>
-                <li>Left side mein <strong>Denza Autopilot</strong> select karo → right side <strong>Run workflow</strong> dropdown → <strong>Run workflow</strong> green button.</li>
-                <li>5–8 minute mein rendered reel tumhare Telegram par aa jayegi QC score ke saath.</li>
-              </ol>
-              <a class="btn btn-primary btn-sm" id="link-actions" href="https://github.com" target="_blank" rel="noopener">
-                <svg class="ico"><use href="#i-zap"></use></svg><span>Open GitHub Actions tab</span>
-              </a>
-            </article>
-
-            <article class="guide-block">
-              <h3 class="block-title">3. GitHub Pages (yeh dashboard live karne ke liye)</h3>
-              <p>Settings → Pages → <strong>Build and deployment</strong> → Source: <strong>Deploy from a branch</strong> → Branch: <strong>main</strong>, folder: <strong>/docs</strong> → Save. 1–3 minute mein yeh dashboard tumhare <code>&lt;username&gt;.github.io/&lt;repo&gt;</code> address par khulega.</p>
-              <a class="btn btn-ghost btn-sm" id="link-pages" href="https://github.com" target="_blank" rel="noopener">
-                <svg class="ico"><use href="#i-external"></use></svg><span>Open Pages settings</span>
-              </a>
-            </article>
-
-            <article class="guide-block">
-              <h3 class="block-title">4. Telegram se remote control</h3>
-              <div class="cmd-list">
-                <div class="cmd-row"><code>/status</code><button type="button" class="copy-btn" data-copy="/status">Copy</button></div>
-                <div class="cmd-row"><code>/generate</code><button type="button" class="copy-btn" data-copy="/generate">Copy</button></div>
-                <div class="cmd-row"><code>/generate Your topic here</code><button type="button" class="copy-btn" data-copy="/generate Your topic here">Copy</button></div>
-                <div class="cmd-row"><code>/niche AI news in India</code><button type="button" class="copy-btn" data-copy="/niche AI news in India">Copy</button></div>
-                <div class="cmd-row"><code>/mode auto</code><button type="button" class="copy-btn" data-copy="/mode auto">Copy</button></div>
-                <div class="cmd-row"><code>/pause</code><button type="button" class="copy-btn" data-copy="/pause">Copy</button></div>
-              </div>
-              <p class="hint-text">Text commands har 10 min ke listener workflow mein process hote hain. Instant result chahiye toh “Instant Approve / Reject Panel” link se yeh dashboard kholo.</p>
-            </article>
-
-            <article class="guide-block">
-              <h3 class="block-title">5. Honest limits (taaki page safe rahe)</h3>
-              <ul class="clean-list">
-                <li><strong>₹0/month</strong> possible hai free Gemini tier + Edge-TTS + GitHub Actions se. Practical safe speed: <strong>2–5 reels/day per account</strong>.</li>
-                <li>GitHub free scheduled cron mein kabhi 5–20 min delay ho sakta hai. Bina kisi activity ke 60 din baad GitHub schedule disable karta hai — Dashboard se ek manual Run schedule ko dobara active kar deta hai.</li>
-                <li>Auto-post ke liye default repo <strong>Public</strong> rakhna hota hai taaki Instagram Graph API release MP4 URL fetch kar sake. Secrets repo mein nahi, GitHub Secrets mein hote hain.</li>
-              </ul>
-            </article>
+            <button type="submit" class="btn btn-primary btn-lg" id="carousel-submit-btn">
+              <svg class="ico"><use href="#i-zap"></use></svg><span>Generate Carousel</span>
+            </button>
+            <p class="form-feedback" id="carousel-feedback" role="status"></p>
+          </form>
+          <div class="panel">
+            <h3 class="block-title">Export workflow</h3>
+            <p class="job-meta">Denza cloud par copy generate, quality-check aur PNG/ZIP render hoga. Export GitHub Actions artifact mein milega. Har slide ko publish se pehle review karna zaroori hai.</p>
+            <div id="carousel-runs-list" class="runs-list"></div>
           </div>
         </section>
-      </div>
 
-      <!-- STICKY SIDEBAR (reference asymmetric layout) -->
-      <aside class="sidebar" aria-label="Brain and status summary">
-        <div class="side-card brain-summary-card">
-          <div class="side-card-head">
-            <span class="side-kicker">CONTROL BRAIN</span>
-            <span class="free-tag">₹0/mo</span>
-          </div>
-          <div class="brain-niche" id="side-niche">AI tools and practical tech news</div>
-          <ul class="meta-list">
-            <li><span>Language</span><strong id="side-lang">Hinglish</strong></li>
-            <li><span>Mode</span><strong id="side-mode">Approve-first</strong></li>
-            <li><span>Voice</span><strong id="side-voice" class="mono-sm">en-IN-NeerjaNeural</strong></li>
-            <li><span>Target length</span><strong id="side-dur">38s</strong></li>
-          </ul>
-          <div class="side-cta-stack">
-            <button type="button" class="btn btn-primary btn-block" id="side-run-btn">
-              <svg class="ico"><use href="#i-zap"></use></svg><span>Generate Now</span>
-            </button>
-            <button type="button" class="btn btn-ghost btn-block" id="side-edit-brain">
-              <svg class="ico"><use href="#i-brain"></use></svg><span>Edit Brain Rules</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="side-card checklist-card">
-          <div class="side-card-head">
-            <span class="side-kicker">SETUP STATUS</span>
-          </div>
-          <ul class="check-list" id="setup-checklist">
-            <li id="chk-repo"><span class="check-dot"></span><span>GitHub repo connected</span></li>
-            <li id="chk-token"><span class="check-dot"></span><span>Dashboard API token saved</span></li>
-            <li id="chk-live"><span class="check-dot"></span><span>Live repo verified</span></li>
-          </ul>
-          <button type="button" class="btn btn-ghost btn-block" id="side-connect-btn">
-            <svg class="ico"><use href="#i-settings"></use></svg><span>Connect GitHub</span>
-          </button>
-          <p class="privacy-note">Token sirf is phone ke browser localStorage mein rehta hai. Kisi third-party server par nahi jaata.</p>
-        </div>
-      </aside>
-    </div>
-  </main>
-
-  <!-- Mobile bottom navigation -->
-  <nav class="bottom-nav" aria-label="Mobile navigation">
-    <button type="button" class="bnav-btn active" data-tab="studio"><svg class="ico"><use href="#i-grid"></use></svg><span>Studio</span></button>
-    <button type="button" class="bnav-btn" data-tab="brain"><svg class="ico"><use href="#i-brain"></use></svg><span>Brain</span></button>
-    <button type="button" class="bnav-btn" data-tab="run"><svg class="ico"><use href="#i-zap"></use></svg><span>Run</span></button>
-    <button type="button" class="bnav-btn" data-tab="guide"><svg class="ico"><use href="#i-book"></use></svg><span>Guide</span></button>
-  </nav>
+        <!-- APPROVAL-ONLY DM DRAFT VIEW -->
+        <section class="view" id="view-dm" aria-labelledby="dm-heading">
+          <div class="section-head"><div><h2 id="dm-heading" class="page-title">Instagram DM Drafts</h2><p class="page-sub">Create and review link messages locally. This dashboard does not send DMs.</p></div></div>
+          <article class="panel dm-draft-panel">
+            <span class="hero-kicker">LOCAL DRAFT · NOT SENT</span>
+            <h3 class="block-title">Create a link message</h3>
+            <p class="job-meta">Account and recipient details are labels only. This form does not verify Instagram connection or messaging permissions. Contact only recipients you are authorized to message and follow Meta's rules.</p>
+            <form id="dm-draft-form" class="dm-draft-form">
+              <label class="field"><span>Account label</span><input id="dm-account" class="input" maxlength="120" required placeholder="My Instagram account"></label>
+              <label class="field"><span>Recipient reference</span><input id="dm-recipient" class="input" maxlength="200" required placeholder="Authorized recipient reference"></label>
+              <label class="field"><span>Message</span><textarea id="dm-message" class="input" rows="4" maxlength="2000" required placeholder="Write a relevant message…"></textarea></label>
+              <label class="field"><span>HTTPS link</span><input id="dm-link" class="input" type="url" maxlength="2048" required placeholder="https://example.com/resource"></label>
+              <div class="form-actions"><button type="submit" class="btn btn-primary">Create draft</button><button type="reset" class="btn btn-ghost">Clear</button></div>
+              <p id="dm-feedback" class="form-feedback" role="status" aria-live="polite"></p>
+            </form>
+            <section id="dm-preview" class="dm-preview" hidden aria-live="polite">
+              <h3 class="block-title">Review draft</h3><p id="dm-preview-meta" class="job-meta"></p><pre id="dm-preview-text" class="dm-preview-text"></pre>
+              <div class="form-actions"><button type="button" id="dm-copy-btn" class="btn btn-ghost">Copy message</button><span class="pill pill-review">Not sent · Approval required</span></div>
+            </section>
+          </article>
+        </section>
 
   <!-- Settings Modal -->
   <div class="modal-backdrop" id="settings-modal" hidden>

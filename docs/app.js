@@ -25,101 +25,8 @@
     auto_post_youtube: false,
     youtube_privacy: 'private',
     auto_post_instagram: false,
+    team_mode_enabled: false,
   };
-
-  const SAMPLE_JOB = {
-  "id": "denza-sample-01",
-  "is_sample": true,
-  "status": "awaiting_approval",
-  "created_at": "2026-12-24T14:30:00Z",
-  "duration_sec": 42.18,
-  "resolution": "720x1280",
-  "video_url": "assets/sample.mp4",
-  "thumbnail": "assets/sample-cover.jpg",
-  "llm_provider": "demo",
-  "script": {
-    "topic": "UK-India AI partnership update",
-    "headline": "4 UK AI firms partner with India",
-    "hook": "AI world mein ek fresh international deal aayi hai — creators ko kya fayda?",
-    "scenes": [
-      {
-        "narration": "AI world mein ek fresh international deal aayi hai — creators ko kya fayda?",
-        "visual_query": "ai technology abstract",
-        "on_screen": "AI DEAL NEWS"
-      },
-      {
-        "narration": "UK AI Minister ke announcement ke mutabik, chaar British AI companies ne Indian developers ke saath naye partnerships announce kiye hain.",
-        "visual_query": "developers teamwork technology",
-        "on_screen": "4 AI PARTNERSHIPS"
-      },
-      {
-        "narration": "Aise collaborations ka matlab hota hai local developers ko global AI tools aur research tak aur tezi se access mil sakta hai.",
-        "visual_query": "coding laptop screen",
-        "on_screen": "WHAT IT MEANS"
-      },
-      {
-        "narration": "Lekin yaad raho, partnership ka announcement aur ready product mein farq hota hai — real tools ka launch kab hoga woh official update se hi pata chalega.",
-        "visual_query": "tech keynote stage",
-        "on_screen": "KEEP IT REAL"
-      },
-      {
-        "narration": "Aisi honest AI updates aur tools ki jaankari ke liye follow karo aur yeh reel save kar lo.",
-        "visual_query": "smartphone social media",
-        "on_screen": "SAVE & FOLLOW"
-      }
-    ],
-    "caption": "UK ke AI Minister ke announcement ke aadhar par 4 British AI firms aur Indian developers ke partnerships ki quick Hinglish breakdown. Official launch updates ke liye primary sources follow karo.",
-    "hashtags": [
-      "ai",
-      "ainews",
-      "tech",
-      "creators",
-      "hinglish"
-    ],
-    "sources": [
-      "https://news.google.com/"
-    ]
-  },
-  "qc": {
-    "score": 100,
-    "passed": true,
-    "critical": false,
-    "estimated_seconds": 41.6,
-    "word_count": 102,
-    "checks": [
-      {
-        "name": "Hook strength & length",
-        "passed": true,
-        "detail": "14 words — scroll-stopping window mein hai"
-      },
-      {
-        "name": "Scene pacing structure",
-        "passed": true,
-        "detail": "5 scenes — fast visual switching"
-      },
-      {
-        "name": "Duration fit",
-        "passed": true,
-        "detail": "Est. 41.6s (target ~38s)"
-      },
-      {
-        "name": "Policy & false-claim filter",
-        "passed": true,
-        "detail": "Koi banned phrase ya guarantee claim nahi"
-      },
-      {
-        "name": "Originality / anti-repeat",
-        "passed": true,
-        "detail": "Recent posts se distinct hook"
-      },
-      {
-        "name": "Source grounding",
-        "passed": true,
-        "detail": "1 source link attached"
-      }
-    ]
-  }
-};
 
   const state = {
     tab: 'studio',
@@ -500,9 +407,7 @@
   }
 
   function getDisplayJobs() {
-    const all = state.jobs.slice();
-    if (!state.ui.hideSample) all.push(SAMPLE_JOB);
-    return all;
+    return state.jobs.slice();
   }
 
   function renderInsights(jobs) {
@@ -531,15 +436,15 @@
     renderInsights(state.jobs);
     const jobs = getDisplayJobs();
     const realJobs = state.jobs;
-    $('stat-total').textContent = realJobs.length || (state.ui.hideSample ? '0' : '1 (sample)');
+    $('stat-total').textContent = String(realJobs.length);
     $('stat-review').textContent = realJobs.filter(function (j) { return j.status === 'awaiting_approval'; }).length;
     $('stat-done').textContent = realJobs.filter(function (j) { return j.status === 'approved' || j.status === 'posted'; }).length;
     const scores = realJobs.map(function (j) { return j.qc && j.qc.score; }).filter(function (n) { return typeof n === 'number'; });
-    $('stat-qc').textContent = scores.length ? Math.round(scores.reduce(function (a, b) { return a + b; }, 0) / scores.length) : (state.ui.hideSample ? '—' : '100*');
+    $('stat-qc').textContent = scores.length ? Math.round(scores.reduce(function (a, b) { return a + b; }, 0) / scores.length) : '—';
 
-    const synLabel = state.jobsUpdatedAt ? ('Last sync: ' + formatDate(state.jobsUpdatedAt)) : 'Sample preview active — live runs ka data yahan aayega.';
+    const synLabel = state.jobsUpdatedAt ? ('Last sync: ' + formatDate(state.jobsUpdatedAt)) : 'No live sync yet — connect repository and run Denza.';
     $('sync-time-label').textContent = synLabel;
-    $('sample-banner').hidden = state.ui.hideSample;
+    $('sample-banner').hidden = true;
 
     const filtered = jobs.filter(function (j) {
       if (state.filter === 'review' && j.status !== 'awaiting_approval') return false;
@@ -564,12 +469,12 @@
       const sc = j.script || {};
       const qc = j.qc || { score: 0, checks: [] };
       const qcClass = qc.score >= 80 ? 'pill-posted' : (qc.score >= 65 ? 'pill-review' : 'pill-rejected');
-      const thumb = j.thumbnail || 'assets/sample-cover.jpg';
+      const thumb = j.thumbnail || '';
       const dur = j.duration_sec ? Math.round(j.duration_sec) + 's' : '';
       const checksHtml = (qc.checks || []).map(function (c) {
         return '<li class="' + (c.passed ? 'ok' : 'bad') + '"><strong>' + esc(c.name) + ':</strong> ' + esc(c.detail) + '</li>';
       }).join('');
-      const canApprove = j.status === 'awaiting_approval' || j.status === 'approved' || j.is_sample;
+      const canApprove = j.status === 'awaiting_approval' || j.status === 'approved';
       return '<article class="job-card" data-jobcard="' + esc(j.id) + '">' +
         '<button type="button" class="job-thumb-btn" data-play="' + esc(j.id) + '" aria-label="Watch reel preview: ' + esc(sc.headline || sc.topic || '') + '">' +
           (thumb ? '<img src="' + esc(thumb) + '" alt="Reel cover" loading="lazy" onerror="this.style.display=\'none\'" />' : '') +
@@ -577,7 +482,7 @@
         '</button>' +
         '<div class="job-info">' +
           '<div class="badge-row">' +
-            '<span class="pill ' + pillClass(j.status) + '">' + esc(j.is_sample ? 'Sample Preview' : statusLabel(j.status)) + '</span>' +
+            '<span class="pill ' + pillClass(j.status) + '">' + esc(statusLabel(j.status)) + '</span>' +
             '<span class="pill ' + qcClass + '">QC ' + esc(qc.score) + '/100</span>' +
             (dur ? '<span class="job-meta">' + esc(dur) + '</span>' : '') +
           '</div>' +
@@ -608,16 +513,10 @@
   });
   $('job-search').addEventListener('input', function (e) { state.search = e.target.value || ''; renderJobs(); });
   $('hide-sample-btn').addEventListener('click', function () {
-    state.ui.hideSample = true;
-    saveLS(LS_UI, state.ui);
-    renderJobs();
-    toast('Sample card hide ho gaya.', 'Show again', function () {
-      state.ui.hideSample = false; saveLS(LS_UI, state.ui); renderJobs();
-    });
+    $('sample-banner').hidden = true;
   });
 
   function findJob(id) {
-    if (id === SAMPLE_JOB.id) return SAMPLE_JOB;
     return state.jobs.find(function (j) { return j.id === id; });
   }
 
@@ -725,6 +624,7 @@
     $('b-auto_post_youtube').checked = Boolean(b.auto_post_youtube);
     $('b-youtube_privacy').value = b.youtube_privacy || 'private';
     $('b-auto_post_instagram').checked = Boolean(b.auto_post_instagram);
+    $('b-team_mode_enabled').checked = Boolean(b.team_mode_enabled);
     $('b-paused').checked = Boolean(b.paused);
     state.bannedList = Array.isArray(b.banned_words) ? b.banned_words.slice() : [];
     renderBannedChips();
@@ -795,6 +695,7 @@
       auto_post_youtube: $('b-auto_post_youtube').checked,
       youtube_privacy: $('b-youtube_privacy').value,
       auto_post_instagram: $('b-auto_post_instagram').checked,
+      team_mode_enabled: $('b-team_mode_enabled').checked,
       paused: $('b-paused').checked,
     });
     return { brain: merged };
@@ -872,6 +773,54 @@
     }
   });
 
+  $('carousel-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const topic = $('carousel-topic').value.trim();
+    if (topic.length < 3) { setFeedback('carousel-feedback', 'Topic kam se kam 3 characters ka hona chahiye.', 'err'); return; }
+    if (!state.settings.token || !state.settings.repo) {
+      requireConnection('Carousel cloud workflow start karne ke liye GitHub connection chahiye.');
+      return;
+    }
+    const btn = $('carousel-submit-btn');
+    btn.disabled = true;
+    btn.classList.add('spin');
+    setFeedback('carousel-feedback', 'Carousel workflow start ho raha hai…', '');
+    try {
+      await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/carousel.yml/dispatches', {
+        method: 'POST',
+        body: { ref: state.settings.branch || 'main', inputs: {
+          topic: topic,
+          slides: $('carousel-slides').value,
+          language: $('carousel-language').value,
+          theme: $('carousel-theme').value
+        } },
+      });
+      setFeedback('carousel-feedback', 'Carousel cloud job queue ho gaya. Export Actions → Denza Carousel Studio → Artifacts mein milega.', 'ok');
+      toast('Carousel generation started.');
+      setTimeout(loadCarouselRuns, 5000);
+    } catch (err) {
+      setFeedback('carousel-feedback', 'Carousel start nahi hua: ' + err.message, 'err');
+    } finally {
+      btn.disabled = false;
+      btn.classList.remove('spin');
+    }
+  });
+
+  async function loadCarouselRuns() {
+    const box = $('carousel-runs-list');
+    if (!box || !state.settings.token || !state.settings.repo) return;
+    try {
+      const data = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/carousel.yml/runs?per_page=5');
+      const runs = data.workflow_runs || [];
+      box.innerHTML = runs.length ? runs.map(function (r) {
+        const status = r.status === 'completed' ? (r.conclusion || 'completed') : r.status;
+        return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(r.display_title || r.name) + '</div><div class="run-row-sub">' + esc(formatDate(r.created_at)) + '</div></div><span class="pill ' + (r.conclusion === 'success' ? 'pill-posted' : 'pill-review') + '">' + esc(status) + '</span><a href="' + esc(r.html_url) + '" target="_blank" rel="noopener">Open</a></div>';
+      }).join('') : '<p class="job-meta">Abhi carousel run nahi hua.</p>';
+    } catch (err) {
+      box.innerHTML = '<p class="job-meta">Carousel runs load nahi hue: ' + esc(err.message) + '</p>';
+    }
+  }
+
   async function loadRuns() {
     const box = $('runs-list');
     if (!state.settings.token || !state.settings.repo) {
@@ -930,6 +879,56 @@
     } catch (_) {}
   }
 
+
+  /* ---------- Local-only Instagram DM draft composer ---------- */
+  (function setupDmDrafts() {
+    const form = $('dm-draft-form');
+    if (!form) return;
+    let draftText = '';
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      const account = $('dm-account').value.trim();
+      const recipient = $('dm-recipient').value.trim();
+      const message = $('dm-message').value.trim();
+      const link = $('dm-link').value.trim();
+      const feedback = $('dm-feedback');
+      try {
+        if (!account || account.length > 120) throw new Error('Account label required (max 120 characters).');
+        if (!recipient || recipient.length > 200) throw new Error('Recipient reference required (max 200 characters).');
+        if (!message || message.length > 2000) throw new Error('Message must be 1–2000 characters.');
+        if (link.length > 2048) throw new Error('Link is too long.');
+        const parsed = new URL(link);
+        if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password) throw new Error('Only credential-free HTTPS links are accepted.');
+        draftText = message + '\n\n' + link;
+        $('dm-preview-text').textContent = draftText;
+        $('dm-preview-meta').textContent = 'Account: ' + account + ' · Recipient: ' + recipient + ' · Local draft only; permissions are not verified.';
+        $('dm-preview').hidden = false;
+        feedback.textContent = 'Draft created locally. Nothing was sent or saved to an Instagram account.';
+        feedback.className = 'form-feedback ok';
+      } catch (error) {
+        $('dm-preview').hidden = true;
+        feedback.textContent = error.message || 'Could not create draft.';
+        feedback.className = 'form-feedback err';
+      }
+    });
+    form.addEventListener('reset', function () {
+      draftText = '';
+      $('dm-preview').hidden = true;
+      $('dm-feedback').textContent = '';
+    });
+    $('dm-copy-btn').addEventListener('click', async function () {
+      if (!draftText) return;
+      try {
+        await navigator.clipboard.writeText(draftText);
+        $('dm-feedback').textContent = 'Draft copied. It has not been sent.';
+        $('dm-feedback').className = 'form-feedback ok';
+      } catch (_) {
+        $('dm-feedback').textContent = 'Clipboard unavailable. Select and copy the preview manually.';
+        $('dm-feedback').className = 'form-feedback err';
+      }
+    });
+  })();
+
   async function boot() {
     applyTheme();
     if (!state.settings.repo) state.settings.repo = detectRepoFromUrl();
@@ -937,6 +936,7 @@
     populateBrainForm();
     renderJobs();
     loadRuns();
+    loadCarouselRuns();
     await loadLiveData(true);
     applyDeepLink();
 
