@@ -24,6 +24,13 @@ class ParityDashboardTests(unittest.TestCase):
         self.assertIn("Imported metrics stay in this browser only", html)
         self.assertIn("no live platform API is claimed", html)
 
+    def test_carousel_runs_surface_successful_export_artifacts(self):
+        js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
+        self.assertIn("/actions/runs/' + encodeURIComponent(String(r.id)) + '/artifacts", js)
+        self.assertIn("Export ready:", js)
+        self.assertIn("artifact.expires_at", js)
+        self.assertIn("no downloadable artifact is currently listed", js)
+
     def test_calendar_is_approval_gated(self):
         js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
         self.assertIn("human_approved: approved", js)

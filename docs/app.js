@@ -1040,10 +1040,26 @@
     try {
       const data = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/carousel.yml/runs?per_page=5');
       const runs = data.workflow_runs || [];
-      box.innerHTML = runs.length ? runs.map(function (r) {
+      const rows = await Promise.all(runs.map(async function (r) {
         const status = r.status === 'completed' ? (r.conclusion || 'completed') : r.status;
-        return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(r.display_title || r.name) + '</div><div class="run-row-sub">' + esc(formatDate(r.created_at)) + '</div></div><span class="pill ' + (r.conclusion === 'success' ? 'pill-posted' : 'pill-review') + '">' + esc(status) + '</span><a href="' + esc(r.html_url) + '" target="_blank" rel="noopener">Open</a></div>';
-      }).join('') : '<p class="job-meta">Abhi carousel run nahi hua.</p>';
+        let artifactMarkup = '';
+        if (r.status === 'completed' && r.conclusion === 'success') {
+          try {
+            const artifactData = await ghRequest('/repos/' + state.settings.repo + '/actions/runs/' + encodeURIComponent(String(r.id)) + '/artifacts?per_page=20');
+            const artifacts = (artifactData.artifacts || []).filter(function (artifact) { return !artifact.expired; });
+            artifactMarkup = artifacts.length
+              ? '<div class="run-row-sub">Export ready: ' + artifacts.map(function (artifact) {
+                  const expiry = artifact.expires_at ? ' · expires ' + formatDate(artifact.expires_at) : '';
+                  return '<span>' + esc(artifact.name || 'Carousel export') + esc(expiry) + '</span>';
+                }).join(' · ') + '</div>'
+              : '<div class="run-row-sub">Run successful; no downloadable artifact is currently listed.</div>';
+          } catch (_) {
+            artifactMarkup = '<div class="run-row-sub">Export details unavailable; open the workflow run to inspect artifacts.</div>';
+          }
+        }
+        return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(r.display_title || r.name) + '</div><div class="run-row-sub">' + esc(formatDate(r.created_at)) + '</div>' + artifactMarkup + '</div><span class="pill ' + (r.conclusion === 'success' ? 'pill-posted' : 'pill-review') + '">' + esc(status) + '</span><a href="' + esc(r.html_url) + '" target="_blank" rel="noopener">Open</a></div>';
+      }));
+      box.innerHTML = rows.length ? rows.join('') : '<p class="job-meta">Abhi carousel run nahi hua.</p>';
     } catch (err) {
       box.innerHTML = '<p class="job-meta">Carousel runs load nahi hue: ' + esc(err.message) + '</p>';
     }
