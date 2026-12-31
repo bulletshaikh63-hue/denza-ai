@@ -12,7 +12,7 @@ class ScheduleError(ValueError):
     pass
 
 
-_STATES = {"draft", "approved", "scheduled", "published", "cancelled"}
+_STATES = {"draft", "approved", "scheduled", "due_for_review", "published", "cancelled"}
 
 
 def _id(value: str) -> str:
@@ -77,3 +77,28 @@ def add_calendar_entry(root: str | Path, entry: dict) -> list[dict]:
         raise ScheduleError("Schedule ID already exists.")
     entries.append(item)
     return save_calendar(root, entries)
+
+
+
+def move_due_entries_to_review(root: str | Path, now: datetime | None = None) -> list[dict]:
+    """Idempotently surface due, human-approved calendar items for manual review.
+
+    This function never publishes or dispatches content. It only changes a
+    scheduled item to due_for_review so the dashboard can show it to a person.
+    """
+    current = now or datetime.now().astimezone()
+    if current.tzinfo is None:
+        raise ScheduleError("now must include a timezone.")
+    entries = load_calendar(root)
+    changed = []
+    for item in entries:
+        if item["status"] != "scheduled" or item["human_approved"] is not True:
+            continue
+        due = datetime.fromisoformat(item["scheduled_at"])
+        if due <= current:
+            item["status"] = "due_for_review"
+            item["review_ready_at"] = current.isoformat()
+            changed.append(item)
+    if changed:
+        save_calendar(root, entries)
+    return changed
