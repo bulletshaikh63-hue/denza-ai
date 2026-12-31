@@ -21,9 +21,9 @@ class AnalyticsTests(unittest.TestCase):
 
     def test_duplicate_content_rows_cannot_inflate_imported_baselines(self):
         csv_text = (
-            "account_id,content_id,platform,posted_at,views\\n"
-            "page_a,reel_1,instagram,2026-12-01T10:00:00+00:00,100\\n"
-            "page_a,reel_1,instagram,2026-12-02T10:00:00+00:00,900\\n"
+            "account_id,content_id,platform,posted_at,views\n"
+            "page_a,reel_1,instagram,2026-12-01T10:00:00+00:00,100\n"
+            "page_a,reel_1,instagram,2026-12-02T10:00:00+00:00,900\n"
         )
         with self.assertRaisesRegex(AnalyticsError, "Duplicate content_id"):
             import_metrics_csv(csv_text)
