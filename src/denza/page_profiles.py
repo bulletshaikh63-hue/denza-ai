@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 import re
+from datetime import datetime
 from pathlib import Path
 
 from .util import load_json, save_json
@@ -101,6 +102,22 @@ def approve_feedback_suggestion(root: str | Path, page_id: str, suggestion: dict
         raise ValueError("Human approval is required before learning a page preference")
     if not isinstance(suggestion, dict) or suggestion.get("account_id") != page:
         raise ValueError("Feedback suggestion must belong to the selected page")
+    evidence = suggestion.get("evidence_provenance")
+    if suggestion.get("eligible_for_approval") is not True or not isinstance(evidence, dict):
+        raise ValueError("Fresh, validated analytics provenance is required before feedback approval")
+    if evidence.get("source") != "user_imported_platform_insights_csv" or evidence.get("freshness_status") != "fresh":
+        raise ValueError("Feedback evidence must come from a fresh platform-insights import")
+    if evidence.get("invalid_or_future_date_count") != 0:
+        raise ValueError("Feedback evidence contains invalid or future post dates")
+    imported_at = evidence.get("imported_at")
+    try:
+        parsed_import = datetime.fromisoformat(imported_at.replace("Z", "+00:00")) if isinstance(imported_at, str) else None
+    except ValueError:
+        parsed_import = None
+    if parsed_import is None or parsed_import.tzinfo is None:
+        raise ValueError("Feedback evidence requires a timezone-aware import timestamp")
+    if suggestion.get("approval_block_reason") is not None:
+        raise ValueError("Feedback evidence is marked as blocked")
     if suggestion.get("platform") not in {"instagram", "youtube"}:
         raise ValueError("Feedback suggestion must identify a supported platform")
     if suggestion.get("dimension") not in {"content_pillar", "hook_type"}:

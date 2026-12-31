@@ -17,6 +17,14 @@ class FeedbackLearningEvidenceTests(unittest.TestCase):
             "value": "question",
             "sample_count": 4,
             "uplift_ratio": 1.4,
+            "eligible_for_approval": True,
+            "approval_block_reason": None,
+            "evidence_provenance": {
+                "source": "user_imported_platform_insights_csv",
+                "freshness_status": "fresh",
+                "invalid_or_future_date_count": 0,
+                "imported_at": "2026-12-31T12:00:00+00:00",
+            },
         }
         value.update(overrides)
         return value

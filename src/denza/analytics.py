@@ -185,6 +185,7 @@ def derive_feedback_suggestions(rows: list[dict], min_samples: int = 3, imported
                     "suggestion": "consider_in_next_draft" if uplift > 1 else "no_positive_signal",
                     "eligible_for_approval": bool(approval_data_fresh and uplift > 1),
                     "approval_block_reason": None if approval_data_fresh else ("invalid_or_future_post_dates" if provenance["invalid_or_future_date_count"] else "stale_or_unknown_metrics_freshness"),
+                    "evidence_provenance": {key: provenance[key] for key in ("source", "imported_at", "freshness_status", "invalid_or_future_date_count")},
                     "automatic_profile_change": False,
                 })
     suggestions.sort(key=lambda item: item["uplift_ratio"], reverse=True)
