@@ -1,0 +1,45 @@
+name: Denza Niche Research
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: Niche or research query
+        required: false
+        type: string
+        default: ""
+      limit:
+        description: Maximum ranked research topics
+        required: true
+        type: choice
+        options: ["5", "10", "20"]
+        default: "10"
+
+permissions:
+  contents: read
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install research dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+      - name: Run source-backed niche research
+        env:
+          PYTHONPATH: src
+        run: |
+          python -m denza.cli research --topic "${{ inputs.topic }}" --limit "${{ inputs.limit }}"
+      - name: Upload research report
+        uses: actions/upload-artifact@v4
+        with:
+          name: denza-research-${{ github.run_id }}
+          path: output/research/latest.json
+          if-no-files-found: error
+          retention-days: 14
