@@ -1214,6 +1214,9 @@
   $('long-video-form').addEventListener('submit', function (event) {
     event.preventDefault();
     const url = $('long-video-url').value.trim();
+    if (!$('long-video-rights').checked) {
+      setFeedback('long-video-feedback', 'Confirm that you own this video or have permission to process it.', 'err'); return;
+    }
     if (!validReleaseUrl(url, ['mp4', 'mov', 'mkv', 'webm'])) {
       setFeedback('long-video-feedback', 'Valid HTTPS GitHub Release video URL required.', 'err'); return;
     }
@@ -1227,6 +1230,9 @@
   $('reference-form').addEventListener('submit', function (event) {
     event.preventDefault();
     const url = $('reference-url').value.trim();
+    if (!$('reference-rights').checked) {
+      setFeedback('reference-feedback', 'Confirm that you own this reference or have permission to analyze it.', 'err'); return;
+    }
     if (!validReleaseUrl(url, ['mp4', 'mov', 'mkv', 'webm'])) {
       setFeedback('reference-feedback', 'Valid HTTPS GitHub Release video URL required.', 'err'); return;
     }
@@ -1238,6 +1244,9 @@
   $('voice-sync-form').addEventListener('submit', function (event) {
     event.preventDefault();
     const video = $('voice-video-url').value.trim(), audio = $('voice-audio-url').value.trim();
+    if (!$('voice-sync-rights').checked) {
+      setFeedback('voice-sync-feedback', 'Confirm that you own or have permission to use both assets.', 'err'); return;
+    }
     if (!validReleaseUrl(video, ['mp4', 'mov', 'mkv', 'webm']) ||
         !validReleaseUrl(audio, ['mp3', 'm4a', 'wav', 'aac'])) {
       setFeedback('voice-sync-feedback', 'Valid GitHub Release video and audio URLs required.', 'err'); return;
@@ -1249,6 +1258,9 @@
   $('live-capture-form').addEventListener('submit', function (event) {
     event.preventDefault();
     const url = $('live-stream-url').value.trim();
+    if (!$('live-capture-rights').checked) {
+      setFeedback('live-capture-feedback', 'Confirm that you own this stream or have explicit recording permission.', 'err'); return;
+    }
     try {
       const parsed = new URL(url);
       if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password || parsed.search || parsed.hash) throw new Error();
