@@ -35,6 +35,16 @@ class ParityDashboardTests(unittest.TestCase):
         self.assertIn('id="pp-preferred-hooks"', html)
         self.assertIn("No profile is changed automatically", js)
 
+    def test_media_processing_requires_explicit_rights_attestation(self):
+        html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+        js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
+        for field in ("long-video-rights", "reference-rights", "voice-sync-rights", "live-capture-rights"):
+            self.assertIn('id="' + field + '" type="checkbox"', html)
+            self.assertIn("$(" + "'" + field + "'" + ").checked", js)
+        self.assertIn("permission to process it", js)
+        self.assertIn("permission to analyze it", js)
+        self.assertIn("explicit recording permission", js)
+
     def test_calendar_is_approval_gated(self):
         js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
         self.assertIn("human_approved: approved", js)
