@@ -99,11 +99,49 @@ def groq_json(system: str, user: str, temperature: float = 0.7, max_tokens: int 
     return None
 
 
+def grok_json(system: str, user: str, temperature: float = 0.7, max_tokens: int = 2200):
+    """Call xAI's OpenAI-compatible chat completions API when configured."""
+    key = os.environ.get("XAI_API_KEY", "").strip()
+    if not key:
+        return None
+    model = os.environ.get("XAI_MODEL", "grok-3-mini").strip()
+    if not model:
+        return None
+    payload = {
+        "model": model,
+        "messages": [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ],
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+        "response_format": {"type": "json_object"},
+    }
+    try:
+        response = http_session().post(
+            "https://api.x.ai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {key}"},
+            json=payload,
+            timeout=60,
+        )
+        response.raise_for_status()
+        parsed = extract_json(response.json()["choices"][0]["message"]["content"])
+        if isinstance(parsed, dict):
+            return parsed
+    except Exception:
+        # Provider failures must not interrupt the configured fallback chain.
+        return None
+    return None
+
+
 def complete_json(system: str, user: str, temperature: float = 0.7, max_tokens: int = 2200):
     """Returns (data_dict_or_None, provider_name)."""
     data = gemini_json(system, user, temperature, max_tokens)
     if data:
         return data, "gemini"
+    data = grok_json(system, user, temperature, max_tokens)
+    if data:
+        return data, "grok"
     data = groq_json(system, user, temperature, max_tokens)
     if data:
         return data, "groq"
