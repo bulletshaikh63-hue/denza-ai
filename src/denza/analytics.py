@@ -61,6 +61,17 @@ def validate_metric_row(row: dict) -> dict:
     return result
 
 
+def _validate_unique_content_rows(rows: list[dict]) -> list[dict]:
+    """Reject duplicate content snapshots that would otherwise inflate page baselines."""
+    seen = set()
+    for row in rows:
+        identity = (row["account_id"], row["platform"], row["content_id"])
+        if identity in seen:
+            raise AnalyticsError("Duplicate content_id for the same account and platform.")
+        seen.add(identity)
+    return rows
+
+
 def import_metrics_csv(text: str) -> list[dict]:
     if not isinstance(text, str) or len(text.encode("utf-8")) > 2_000_000:
         raise AnalyticsError("CSV must be text under 2 MB.")
@@ -68,7 +79,7 @@ def import_metrics_csv(text: str) -> list[dict]:
     required = {"account_id", "content_id", "platform", "posted_at", "views"}
     if not required.issubset(set(reader.fieldnames or [])):
         raise AnalyticsError("CSV requires account_id, content_id, platform, posted_at and views columns.")
-    rows = [validate_metric_row(row) for row in reader]
+    rows = _validate_unique_content_rows([validate_metric_row(row) for row in reader])
     if not rows or len(rows) > 10000:
         raise AnalyticsError("CSV must contain 1..10000 metric rows.")
     return rows
@@ -77,7 +88,7 @@ def import_metrics_csv(text: str) -> list[dict]:
 
 def build_import_provenance(rows: list[dict], imported_at: str | None = None, stale_after_days: int = 30) -> dict:
     """Describe imported-metrics origin, coverage and recency without implying a live API link."""
-    normalized = [validate_metric_row(row) for row in rows]
+    normalized = _validate_unique_content_rows([validate_metric_row(row) for row in rows])
     if not normalized:
         raise AnalyticsError("At least one metric row is required for provenance.")
     if isinstance(stale_after_days, bool) or not isinstance(stale_after_days, int) or not 1 <= stale_after_days <= 365:
@@ -133,7 +144,7 @@ def build_import_provenance(rows: list[dict], imported_at: str | None = None, st
 
 
 def summarize_performance(rows: list[dict], min_samples: int = 3, uplift_ratio: float = 1.5) -> dict:
-    normalized = [validate_metric_row(row) for row in rows]
+    normalized = _validate_unique_content_rows([validate_metric_row(row) for row in rows])
     if (isinstance(min_samples, bool) or not isinstance(min_samples, int) or min_samples < 2
             or isinstance(uplift_ratio, bool) or not isinstance(uplift_ratio, (int, float))
             or not math.isfinite(uplift_ratio) or not 1.0 <= uplift_ratio <= 10.0):
@@ -159,7 +170,7 @@ def summarize_performance(rows: list[dict], min_samples: int = 3, uplift_ratio: 
 
 def derive_feedback_suggestions(rows: list[dict], min_samples: int = 3, imported_at: str | None = None) -> dict:
     """Explain page-scoped content-pillar/hook correlations against other labels only."""
-    normalized = [validate_metric_row(row) for row in rows]
+    normalized = _validate_unique_content_rows([validate_metric_row(row) for row in rows])
     if isinstance(min_samples, bool) or not isinstance(min_samples, int) or not 2 <= min_samples <= 100:
         raise AnalyticsError("min_samples must be an integer between 2 and 100.")
     provenance = build_import_provenance(normalized, imported_at=imported_at)

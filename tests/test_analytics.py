@@ -19,6 +19,23 @@ class AnalyticsTests(unittest.TestCase):
         self.assertEqual(item["baseline_views"], 115)
         self.assertFalse(result["live_api_connected"])
 
+    def test_duplicate_content_rows_cannot_inflate_imported_baselines(self):
+        csv_text = (
+            "account_id,content_id,platform,posted_at,views\n"
+            "page_a,reel_1,instagram,2026-12-01T10:00:00+00:00,100\n"
+            "page_a,reel_1,instagram,2026-12-02T10:00:00+00:00,900\n"
+        )
+        with self.assertRaisesRegex(AnalyticsError, "Duplicate content_id"):
+            import_metrics_csv(csv_text)
+
+    def test_duplicate_rows_are_rejected_by_direct_feedback_helpers(self):
+        row = {"account_id": "page_a", "content_id": "reel_1", "platform": "instagram",
+               "posted_at": "2026-12-20", "views": 100, "hook_type": "question"}
+        with self.assertRaisesRegex(AnalyticsError, "Duplicate content_id"):
+            summarize_performance([row, {**row, "views": 900}])
+        with self.assertRaisesRegex(AnalyticsError, "Duplicate content_id"):
+            derive_feedback_suggestions([row, {**row, "views": 900}])
+
     def test_rejects_invalid_metrics(self):
         with self.assertRaises(AnalyticsError):
             import_metrics_csv("account_id,content_id,platform,posted_at,views\na,b,instagram,2026-01-01,-1\n")
