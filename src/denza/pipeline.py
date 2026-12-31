@@ -150,8 +150,17 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
         return []
 
     team_mode = brain.get("team_mode_enabled") is True
-    # The multi-agent workflow always stops for a person, even if auto mode was selected.
-    mode = "approve" if team_mode else (mode_override or brain.get("mode", "approve"))
+    # Autopilot is fail-closed: ten consecutive human approvals, explicit enablement,
+    # Instagram toggle and configured credentials are all required. YouTube stays manual.
+    requested_mode = mode_override or brain.get("mode", "approve")
+    autopilot_ready = (
+        requested_mode == "auto"
+        and brain.get("autopilot_enabled") is True
+        and int(state.get("approval_streak", 0) or 0) >= 10
+        and brain.get("auto_post_instagram") is True
+        and publish.has_instagram_creds()
+    )
+    mode = "approve" if team_mode or requested_mode != "auto" or not autopilot_ready else "autopilot_instagram"
     count = max(1, min(int(count or 1), int(brain.get("max_videos_per_run", 2))))
     created_jobs = []
 
@@ -241,8 +250,8 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
             save_state(state)
             save_history(history)
 
-            if mode == "auto":
-                results, status_after, summary_msg = publish_job_now(job, brain)
+            if mode == "autopilot_instagram":
+                results, status_after, summary_msg = publish_job_now(job, brain, autopilot=True)
                 job["publish_results"] = results
                 job["status"] = status_after
                 save_queue(queue)
@@ -272,7 +281,7 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
     return created_jobs
 
 
-def publish_job_now(job: dict, brain: dict) -> tuple:
+def publish_job_now(job: dict, brain: dict, autopilot: bool = False) -> tuple:
     results = []
     attempted = False
     out_dir = root_dir() / "output" / job["id"]
@@ -288,7 +297,7 @@ def publish_job_now(job: dict, brain: dict) -> tuple:
     if daily_limit_reached(load_queue(), brain):
         return results, "approved", "Aaj ki daily post limit poori ho gayi. Kal dobara Approve karo."
 
-    want_yt = bool(brain.get("auto_post_youtube"))
+    want_yt = bool(brain.get("auto_post_youtube")) and not autopilot
     want_ig = bool(brain.get("auto_post_instagram"))
 
     if want_yt:
@@ -355,6 +364,9 @@ def handle_control(action: str, job_id: str) -> str:
         brain = apply_page_profile(brain, load_page_profile(root_dir(), page_id))
 
     if action == "reject":
+        state = load_state()
+        state["approval_streak"] = 0
+        save_state(state)
         job["status"] = "rejected"
         save_queue(queue)
         sync_dashboard()
@@ -363,6 +375,9 @@ def handle_control(action: str, job_id: str) -> str:
         return msg
 
     if action in ("regen", "regenerate"):
+        state = load_state()
+        state["approval_streak"] = 0
+        save_state(state)
         job["status"] = "rejected"
         save_queue(queue)
         topic_title = job.get("script", {}).get("topic") or job.get("source_title", "")
@@ -391,6 +406,9 @@ def handle_control(action: str, job_id: str) -> str:
                 sync_dashboard()
                 return "MP4 download error: " + str(e)[:200]
         results, status, summary_msg = publish_job_now(job, brain)
+        state = load_state()
+        state["approval_streak"] = min(1000, int(state.get("approval_streak", 0) or 0) + 1)
+        save_state(state)
         job["publish_results"] = results
         job["status"] = status
         save_queue(queue)
