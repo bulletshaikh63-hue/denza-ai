@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+import math
 from typing import Iterable
 
 from .llm import complete_json
@@ -33,18 +34,27 @@ def rank_semantic_highlights(windows: Iterable, transcript: Iterable,
     )
     scores = data.get("scores") if isinstance(data, dict) else None
     by_index = {}
+    invalid_scores = False
     if isinstance(scores, list):
         for item in scores:
-            if not isinstance(item, dict) or isinstance(item.get("index"), bool) or isinstance(item.get("score"), bool):
+            if not isinstance(item, dict):
+                invalid_scores = True
                 continue
-            try:
-                index, score = int(item["index"]), float(item["score"])
-            except (KeyError, TypeError, ValueError):
+            index_value, score_value = item.get("index"), item.get("score")
+            if (isinstance(index_value, bool) or not isinstance(index_value, int)
+                    or isinstance(score_value, bool) or not isinstance(score_value, (int, float))):
+                invalid_scores = True
+                continue
+            index, score = index_value, float(score_value)
+            if not math.isfinite(score) or not 0 <= score <= 10 or not 0 <= index < len(candidates):
+                invalid_scores = True
+                continue
+            if index in by_index:
+                invalid_scores = True
                 continue
             reason = str(item.get("reason") or "").strip()[:180]
-            if 0 <= index < len(candidates) and 0 <= score <= 10:
-                by_index[index] = (score, reason)
-    if len(by_index) != len(candidates):
+            by_index[index] = (score, reason)
+    if invalid_scores or len(by_index) != len(candidates):
         return {
             "windows": sorted(candidates, key=lambda item: float(item.score), reverse=True),
             "provider": "heuristic",
