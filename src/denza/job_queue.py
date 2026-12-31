@@ -131,3 +131,54 @@ def validate_job_source(job_id: str, source_url: str, repository: str, token: st
     if record.get(source_field) != source_url:
         raise VideoJobRecordError("Dispatched source does not match the persistent job record.")
     return record
+
+
+
+def create_job_record(job_id: str, source_url: str, repository: str, token: str,
+                      branch: str = "main", details: dict | None = None) -> dict:
+    """Create a queued long-video record without overwriting an existing job."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", job_id or ""):
+        raise VideoJobRecordError("Invalid job ID.")
+    parsed = __import__("urllib.parse", fromlist=["urlparse"]).urlparse((source_url or "").strip())
+    if (parsed.scheme != "https" or parsed.hostname != "github.com"
+            or "/releases/download/" not in parsed.path
+            or parsed.path.rsplit("/", 1)[-1].lower().endswith((".mp4", ".mov", ".mkv", ".webm")) is False):
+        raise VideoJobRecordError("Only HTTPS GitHub Release video assets are accepted.")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository or ""):
+        raise VideoJobRecordError("Invalid GitHub repository.")
+    if not token:
+        raise VideoJobRecordError("GITHUB_TOKEN is required.")
+    now = datetime.now(timezone.utc).isoformat()
+    record = {
+        "job_id": job_id,
+        "source_type": "long_video",
+        "source_url": source_url,
+        "status": "queued",
+        "created_at": now,
+        "updated_at": now,
+    }
+    if isinstance(details, dict):
+        for key, value in details.items():
+            if key not in {"job_id", "source_url", "status", "token", "source_type"}:
+                record[key] = value
+    path = "data/video-jobs/" + job_id + ".json"
+    url = "https://api.github.com/repos/" + repository + "/contents/" + quote(path, safe="/")
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": "Bearer " + token,
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    body = {
+        "message": f"Queue Denza long-video job {job_id}",
+        "content": base64.b64encode(json.dumps(record, ensure_ascii=False, indent=2).encode("utf-8")).decode("ascii"),
+        "branch": branch,
+    }
+    try:
+        response = requests.put(url, headers=headers, json=body, timeout=20)
+    except requests.RequestException as exc:
+        raise VideoJobRecordError(f"Could not create video job record: {exc}") from exc
+    if response.status_code != 201:
+        if response.status_code in {200, 409, 422}:
+            raise VideoJobRecordError("Job record already exists or could not be created; use a new job ID.")
+        raise VideoJobRecordError(f"Could not create job record (HTTP {response.status_code}).")
+    return record
