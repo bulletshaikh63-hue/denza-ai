@@ -79,6 +79,13 @@ def _validate_unique_content_rows(rows: list[dict]) -> list[dict]:
     return rows
 
 
+def _normalize_metric_rows(rows: list[dict]) -> list[dict]:
+    """Validate bounded direct-call input before iterating over it."""
+    if not isinstance(rows, list) or not rows or len(rows) > 10000:
+        raise AnalyticsError("Metric rows must be a list containing 1..10000 rows.")
+    return _validate_unique_content_rows([validate_metric_row(row) for row in rows])
+
+
 def import_metrics_csv(text: str) -> list[dict]:
     if not isinstance(text, str) or len(text.encode("utf-8")) > 2_000_000:
         raise AnalyticsError("CSV must be text under 2 MB.")
