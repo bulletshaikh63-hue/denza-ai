@@ -45,6 +45,7 @@
     activePageId: '',
     calendarEntries: [],
     calendarAudit: [],
+    analyticsSuggestions: [],
   };
 
   function loadLS(key, fallback) {
@@ -759,7 +760,7 @@
   /* ---------- Per-page style profiles ---------- */
   const PAGE_PROFILE_DEFAULTS = {
     brand_name: '', brand_voice: '', language: '', niche: '', audience: '',
-    content_pillars: [], banned_words: [], caption_style: '', caption_footer: '',
+    content_pillars: [], preferred_hooks: [], banned_words: [], caption_style: '', caption_footer: '',
     framing: '9:16', cut_style: 'balanced', caption_font: 'sans',
     caption_color: '#FFFFFF', caption_size: 'medium',
     caption_position: 'lower_third', target_duration_sec: 38,
@@ -768,6 +769,7 @@
   function pageProfileFields(profile) {
     const p = Object.assign({}, PAGE_PROFILE_DEFAULTS, profile || {});
     if (!Array.isArray(p.content_pillars)) p.content_pillars = [];
+    if (!Array.isArray(p.preferred_hooks)) p.preferred_hooks = [];
     if (!Array.isArray(p.banned_words)) p.banned_words = [];
     $('pp-brand-name').value = p.brand_name;
     $('pp-brand-voice').value = p.brand_voice;
@@ -775,6 +777,7 @@
     $('pp-niche').value = p.niche;
     $('pp-audience').value = p.audience;
     $('pp-pillars').value = p.content_pillars.join('\n');
+    $('pp-preferred-hooks').value = p.preferred_hooks.join('\n');
     $('pp-banned').value = p.banned_words.join('\n');
     $('pp-caption-style').value = p.caption_style;
     $('pp-caption-footer').value = p.caption_footer;
@@ -816,6 +819,7 @@
       niche: $('pp-niche').value.trim(),
       audience: $('pp-audience').value.trim(),
       content_pillars: lines('pp-pillars'),
+      preferred_hooks: lines('pp-preferred-hooks'),
       banned_words: lines('pp-banned'),
       caption_style: $('pp-caption-style').value.trim(),
       caption_footer: $('pp-caption-footer').value.trim(),
@@ -830,7 +834,7 @@
     for (const key of ['brand_name','brand_voice','language','niche','audience','caption_style','caption_footer']) {
       if (profile[key].length > 500) return { error: key + ' maximum 500 characters.' };
     }
-    for (const key of ['content_pillars','banned_words']) {
+    for (const key of ['content_pillars','preferred_hooks','banned_words']) {
       if (profile[key].length > 50 || profile[key].some(function (v) { return v.length > 120; })) {
         return { error: key + ' mein maximum 50 entries aur har entry 120 characters tak ho sakti hai.' };
       }
@@ -1418,6 +1422,7 @@
           (item.above ? 'Above usual' : (item.ready ? 'Typical range' : 'Need more data')) + '</span></div>';
       }).join('');
     suggestions.sort(function (a, b) { return b.uplift - a.uplift; });
+    state.analyticsSuggestions = suggestions;
     $('analytics-feedback-list').innerHTML = suggestions.length ? suggestions.slice(0, 30).map(function (item) {
       return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' +
         esc(item.account) + ' · ' + esc(item.dimension) + ': ' + esc(item.value) +
@@ -1426,9 +1431,42 @@
         Math.round(item.baseline).toLocaleString() + '</div></div><span class="pill ' +
         (item.uplift > 1 ? 'pill-approved' : 'pill-review') + '">' +
         (item.uplift > 1 ? '+' : '') + Math.round((item.uplift - 1) * 100) +
-        '% signal</span></div>';
+        '% signal</span>' + (item.uplift > 1 && item.count >= 3 ? '<button type="button" class="btn btn-ghost btn-sm" data-analytics-approve="' + suggestions.indexOf(item) + '">Approve &amp; save</button>' : '') + '</div>';
     }).join('') : '<p class="job-meta">Add content_pillar or hook_type columns with at least 3 posts per label to see page-scoped feedback suggestions. No profile is changed automatically.</p>';
   }
+
+  $('analytics-feedback-list').addEventListener('click', async function (event) {
+    const button = event.target.closest('[data-analytics-approve]');
+    if (!button) return;
+    const suggestion = state.analyticsSuggestions[Number(button.getAttribute('data-analytics-approve'))];
+    if (!suggestion || !state.activePageId || suggestion.account !== state.activePageId) {
+      setFeedback('analytics-feedback', 'Selected Page Profile ID must exactly match the suggestion account_id before approval.', 'err');
+      return;
+    }
+    if (!requireLiveConnection('Approved feedback ko page memory mein save karne ke liye GitHub connect karo.')) return;
+    button.disabled = true;
+    try {
+      const path = 'data/pages/' + state.activePageId + '/style.json';
+      let profile = Object.assign({}, PAGE_PROFILE_DEFAULTS);
+      try {
+        const current = await ghRequest('/repos/' + state.settings.repo + '/contents/' + path + '?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+        profile = Object.assign(profile, JSON.parse(b64DecodeUnicode(current.content)));
+      } catch (error) { if (error.status !== 404) throw error; }
+      const key = suggestion.dimension === 'content_pillar' ? 'content_pillars' : 'preferred_hooks';
+      if (!Array.isArray(profile[key])) profile[key] = [];
+      if (!profile[key].includes(suggestion.value)) {
+        if (profile[key].length >= 50) throw new Error('Page preference list is full.');
+        profile[key].push(suggestion.value);
+      }
+      await writeRepoFile(path, JSON.stringify(profile, null, 2), 'denza: approve analytics feedback for ' + state.activePageId);
+      pageProfileFields(profile);
+      setFeedback('analytics-feedback', 'Human-approved ' + suggestion.dimension + ' saved to ' + state.activePageId + ' page memory. No content was published.', 'ok');
+      button.textContent = 'Saved to page memory';
+    } catch (error) {
+      setFeedback('analytics-feedback', 'Could not save approved feedback: ' + error.message, 'err');
+      button.disabled = false;
+    }
+  });
 
   $('analytics-import-btn').addEventListener('click', function () {
     const file = $('analytics-file').files && $('analytics-file').files[0];
