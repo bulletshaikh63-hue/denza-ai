@@ -44,7 +44,7 @@ def validate_entry(entry: dict) -> dict:
     if status not in _STATES:
         raise ScheduleError("Invalid schedule status.")
     approved = item.get("human_approved") is True
-    if status in {"approved", "scheduled", "published"} and not approved:
+    if status in {"approved", "scheduled", "due_for_review", "published"} and not approved:
         raise ScheduleError("Human approval is required before scheduling or publishing.")
     item["human_approved"] = approved
     item["status"] = status
