@@ -1,0 +1,38 @@
+name: Denza Calendar Review Monitor
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: denza-calendar-review
+  cancel-in-progress: false
+
+jobs:
+  scan-due-calendar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install project dependencies
+        run: pip install --upgrade pip && pip install -r requirements.txt
+      - name: Move due approved items to manual review
+        env:
+          PYTHONPATH: src
+        run: python -m denza.cli calendar-review-due
+      - name: Persist calendar review status
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/calendar.json
+          if ! git diff --cached --quiet; then
+            git commit -m "denza: surface due calendar items for review"
+            git push
+          fi
