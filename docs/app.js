@@ -776,7 +776,7 @@
     $('pp-niche').value = p.niche;
     $('pp-audience').value = p.audience;
     $('pp-pillars').value = p.content_pillars.join('\n');
-    $('pp-preferred-hooks').value = p.preferred_hooks.join('\\n');
+    $('pp-preferred-hooks').value = p.preferred_hooks.join('\n');
     $('pp-banned').value = p.banned_words.join('\n');
     $('pp-caption-style').value = p.caption_style;
     $('pp-caption-footer').value = p.caption_footer;
