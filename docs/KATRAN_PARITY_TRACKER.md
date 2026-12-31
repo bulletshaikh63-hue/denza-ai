@@ -6,7 +6,7 @@ See [12-feature implementation and acceptance matrix](FEATURE_PARITY_IMPLEMENTAT
 
 | # | Capability | Current Denza status |
 |---|---|---|
-| 1 | Niche research, trend discovery and competitor/page baselines | Partial — RSS/news ranking and imported page metrics; no direct competitor scan or insights API |
+| 1 | Niche research, trend discovery and competitor/page baselines | Partial — RSS/news ranking, official YouTube public-channel baselines and imported page metrics; Instagram competitor/insights API acceptance remains open |
 | 2 | AI short-form Reel generation | Backend implemented; real account acceptance pending |
 | 3 | Voiceover-to-video synchronization | Backend workflow implemented; real media acceptance pending |
 | 4 | Authorized reference-Reel analysis/recreation | Partial — original structural brief; no copied dialogue/edits |
@@ -15,7 +15,7 @@ See [12-feature implementation and acceptance matrix](FEATURE_PARITY_IMPLEMENTAT
 | 7 | Persistent per-page brand/style memory | Partial — isolated profiles; CSV-derived hook/pillar suggestions can be manually approved into the exact matching page profile |
 | 8 | AI scripting/planning in each page's voice | Backend implemented via profile overlay and agent pipeline |
 | 9 | Semantic highlight detection/ranking | Partial — provider-assisted scoring with heuristic fallback |
-| 10 | Unified approval board, calendar and audit trail | Partial — approval board and persistent calendar; no scheduler service yet |
+| 10 | Unified approval board, calendar and audit trail | Partial — approval board/calendar, idempotent due-for-review monitor and SHA-256 chained audit events are merged; hash chain is tamper-evident, not tamper-proof, and does not publish |
 | 11 | Safe Instagram/YouTube publishing and OAuth lifecycle | Partial — existing publishing paths and human gates; Instagram token lifecycle/permissions need acceptance |
 | 12 | Per-page analytics and feedback loop | Partial — CSV insights and account-isolated baselines; dashboard approval writes hook/pillar feedback to the exact matching GitHub page profile; live insights API pending |
 
@@ -24,7 +24,9 @@ See [12-feature implementation and acceptance matrix](FEATURE_PARITY_IMPLEMENTAT
 - Added page-scoped feedback evidence validation: explicit human approval, matching page identity, supported platform, minimum sample count, finite above-baseline uplift and bounded preference values.
 - Connected positive CSV-derived hook/pillar suggestions to a dashboard approval action. The action requires the selected Page Profile ID to exactly match the CSV account ID and writes only to that page's GitHub style profile.
 - Added regression coverage for invalid evidence and page isolation, plus integration assertions for the dashboard-to-GitHub path.
-- Latest branch head `93d993d4de1d4ff51316729255f4939eaeeabf6e`: Per-page profiles CI and Cloud video worker CI passed; Denza parity, Katran parity, Long video, Authorized live worker and Android APK checks were still running at last verification. Do not treat those as passed until GitHub reports success.
+- PR #74 (tamper-evident approval calendar audit trail) merged to `main` as `201c18e599a8e1f04a4d34bdc29ca908e81728e8` after all six PR checks passed: Denza parity feature, Katran parity integration, Long video engine, Cloud video worker, Per-page profiles and Authorized live worker CI.
+- The Android APK workflow for the merge commit was queued at the time of this review; it is not counted as passed until GitHub reports success.
+- Real account, OAuth, live-stream and licensed-media acceptance remain outstanding.
 - Real account, OAuth and licensed-media acceptance remain outstanding.
 
 ## Guardrails
@@ -52,4 +54,13 @@ See [12-feature implementation and acceptance matrix](FEATURE_PARITY_IMPLEMENTAT
 - Due entries move idempotently from `scheduled` to `due_for_review` only when `human_approved` is explicitly true.
 - Added the `calendar-review-due` CLI command and regression tests for due detection, idempotency and the approval gate.
 - The monitor does not publish, upload or send content. A person must still review and perform the final publishing action.
-- Scheduled GitHub Actions cron execution starts only after this workflow is present on the repository default branch; the current work remains in the open feature PR until merged.
+- PR #74 added SHA-256 hash chaining for new calendar audit events and integrity checks before calendar writes. Older records remain labelled legacy/unverified; a repository owner can still rewrite the full chain.
+
+
+## Public Katran comparison refresh — 31 December 2026
+
+This comparison is based on public Katran/SoloDac product pages, not private pilot access or source code. Public pages advertise niche idea research, page-style memory, approval-first reels, 10-approval Instagram autopilot, synced voiceover edits, reference-reel workflows, live-stream clipping, carousels, a multi-role team, research/competitor baselines, analytics and DM/comment automation. Some public pages distinguish current pilot features from coming-next features; claims are not treated as independently verified performance.
+
+Denza has native work in all 12 capability groups, but several remain partial or depend on unmerged stacked PRs, external credentials, licensed media, or real-account acceptance. Therefore this tracker intentionally does not claim 100% feature parity. The latest merged calendar audit improvement is included above. See the 12-feature implementation matrix for per-capability limitations.
+
+Sources: https://katran.solodac.com/ ; https://solodac.com/katran ; https://katran.solodac.com/terms
