@@ -34,7 +34,7 @@ def fetch_youtube_competitor_baselines(channel_ids: str | Iterable[str], api_key
     key = str(api_key or "").strip()
     if not key:
         raise CompetitorResearchError("Set the YOUTUBE_API_KEY GitHub Actions secret to enable competitor baselines.")
-    if isinstance(max_results, bool) or not 3 <= max_results <= 50:
+    if isinstance(max_results, bool) or not isinstance(max_results, int) or not 3 <= max_results <= 50:
         raise CompetitorResearchError("max_results must be between 3 and 50.")
     client = session or http_session()
     output = []
@@ -59,7 +59,8 @@ def fetch_youtube_competitor_baselines(channel_ids: str | Iterable[str], api_key
         }, timeout=25)
         search.raise_for_status()
         video_ids = [item.get("id", {}).get("videoId", "") for item in search.json().get("items", [])]
-        video_ids = [value for value in video_ids if re.fullmatch(r"[A-Za-z0-9_-]{11}", value)]
+        video_ids = list(dict.fromkeys(value for value in video_ids
+                                       if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{11}", value)))
         if not video_ids:
             output.append({"channel_id": channel_id, "channel": channel_profile,
                            "sample_count": 0, "baseline_ready": False,
@@ -75,6 +76,8 @@ def fetch_youtube_competitor_baselines(channel_ids: str | Iterable[str], api_key
             try:
                 views, likes, comments = (int(stats.get(name, 0)) for name in ("viewCount", "likeCount", "commentCount"))
             except (TypeError, ValueError):
+                continue
+            if any(value < 0 for value in (views, likes, comments)):
                 continue
             video_id = str(item.get("id", ""))
             videos.append({"video_id": video_id, "title": str(snippet.get("title", ""))[:300],
