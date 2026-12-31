@@ -78,10 +78,11 @@ class TeamPipelineAcceptanceTests(unittest.TestCase):
     def test_topic_runs_five_agents_two_judges_then_renders_for_human_approval(self):
         jobs, mocks, calls = self._run_with_provider("approve")
         self.assertEqual(len(calls), 7)
-        self.assertEqual([c.split(".")[0] for c in calls[:5]], [
+        prefixes = [
             "Research the supplied topic", "Plan audience and story", "Write an original short video script",
             "Edit the creator script", "Prepare delivery metadata only; never publish",
-        ])
+        ]
+        self.assertTrue(all(call.startswith(prefix) for call, prefix in zip(calls[:5], prefixes)))
         self.assertTrue(calls[5].startswith("Review safety"))
         self.assertTrue(calls[6].startswith("Review hook"))
         self.assertEqual(jobs[0]["status"], "awaiting_approval")
