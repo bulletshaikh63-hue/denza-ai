@@ -160,7 +160,7 @@ def derive_feedback_suggestions(rows: list[dict], min_samples: int = 3, imported
     if isinstance(min_samples, bool) or not 2 <= min_samples <= 100:
         raise AnalyticsError("min_samples must be between 2 and 100.")
     provenance = build_import_provenance(normalized, imported_at=imported_at)
-    approval_data_fresh = provenance["freshness_status"] == "fresh"
+    approval_data_fresh = provenance["freshness_status"] == "fresh" and provenance["invalid_or_future_date_count"] == 0
     groups = defaultdict(list)
     for row in normalized:
         groups[(row["account_id"], row["platform"])].append(row)
@@ -184,7 +184,7 @@ def derive_feedback_suggestions(rows: list[dict], min_samples: int = 3, imported
                     "page_median_views": baseline, "uplift_ratio": uplift,
                     "suggestion": "consider_in_next_draft" if uplift > 1 else "no_positive_signal",
                     "eligible_for_approval": bool(approval_data_fresh and uplift > 1),
-                    "approval_block_reason": None if approval_data_fresh else "stale_or_unknown_metrics_freshness",
+                    "approval_block_reason": None if approval_data_fresh else ("invalid_or_future_post_dates" if provenance["invalid_or_future_date_count"] else "stale_or_unknown_metrics_freshness"),
                     "automatic_profile_change": False,
                 })
     suggestions.sort(key=lambda item: item["uplift_ratio"], reverse=True)
