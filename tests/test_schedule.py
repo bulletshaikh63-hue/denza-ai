@@ -1,7 +1,7 @@
 import tempfile
 import unittest
 from pathlib import Path
-from denza.schedule import ScheduleError, add_calendar_entry, load_calendar
+from denza.schedule import ScheduleError, add_calendar_entry, load_calendar, validate_entry
 
 
 class ScheduleTests(unittest.TestCase):
@@ -16,11 +16,11 @@ class ScheduleTests(unittest.TestCase):
 
     def test_scheduling_requires_human_approval(self):
         with self.assertRaisesRegex(ScheduleError, "Human approval"):
-            self.entry(status="scheduled")
+            validate_entry(self.entry(status="scheduled"))
 
     def test_rejects_naive_datetime(self):
         with self.assertRaisesRegex(ScheduleError, "timezone"):
-            self.entry(scheduled_at="2027-01-02T18:30:00")
+            validate_entry(self.entry(scheduled_at="2027-01-02T18:30:00"))
 
 
 if __name__ == "__main__":
