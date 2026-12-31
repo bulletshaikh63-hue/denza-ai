@@ -29,6 +29,20 @@ def send_message(text: str, reply_markup=None) -> dict:
         return {}
 
 
+def send_approval_request(job_id: str, topic: str, hook: str, caption: str, qc_score: int) -> dict:
+    """Send script-only approval; video rendering starts after a human approves."""
+    keyboard = {"inline_keyboard": [[
+        {"text": "Approve & Render", "callback_data": f"approve:{job_id}"},
+        {"text": "Reject", "callback_data": f"reject:{job_id}"},
+    ]]}
+    text = (
+        f"DENZA SCRIPT REVIEW\\nQC Score: {qc_score}/100\\nTopic: {topic[:180]}\\n"
+        f"Hook: {hook[:500]}\\nCaption: {caption[:700]}\\n"
+        "No video has been rendered or published yet. Approve to render."
+    )
+    return send_message(text, reply_markup=keyboard)
+
+
 def send_reel(video_path: Path, caption: str, job_id: str, qc_score: int, headline: str) -> dict:
     if not enabled():
         return {}
