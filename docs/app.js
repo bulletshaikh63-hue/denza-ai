@@ -379,6 +379,13 @@
     loadLiveData(false).finally(function () { btn.classList.remove('spin'); });
   });
   $('runs-refresh-btn').addEventListener('click', loadRuns);
+  document.querySelectorAll('[data-tab]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      const tab = button.getAttribute('data-tab');
+      if (tab === 'research' || tab === 'media') loadFeatureRuns();
+      if (tab === 'calendar') loadCalendar();
+    });
+  });
 
   function statusLabel(status) {
     return ({
@@ -1126,6 +1133,274 @@
     });
   })();
 
+
+  function requireLiveConnection(reason) {
+    if (!state.verified || !state.settings.token || !state.settings.repo) {
+      requireConnection(reason || "GitHub workflow dispatch ke liye connection zaroori hai.");
+      return false;
+    }
+    return true;
+  }
+
+  async function dispatchWorkflow(file, inputs, feedbackId, label) {
+    if (!requireLiveConnection(label + " start karne ke liye GitHub connect karo.")) return;
+    try {
+      await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/' + file + '/dispatches', {
+        method: 'POST',
+        body: { ref: state.settings.branch || 'main', inputs: inputs || {} },
+      });
+      setFeedback(feedbackId, label + ' workflow queue ho gaya. Actions tab mein run aur review artifact dekho.', 'ok');
+      toast(label + ' workflow dispatched.');
+      setTimeout(function () { loadFeatureRuns(); }, 5000);
+    } catch (err) {
+      setFeedback(feedbackId, label + ' start nahi hua: ' + err.message, 'err');
+    }
+  }
+
+  async function loadFeatureRuns() {
+    if (!state.verified || !state.settings.repo) return;
+    const targets = [
+      ['research-runs-list', 'research.yml'],
+      ['media-runs-list', null],
+    ];
+    try {
+      const research = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/research.yml/runs?per_page=5');
+      $('research-runs-list').innerHTML = renderWorkflowRows(research.workflow_runs || []);
+    } catch (err) {
+      $('research-runs-list').innerHTML = '<p class="job-meta">Research runs load nahi hue: ' + esc(err.message) + '</p>';
+    }
+    try {
+      const all = await ghRequest('/repos/' + state.settings.repo + '/actions/runs?per_page=30');
+      const names = new Set(['Denza Long Video Worker', 'Denza Reference Reel Analysis', 'Denza Voiceover Synchronization', 'Denza Authorized Live Stream Capture']);
+      const rows = (all.workflow_runs || []).filter(function (run) { return names.has(run.name); }).slice(0, 12);
+      $('media-runs-list').innerHTML = renderWorkflowRows(rows);
+    } catch (err) {
+      $('media-runs-list').innerHTML = '<p class="job-meta">Media runs load nahi hue: ' + esc(err.message) + '</p>';
+    }
+  }
+
+  function renderWorkflowRows(runs) {
+    if (!runs.length) return '<p class="job-meta">Abhi koi run nahi.</p>';
+    return runs.map(function (run) {
+      const status = run.status === 'completed' ? (run.conclusion || 'completed') : run.status;
+      const cls = run.conclusion === 'success' ? 'pill-posted' : (run.conclusion === 'failure' ? 'pill-rejected' : 'pill-review');
+      return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(run.name || run.display_title || 'Workflow') + '</div><div class="run-row-sub">' + esc(formatDate(run.created_at)) + '</div></div><span class="pill ' + cls + '">' + esc(status) + '</span><a href="' + esc(run.html_url) + '" target="_blank" rel="noopener">Open</a></div>';
+    }).join('');
+  }
+
+  function validReleaseUrl(value, suffixes) {
+    try {
+      const url = new URL(value);
+      return url.protocol === 'https:' && url.hostname === 'github.com' && !url.username && !url.password &&
+        url.port === '' && url.pathname.indexOf('/releases/download/') !== -1 &&
+        suffixes.indexOf(url.pathname.split('.').pop().toLowerCase()) !== -1;
+    } catch (_) { return false; }
+  }
+
+  $('research-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    dispatchWorkflow('research.yml', { topic: $('research-topic').value.trim(), limit: $('research-limit').value },
+      'research-feedback', 'Niche research');
+  });
+
+  $('long-video-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    const url = $('long-video-url').value.trim();
+    if (!validReleaseUrl(url, ['mp4', 'mov', 'mkv', 'webm'])) {
+      setFeedback('long-video-feedback', 'Valid HTTPS GitHub Release video URL required.', 'err'); return;
+    }
+    const jobId = 'video-' + Date.now().toString(36);
+    dispatchWorkflow('long-video-worker.yml', {
+      job_id: jobId, video_url: url, language: $('long-video-language').value.trim(),
+      max_clips: $('long-video-count').value
+    }, 'long-video-feedback', 'Long-video processing');
+  });
+
+  $('reference-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    const url = $('reference-url').value.trim();
+    if (!validReleaseUrl(url, ['mp4', 'mov', 'mkv', 'webm'])) {
+      setFeedback('reference-feedback', 'Valid HTTPS GitHub Release video URL required.', 'err'); return;
+    }
+    dispatchWorkflow('reference-analysis.yml', {
+      video_url: url, language: $('reference-language').value.trim()
+    }, 'reference-feedback', 'Reference analysis');
+  });
+
+  $('voice-sync-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    const video = $('voice-video-url').value.trim(), audio = $('voice-audio-url').value.trim();
+    if (!validReleaseUrl(video, ['mp4', 'mov', 'mkv', 'webm']) ||
+        !validReleaseUrl(audio, ['mp3', 'm4a', 'wav', 'aac'])) {
+      setFeedback('voice-sync-feedback', 'Valid GitHub Release video and audio URLs required.', 'err'); return;
+    }
+    dispatchWorkflow('voiceover-sync.yml', { video_url: video, voiceover_url: audio },
+      'voice-sync-feedback', 'Voiceover synchronization');
+  });
+
+  $('live-capture-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    const url = $('live-stream-url').value.trim();
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'https:' || !parsed.hostname || parsed.username || parsed.password || parsed.search || parsed.hash) throw new Error();
+    } catch (_) {
+      setFeedback('live-capture-feedback', 'Clean HTTPS HLS media-playlist URL required.', 'err'); return;
+    }
+    const jobId = 'live-' + Date.now().toString(36);
+    dispatchWorkflow('live-stream-worker.yml', {
+      job_id: jobId, stream_url: url, capture_seconds: $('live-capture-seconds').value,
+      language: $('live-language').value.trim(), resume_run_id: '', max_clips: '5'
+    }, 'live-capture-feedback', 'Authorized live capture');
+  });
+
+  function loadCalendar() {
+    if (!state.verified || !state.settings.repo) {
+      $('calendar-list').innerHTML = '<p class="job-meta">GitHub connect karke calendar sync karo.</p>'; return;
+    }
+    ghRequest('/repos/' + state.settings.repo + '/contents/data/calendar.json?ref=' + encodeURIComponent(state.settings.branch || 'main'))
+      .then(function (file) {
+        const data = JSON.parse(b64DecodeUnicode(file.content));
+        state.calendarEntries = Array.isArray(data.entries) ? data.entries : [];
+        renderCalendar();
+      })
+      .catch(function (err) {
+        if (err.status === 404) { state.calendarEntries = []; renderCalendar(); }
+        else $('calendar-list').innerHTML = '<p class="job-meta">Calendar load failed: ' + esc(err.message) + '</p>';
+      });
+  }
+
+  function renderCalendar() {
+    const entries = (state.calendarEntries || []).slice().sort(function (a, b) {
+      return String(a.scheduled_at || '').localeCompare(String(b.scheduled_at || ''));
+    });
+    $('calendar-list').innerHTML = entries.length ? entries.map(function (entry) {
+      return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' +
+        esc(entry.content_id) + ' · ' + esc(entry.page_id) + '</div><div class="run-row-sub">' +
+        esc(entry.platform) + ' · ' + esc(formatDate(entry.scheduled_at)) + '</div></div><span class="pill ' +
+        (entry.status === 'scheduled' ? 'pill-approved' : 'pill-review') + '">' + esc(entry.status) +
+        '</span></div>';
+    }).join('') : '<p class="job-meta">Calendar empty hai. Pehla content slot add karo.</p>';
+  }
+
+  $('calendar-form').addEventListener('submit', async function (event) {
+    event.preventDefault();
+    if (!requireLiveConnection('Calendar save karne ke liye GitHub connect karo.')) return;
+    const pageId = $('calendar-page-id').value.trim(), contentId = $('calendar-content-id').value.trim();
+    const localTime = $('calendar-time').value, approved = $('calendar-approved').checked;
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(pageId) || !contentId || !localTime) {
+      setFeedback('calendar-feedback', 'Valid Page ID, content ID aur date/time required.', 'err'); return;
+    }
+    const entry = {
+      id: 'slot-' + Date.now().toString(36), page_id: pageId, content_id: contentId,
+      platform: $('calendar-platform').value, scheduled_at: new Date(localTime).toISOString(),
+      status: approved ? 'scheduled' : 'draft', human_approved: approved
+    };
+    const entries = (state.calendarEntries || []).concat([entry]);
+    try {
+      await writeRepoFile('data/calendar.json', JSON.stringify({ entries: entries }, null, 2),
+        'Update Denza approval calendar');
+      state.calendarEntries = entries;
+      renderCalendar();
+      setFeedback('calendar-feedback', approved ? 'Approved slot saved in calendar. Publishing is still a separate action.' :
+        'Draft slot saved. Mark approved only after reviewing the content.', 'ok');
+      $('calendar-form').reset();
+    } catch (err) {
+      setFeedback('calendar-feedback', 'Calendar save failed: ' + err.message, 'err');
+    }
+  });
+
+  function parseCsv(text) {
+    const rows = [], row = []; let cell = '', quoted = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (quoted && ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') quoted = !quoted;
+      else if (ch === ',' && !quoted) { row.push(cell); cell = ''; }
+      else if ((ch === '\n' || ch === '\r') && !quoted) {
+        if (ch === '\r' && text[i + 1] === '\n') i++;
+        row.push(cell); cell = '';
+        if (row.some(function (v) { return v !== ''; })) rows.push(row.slice());
+        row.length = 0;
+      } else cell += ch;
+    }
+    row.push(cell);
+    if (row.some(function (v) { return v !== ''; })) rows.push(row);
+    if (!rows.length) throw new Error('CSV is empty.');
+    const headers = rows.shift().map(function (v) { return v.trim().toLowerCase(); });
+    const required = ['account_id', 'content_id', 'platform', 'posted_at', 'views'];
+    if (!required.every(function (key) { return headers.indexOf(key) !== -1; })) {
+      throw new Error('CSV columns required: ' + required.join(', '));
+    }
+    if (rows.length > 10000) throw new Error('CSV exceeds 10,000 rows.');
+    return rows.map(function (values) {
+      const item = {};
+      headers.forEach(function (key, index) { item[key] = values[index] || ''; });
+      ['views', 'reach', 'impressions', 'likes', 'comments', 'shares', 'saves'].forEach(function (key) {
+        const raw = item[key] || '0';
+        if (!/^\d+$/.test(String(raw))) throw new Error('Invalid numeric field: ' + key);
+        item[key] = Number(raw);
+      });
+      if (!item.account_id || !item.content_id || !['instagram', 'youtube'].includes(item.platform.toLowerCase()) || !item.posted_at) {
+        throw new Error('Invalid account/content/platform/date row.');
+      }
+      item.platform = item.platform.toLowerCase();
+      return item;
+    });
+  }
+
+  function renderAnalytics(rows) {
+    const groups = {};
+    rows.forEach(function (row) {
+      const key = row.account_id + '|' + row.platform;
+      (groups[key] = groups[key] || []).push(row);
+    });
+    const items = [];
+    Object.keys(groups).forEach(function (key) {
+      const group = groups[key], sorted = group.map(function (row) { return row.views; }).sort(function (a, b) { return a - b; });
+      const mid = Math.floor(sorted.length / 2), median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+      group.forEach(function (row) {
+        items.push({ row: row, median: median, ready: group.length >= 3,
+          above: group.length >= 3 && median > 0 && row.views >= median * 1.5 });
+      });
+    });
+    const ready = items.filter(function (item) { return item.ready; }).length;
+    $('analytics-summary').innerHTML = '<p class="job-meta">' + rows.length + ' imported posts · ' +
+      Object.keys(groups).length + ' isolated page/platform baselines · ' + ready +
+      ' posts with a reliable baseline. Threshold: 1.5× median views; minimum 3 samples.</p>' +
+      items.sort(function (a, b) { return b.row.views - a.row.views; }).slice(0, 30).map(function (item) {
+        return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' +
+          esc(item.row.content_id) + ' · ' + esc(item.row.account_id) + '</div><div class="run-row-sub">' +
+          esc(item.row.platform) + ' · ' + Number(item.row.views).toLocaleString() + ' views · median ' +
+          Number(item.median).toLocaleString() + '</div></div><span class="pill ' +
+          (item.above ? 'pill-approved' : 'pill-review') + '">' +
+          (item.above ? 'Above usual' : (item.ready ? 'Typical range' : 'Need more data')) + '</span></div>';
+      }).join('');
+  }
+
+  $('analytics-import-btn').addEventListener('click', function () {
+    const file = $('analytics-file').files && $('analytics-file').files[0];
+    if (!file) { setFeedback('analytics-feedback', 'CSV file select karo.', 'err'); return; }
+    if (file.size > 2000000) { setFeedback('analytics-feedback', 'CSV maximum 2 MB hai.', 'err'); return; }
+    const reader = new FileReader();
+    reader.onload = function () {
+      try {
+        state.analyticsRows = parseCsv(String(reader.result || ''));
+        localStorage.setItem('denza_metrics_v1', JSON.stringify(state.analyticsRows));
+        renderAnalytics(state.analyticsRows);
+        setFeedback('analytics-feedback', 'Metrics imported locally. Live Instagram/YouTube API connection nahi hai.', 'ok');
+      } catch (err) { setFeedback('analytics-feedback', err.message, 'err'); }
+    };
+    reader.onerror = function () { setFeedback('analytics-feedback', 'CSV read nahi ho payi.', 'err'); };
+    reader.readAsText(file);
+  });
+  $('analytics-clear-btn').addEventListener('click', function () {
+    state.analyticsRows = [];
+    localStorage.removeItem('denza_metrics_v1');
+    $('analytics-summary').innerHTML = '<p class="job-meta">No local metrics imported.</p>';
+    setFeedback('analytics-feedback', 'Local metrics cleared.', 'ok');
+  });
+
   async function boot() {
     applyTheme();
     if (!state.settings.repo) state.settings.repo = detectRepoFromUrl();
@@ -1134,6 +1409,8 @@
     renderJobs();
     loadRuns();
     loadCarouselRuns();
+    try { state.analyticsRows = JSON.parse(localStorage.getItem("denza_metrics_v1") || "[]"); } catch (_) { state.analyticsRows = []; }
+    if (state.analyticsRows.length) renderAnalytics(state.analyticsRows);
     await loadLiveData(true);
     applyDeepLink();
 
@@ -1149,6 +1426,8 @@
         loadLiveData(true);
         loadRuns();
         loadPageProfiles(state.activePageId);
+        loadFeatureRuns();
+        loadCalendar();
       }
     }
 
