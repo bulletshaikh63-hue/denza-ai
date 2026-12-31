@@ -225,6 +225,24 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
             "team_review": team_meta,
         }
 
+        if not qc["passed"]:
+            job["status"] = "rejected"
+            job["script"] = script
+            job["qc"] = qc
+            job["error"] = (
+                str(team_meta.get("error") or "Five-agent review did not pass; render and publish blocked.")
+                if team_mode and team_meta and team_meta.get("team_status") != "ready_for_human_approval"
+                else "QC Controller ne script reject kar di (auto-rewrite ke baad bhi score low)."
+            )
+            queue.insert(0, job)
+            save_queue(queue)
+            sync_dashboard()
+            telegram.send_message(
+                f"DENZA QC REJECT\nTopic: {script.get('topic')[:90]}\nQC Score: {qc['score']}/100\nKoi video upload nahi kiya — page safe raha."
+            )
+            created_jobs.append(job)
+            continue
+
         if team_mode:
             # Approval-first: persist the reviewed script and evidence before rendering.
             job.update({
@@ -240,24 +258,6 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
             telegram.send_approval_request(
                 job_id, topic_info.get("title", ""), script.get("hook", ""),
                 script.get("caption", ""), int(qc.get("score", 0))
-            )
-            created_jobs.append(job)
-            continue
-
-        if not qc["passed"]:
-            job["status"] = "rejected"
-            job["script"] = script
-            job["qc"] = qc
-            job["error"] = (
-                str(team_meta.get("error") or "Five-agent review did not pass; render and publish blocked.")
-                if team_mode and team_meta and team_meta.get("team_status") != "ready_for_human_approval"
-                else "QC Controller ne script reject kar di (auto-rewrite ke baad bhi score low)."
-            )
-            queue.insert(0, job)
-            save_queue(queue)
-            sync_dashboard()
-            telegram.send_message(
-                f"DENZA QC REJECT\nTopic: {script.get('topic')[:90]}\nQC Score: {qc['score']}/100\nKoi video upload nahi kiya — page safe raha."
             )
             created_jobs.append(job)
             continue
