@@ -141,8 +141,12 @@ def create_job_record(job_id: str, source_url: str, repository: str, token: str,
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", job_id or ""):
         raise VideoJobRecordError("Invalid job ID.")
     parsed = urlparse((source_url or "").strip())
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise VideoJobRecordError("Invalid GitHub Release URL port.") from exc
     if (parsed.scheme != "https" or parsed.hostname != "github.com" or parsed.username or parsed.password
-            or parsed.port not in (None, 443) or parsed.query or parsed.fragment
+            or port not in (None, 443) or parsed.query or parsed.fragment
             or "/releases/download/" not in parsed.path
             or Path(parsed.path).suffix.lower() not in {".mp4", ".mov", ".mkv", ".webm"}):
         raise VideoJobRecordError("Only HTTPS GitHub Release video assets are accepted.")
