@@ -28,7 +28,8 @@ def _age_hours(value: str) -> float | None:
 
 def rank_research_candidates(candidates: list[dict], niche: str, limit: int = 10) -> list[dict]:
     """Rank distinct source-backed ideas; score is a relevance/recency heuristic, not reach."""
-    if not isinstance(candidates, list) or isinstance(limit, bool) or not 1 <= limit <= 50:
+    if (not isinstance(candidates, list) or isinstance(limit, bool) or not isinstance(limit, int)
+            or not 1 <= limit <= 50 or not isinstance(niche, str)):
         raise ValueError("candidates must be a list and limit must be 1..50")
     niche_terms = _tokens(niche)
     seen = set()
@@ -38,7 +39,16 @@ def rank_research_candidates(candidates: list[dict], niche: str, limit: int = 10
             continue
         title = str(item.get("title") or "").strip()
         url = str(item.get("url") or "").strip()
-        if not title or len(title) > 300 or not url:
+        if not title or len(title) > 300 or not url or len(url) > 2048:
+            continue
+        try:
+            parsed_url = urlsplit(url)
+            valid_port = parsed_url.port is None or 1 <= parsed_url.port <= 65535
+        except ValueError:
+            continue
+        if (parsed_url.scheme.lower() not in {"http", "https"} or not parsed_url.hostname
+                or parsed_url.username or parsed_url.password or not valid_port
+                or any(ord(char) < 32 for char in url)):
             continue
         key = url.lower()
         if key in seen:
