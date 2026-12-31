@@ -70,7 +70,7 @@ class PageProfileTests(unittest.TestCase):
 
     def test_feedback_learning_requires_approval_and_page_scoped_evidence(self):
         with tempfile.TemporaryDirectory() as tmp:
-            suggestion = {"account_id": "brand_one", "dimension": "hook_type",
+            suggestion = {"account_id": "brand_one", "platform": "instagram", "dimension": "hook_type",
                           "value": "question", "sample_count": 4, "uplift_ratio": 1.6}
             with self.assertRaisesRegex(ValueError, "Human approval"):
                 approve_feedback_suggestion(tmp, "brand_one", suggestion, human_approved=False)
