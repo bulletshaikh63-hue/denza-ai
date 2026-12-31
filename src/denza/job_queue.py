@@ -58,7 +58,7 @@ def update_job_record(job_id: str, status: str, repository: str, token: str,
             record["updated_at"] = datetime.now(timezone.utc).isoformat()
             if details:
                 for key, value in details.items():
-                    if key not in {"job_id", "status", "source_url", "token"}:
+                    if key not in {"job_id", "status", "source_url", "source_type", "created_at", "token"}:
                         record[key] = value
             body = {
                 "message": f"Update Denza video job {job_id}: {status}",
@@ -140,9 +140,10 @@ def create_job_record(job_id: str, source_url: str, repository: str, token: str,
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", job_id or ""):
         raise VideoJobRecordError("Invalid job ID.")
     parsed = urlparse((source_url or "").strip())
-    if (parsed.scheme != "https" or parsed.hostname != "github.com"
+    if (parsed.scheme != "https" or parsed.hostname != "github.com" or parsed.username or parsed.password
+            or parsed.port not in (None, 443) or parsed.query or parsed.fragment
             or "/releases/download/" not in parsed.path
-            or parsed.path.rsplit("/", 1)[-1].lower().endswith((".mp4", ".mov", ".mkv", ".webm")) is False):
+            or Path(parsed.path).suffix.lower() not in {".mp4", ".mov", ".mkv", ".webm"}):
         raise VideoJobRecordError("Only HTTPS GitHub Release video assets are accepted.")
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository or ""):
         raise VideoJobRecordError("Invalid GitHub repository.")
