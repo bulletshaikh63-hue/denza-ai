@@ -40,6 +40,8 @@
     verified: false,
     lastFocus: null,
     jobsUpdatedAt: null,
+    pageProfiles: [],
+    activePageId: '',
   };
 
   function loadLS(key, fallback) {
@@ -302,6 +304,7 @@
       toast('GitHub connect ho gaya. Ab Brain Save aur Approve live chalenge.');
       loadLiveData(true);
       loadRuns();
+      loadPageProfiles(state.activePageId);
     } catch (err) {
       state.settings.token = prevToken;
       let hint = err.message;
@@ -741,6 +744,200 @@
     toast('brain.json download ho gaya — isse repo root mein upload/replace kar sakte ho.');
   });
 
+  /* ---------- Per-page style profiles ---------- */
+  const PAGE_PROFILE_DEFAULTS = {
+    brand_name: '', brand_voice: '', language: '', niche: '', audience: '',
+    content_pillars: [], banned_words: [], caption_style: '', caption_footer: '',
+    framing: '9:16', cut_style: 'balanced', caption_font: 'sans',
+    caption_color: '#FFFFFF', caption_size: 'medium',
+    caption_position: 'lower_third', target_duration_sec: 38,
+  };
+
+  function pageProfileFields(profile) {
+    const p = Object.assign({}, PAGE_PROFILE_DEFAULTS, profile || {});
+    if (!Array.isArray(p.content_pillars)) p.content_pillars = [];
+    if (!Array.isArray(p.banned_words)) p.banned_words = [];
+    $('pp-brand-name').value = p.brand_name;
+    $('pp-brand-voice').value = p.brand_voice;
+    $('pp-language').value = p.language;
+    $('pp-niche').value = p.niche;
+    $('pp-audience').value = p.audience;
+    $('pp-pillars').value = p.content_pillars.join('\n');
+    $('pp-banned').value = p.banned_words.join('\n');
+    $('pp-caption-style').value = p.caption_style;
+    $('pp-caption-footer').value = p.caption_footer;
+    $('pp-framing').value = p.framing;
+    $('pp-cut-style').value = p.cut_style;
+    $('pp-caption-font').value = p.caption_font;
+    $('pp-caption-color').value = /^#[0-9a-f]{6}$/i.test(p.caption_color) ? p.caption_color : '#FFFFFF';
+    $('pp-caption-size').value = p.caption_size;
+    $('pp-caption-position').value = p.caption_position;
+    $('pp-duration').value = p.target_duration_sec;
+  }
+
+  function renderPageProfileOptions() {
+    const select = $('page-profile-select');
+    const selected = state.activePageId;
+    select.innerHTML = '<option value="">Select a page…</option>' + state.pageProfiles.map(function (id) {
+      return '<option value="' + esc(id) + '">' + esc(id) + '</option>';
+    }).join('');
+    select.value = selected;
+    const runSelect = $('run-page-id');
+    if (runSelect) {
+      runSelect.innerHTML = '<option value="">Default Brain (no page profile)</option>' + state.pageProfiles.map(function (id) {
+        return '<option value="' + esc(id) + '">' + esc(id) + '</option>';
+      }).join('');
+      runSelect.value = selected;
+    }
+  }
+
+  function collectPageProfile() {
+    const pageId = $('page-profile-id').value.trim();
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(pageId)) return { error: 'Page ID 1–80 characters ka ho: letters, numbers, _ ya -.' };
+    const lines = function (id) { return $(id).value.split('\n').map(function (v) { return v.trim(); }).filter(Boolean); };
+    const duration = Number($('pp-duration').value);
+    if (!Number.isInteger(duration) || duration < 10 || duration > 180) return { error: 'Duration 10 se 180 seconds ke beech integer hona chahiye.' };
+    const profile = {
+      brand_name: $('pp-brand-name').value.trim(),
+      brand_voice: $('pp-brand-voice').value.trim(),
+      language: $('pp-language').value.trim(),
+      niche: $('pp-niche').value.trim(),
+      audience: $('pp-audience').value.trim(),
+      content_pillars: lines('pp-pillars'),
+      banned_words: lines('pp-banned'),
+      caption_style: $('pp-caption-style').value.trim(),
+      caption_footer: $('pp-caption-footer').value.trim(),
+      framing: $('pp-framing').value,
+      cut_style: $('pp-cut-style').value,
+      caption_font: $('pp-caption-font').value,
+      caption_color: $('pp-caption-color').value.toUpperCase(),
+      caption_size: $('pp-caption-size').value,
+      caption_position: $('pp-caption-position').value,
+      target_duration_sec: duration,
+    };
+    for (const key of ['brand_name','brand_voice','language','niche','audience','caption_style','caption_footer']) {
+      if (profile[key].length > 500) return { error: key + ' maximum 500 characters.' };
+    }
+    for (const key of ['content_pillars','banned_words']) {
+      if (profile[key].length > 50 || profile[key].some(function (v) { return v.length > 120; })) {
+        return { error: key + ' mein maximum 50 entries aur har entry 120 characters tak ho sakti hai.' };
+      }
+    }
+    return { pageId: pageId, profile: profile };
+  }
+
+  async function loadPageProfiles(selectedId) {
+    if (!state.settings.token || !state.settings.repo) {
+      setFeedback('page-profile-feedback', 'Profiles load/save karne ke liye GitHub connect karo.', 'err');
+      return;
+    }
+    setFeedback('page-profile-feedback', 'Saved profiles load ho rahe hain…', '');
+    try {
+      const path = '/repos/' + state.settings.repo + '/contents/data/pages?ref=' + encodeURIComponent(state.settings.branch || 'main');
+      let entries = [];
+      try { entries = await ghRequest(path); } catch (err) { if (err.status !== 404) throw err; }
+      state.pageProfiles = Array.isArray(entries) ? entries.filter(function (entry) { return entry.type === 'dir' && /^[A-Za-z0-9_-]{1,80}$/.test(entry.name); }).map(function (entry) { return entry.name; }).sort() : [];
+      renderPageProfileOptions();
+      if (selectedId && state.pageProfiles.indexOf(selectedId) !== -1) {
+        const file = await ghRequest('/repos/' + state.settings.repo + '/contents/data/pages/' + encodeURIComponent(selectedId) + '/style.json?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+        const profile = JSON.parse(b64DecodeUnicode(file.content));
+        state.activePageId = selectedId;
+        $('page-profile-id').value = selectedId;
+        pageProfileFields(profile);
+        renderPageProfileOptions();
+        setFeedback('page-profile-feedback', 'Profile loaded: ' + selectedId, 'ok');
+      } else {
+        state.activePageId = '';
+        $('page-profile-id').value = selectedId || '';
+        pageProfileFields(PAGE_PROFILE_DEFAULTS);
+        renderPageProfileOptions();
+        setFeedback('page-profile-feedback', state.pageProfiles.length ? 'Profile select karo ya naya Page ID likho.' : 'Abhi saved profile nahi hai. Pehla Page ID likhkar save karo.', '');
+      }
+    } catch (err) {
+      setFeedback('page-profile-feedback', 'Profile load failed: ' + err.message, 'err');
+    }
+  }
+
+  $('page-profile-select').addEventListener('change', function () {
+    const id = $('page-profile-select').value;
+    loadPageProfiles(id);
+  });
+  $('page-profile-new').addEventListener('click', function () {
+    state.activePageId = '';
+    $('page-profile-select').value = '';
+    $('run-page-id').value = '';
+    $('page-profile-id').value = '';
+    pageProfileFields(PAGE_PROFILE_DEFAULTS);
+    setFeedback('page-profile-feedback', 'Naya profile ready. Unique Page ID daalo.', '');
+  });
+  $('page-profile-save').addEventListener('click', async function () {
+    const result = collectPageProfile();
+    if (result.error) { setFeedback('page-profile-feedback', result.error, 'err'); return; }
+    if (!state.settings.token || !state.settings.repo) {
+      setFeedback('page-profile-feedback', 'GitHub connect nahi hai. Profile browser se repo mein save nahi hua.', 'err');
+      requireConnection('Page profile save karne ke liye Contents: Read and Write permission chahiye.');
+      return;
+    }
+    const btn = $('page-profile-save');
+    btn.disabled = true;
+    setFeedback('page-profile-feedback', 'Page profile GitHub par save ho raha hai…', '');
+    try {
+      await writeRepoFile('data/pages/' + result.pageId + '/style.json', JSON.stringify(result.profile, null, 2), 'denza: save page style profile ' + result.pageId);
+      state.activePageId = result.pageId;
+      if (state.pageProfiles.indexOf(result.pageId) === -1) state.pageProfiles.push(result.pageId);
+      state.pageProfiles.sort();
+      renderPageProfileOptions();
+      $('page-profile-id').value = result.pageId;
+      setFeedback('page-profile-feedback', 'Saved: data/pages/' + result.pageId + '/style.json', 'ok');
+      toast('Page style profile GitHub par save ho gaya.');
+    } catch (err) {
+      setFeedback('page-profile-feedback', 'Save failed: ' + err.message, 'err');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('brain-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const res = collectBrainForm();
+    if (res.error) { setFeedback('brain-feedback', res.error, 'err'); toast(res.error); return; }
+    if (!state.settings.token || !state.settings.repo) {
+      setFeedback('brain-feedback', 'Changes form mein ready hain, par GitHub connect nahi hai — isliye repo par save nahi hue. “Download brain.json” se file save karke repo mein replace kar sakte ho, ya GitHub connect karo.', 'err');
+      toast('GitHub connect karoge toh Brain ek click mein live save hoga.', 'Connect GitHub', function () { openSettings(''); });
+      return;
+    }
+    const btn = $('brain-save-btn');
+    btn.disabled = true;
+    setFeedback('brain-feedback', 'brain.json GitHub par save ho raha hai…', '');
+    try {
+      await writeRepoFile('brain.json', JSON.stringify(res.brain, null, 2), 'denza: update Brain rules from dashboard');
+      state.brain = res.brain;
+      updateSidebarBrain();
+      setFeedback('brain-feedback', 'Saved! Nayi Brain rules agli generation run se apply hongi.', 'ok');
+      toast('Brain rules GitHub par save ho gayi.');
+    } catch (err) {
+      setFeedback('brain-feedback', 'Save failed: ' + err.message + ' (Contents: Read and Write permission check karo).', 'err');
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $('brain-download-btn').addEventListener('click', function () {
+    const res = collectBrainForm();
+    if (res.error) { toast(res.error); return; }
+    const blob = new Blob([JSON.stringify(res.brain, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'brain.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    toast('brain.json download ho gaya — isse repo root mein upload/replace kar sakte ho.');
+  });
+
+
   /* ---------- New Run & Runs List ---------- */
   $('run-form').addEventListener('submit', async function (e) {
     e.preventDefault();
@@ -758,7 +955,7 @@
     try {
       await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/autopilot.yml/dispatches', {
         method: 'POST',
-        body: { ref: state.settings.branch || 'main', inputs: { topic: topic, count: String(count), mode: mode } },
+        body: { ref: state.settings.branch || 'main', inputs: { topic: topic, count: String(count), mode: mode, page_id: $('run-page-id').value || '' } },
       });
       setFeedback('run-feedback', 'Success! Workflow dispatch ho gaya. GitHub runner queue + render milakar ~5–8 minute mein reel Telegram par aayegi (auto mode mein post bhi).', 'ok');
       toast('Run started on GitHub Actions.');
@@ -951,6 +1148,7 @@
       if (state.verified) {
         loadLiveData(true);
         loadRuns();
+        loadPageProfiles(state.activePageId);
       }
     }
 
