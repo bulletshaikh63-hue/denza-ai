@@ -123,6 +123,10 @@ def build_import_provenance(rows: list[dict], imported_at: str | None = None, st
         if imported.tzinfo is None:
             imported = imported.replace(tzinfo=timezone.utc)
         imported = imported.astimezone(timezone.utc)
+        # A caller-supplied future import time must not make old or invalid
+        # platform metrics appear fresh enough to influence content feedback.
+        if imported > datetime.now(timezone.utc):
+            raise AnalyticsError("imported_at cannot be in the future.")
 
     parsed_dates = []
     invalid_dates = 0
