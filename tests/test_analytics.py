@@ -54,5 +54,41 @@ class AnalyticsTests(unittest.TestCase):
         self.assertFalse(any(x["above_usual"] for x in result["items"]))
 
 
+    def test_provenance_reports_source_coverage_and_freshness(self):
+        rows = [
+            {"account_id": "page_a", "content_id": "1", "platform": "instagram",
+             "posted_at": "2026-12-20T10:00:00+05:30", "views": 100},
+            {"account_id": "page_b", "content_id": "2", "platform": "youtube",
+             "posted_at": "2026-11-01T10:00:00+05:30", "views": 200},
+        ]
+        result = summarize_performance(rows)
+        provenance = result["provenance"]
+        self.assertEqual(provenance["source"], "user_imported_platform_insights_csv")
+        self.assertFalse(provenance["live_api_connected"])
+        self.assertEqual(provenance["row_count"], 2)
+        self.assertEqual(provenance["account_count"], 2)
+        self.assertEqual(provenance["platform_count"], 2)
+        self.assertEqual(provenance["freshness_status"], "fresh")
+        self.assertEqual(provenance["latest_post_age_days"], 11)
+
+    def test_provenance_marks_old_or_unparseable_data(self):
+        old_rows = [{"account_id": "a", "content_id": "1", "platform": "youtube",
+                     "posted_at": "2026-10-01T00:00:00+00:00", "views": 10}]
+        old = summarize_performance(old_rows)["provenance"]
+        self.assertEqual(old["freshness_status"], "stale")
+        bad_rows = [{"account_id": "a", "content_id": "1", "platform": "youtube",
+                     "posted_at": "not-a-date", "views": 10}]
+        unknown = summarize_performance(bad_rows)["provenance"]
+        self.assertEqual(unknown["freshness_status"], "unknown")
+        self.assertEqual(unknown["invalid_or_future_date_count"], 1)
+
+    def test_provenance_rejects_invalid_freshness_configuration(self):
+        from denza.analytics import build_import_provenance
+        row = {"account_id": "a", "content_id": "1", "platform": "youtube",
+               "posted_at": "2026-12-01", "views": 10}
+        with self.assertRaises(AnalyticsError):
+            build_import_provenance([row], stale_after_days=0)
+
+
 if __name__ == "__main__":
     unittest.main()
