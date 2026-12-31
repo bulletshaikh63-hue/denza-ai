@@ -1202,7 +1202,7 @@
 
   $('research-form').addEventListener('submit', function (event) {
     event.preventDefault();
-    dispatchWorkflow('research.yml', { topic: $('research-topic').value.trim(), limit: $('research-limit').value },
+    dispatchWorkflow('research.yml', { topic: $('research-topic').value.trim(), limit: $('research-limit').value, competitor_channels: $('research-competitors').value.trim() },
       'research-feedback', 'Niche research');
   });
 
