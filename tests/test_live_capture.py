@@ -45,6 +45,19 @@ class LiveCaptureTests(unittest.TestCase):
         get.assert_called_once()
 
     @patch("denza.live_capture.requests.get")
+    def test_rejects_playlist_with_too_many_segment_references(self, get):
+        response = MagicMock()
+        response.__enter__.return_value = response
+        response.encoding = "utf-8"
+        response.headers = {}
+        response.status_code = 200
+        playlist = "#EXTM3U\\n" + "".join(f"segment-{index}.ts\\n" for index in range(5001))
+        response.iter_content.return_value = [playlist.encode()]
+        get.return_value = response
+        with self.assertRaisesRegex(LiveCaptureError, "too many"):
+            validate_hls_playlist("https://media.example/live/index.m3u8", {"media.example"})
+
+    @patch("denza.live_capture.requests.get")
     def test_rejects_oversized_playlist_from_content_length_before_reading(self, get):
         response = MagicMock()
         response.__enter__.return_value = response
