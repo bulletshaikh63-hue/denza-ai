@@ -422,6 +422,9 @@ def create_long_video_clips(video_path: str | Path, output_dir: str | Path,
         raise LongVideoError("Transcription returned no usable speech segments.")
     windows = [trim_silent_edges(segments, window) for window in
                select_clip_windows(segments, duration, max_clips, min_clip_seconds, max_clip_seconds)]
+    from .semantic_highlights import rank_semantic_highlights
+    semantic = rank_semantic_highlights(windows, segments)
+    windows = semantic["windows"]
     clips = []
     for index, window in enumerate(windows, 1):
         stem = f"clip_{index:02d}"
@@ -432,9 +435,12 @@ def create_long_video_clips(video_path: str | Path, output_dir: str | Path,
         export_vertical_clip(source, window, mp4, srt, width=width, height=height,
                              keep_intervals=keep_intervals)
         clips.append({"id": stem, **asdict(window), "video": mp4.name, "captions": srt.name,
+                      "semantic_reason": semantic["reasons"][index - 1],
+                      "ranking_provider": semantic["provider"],
                       "status": "awaiting_human_review"})
     manifest = {"source_name": source.name, "source_duration_sec": round(duration, 3),
                 "transcription_segments": len(segments), "clip_count": len(clips),
+                "highlight_ranking_provider": semantic["provider"],
                 "approval_required": True, "published": False, "clips": clips}
     (output / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
     return manifest
