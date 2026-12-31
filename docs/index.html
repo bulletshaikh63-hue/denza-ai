@@ -499,13 +499,14 @@
         <section class="view" id="view-analytics" aria-labelledby="analytics-heading">
           <div class="section-head"><div><h2 id="analytics-heading" class="page-title">Page Analytics</h2><p class="page-sub">Import official Instagram/YouTube insights CSV to calculate per-page baselines and above-usual signals.</p></div></div>
           <div class="panel form-panel">
-            <p class="job-meta">CSV fields: account_id, content_id, platform, posted_at, views. Optional: reach, impressions, likes, comments, shares, saves. Imported metrics stay in this browser only; no live platform API is claimed.</p>
+            <p class="job-meta">CSV fields: account_id, content_id, platform, posted_at, views. Optional: reach, impressions, likes, comments, shares, saves, content_pillar, hook_type, caption_length, duration_sec. Imported metrics stay in this browser only; no live platform API is claimed.</p>
             <label class="field"><span>Import platform insights CSV</span><input id="analytics-file" class="input" type="file" accept=".csv,text/csv"></label>
             <button type="button" class="btn btn-primary" id="analytics-import-btn">Analyze metrics</button>
             <button type="button" class="btn btn-ghost" id="analytics-clear-btn">Clear local metrics</button>
             <p id="analytics-feedback" class="form-feedback" role="status"></p>
           </div>
           <div class="panel"><h3 class="block-title">Above-usual performance</h3><div id="analytics-summary" class="runs-list"><p class="job-meta">Import an official insights CSV to calculate a baseline.</p></div></div>
+          <div class="panel"><h3 class="block-title">Page feedback suggestions</h3><p class="job-meta">Optional CSV columns content_pillar and hook_type se minimum 3 samples par signals. Suggestions automatic style changes nahi karte.</p><div id="analytics-feedback-list" class="runs-list"><p class="job-meta">Import rows with content_pillar or hook_type to calculate suggestions.</p></div></div>
         </section>
 
         <!-- APPROVAL-ONLY DM DRAFT VIEW -->
