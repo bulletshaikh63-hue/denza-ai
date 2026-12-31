@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import math
 import re
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .util import load_json, save_json
@@ -116,6 +116,10 @@ def approve_feedback_suggestion(root: str | Path, page_id: str, suggestion: dict
         parsed_import = None
     if parsed_import is None or parsed_import.tzinfo is None:
         raise ValueError("Feedback evidence requires a timezone-aware import timestamp")
+    import_date = parsed_import.astimezone(timezone.utc).date()
+    age_days = (datetime.now(timezone.utc).date() - import_date).days
+    if age_days < 0 or age_days > 30:
+        raise ValueError("Feedback evidence import timestamp must be current and no more than 30 days old")
     if suggestion.get("approval_block_reason") is not None:
         raise ValueError("Feedback evidence is marked as blocked")
     if suggestion.get("platform") not in {"instagram", "youtube"}:
