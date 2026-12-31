@@ -44,3 +44,12 @@ See [12-feature implementation and acceptance matrix](FEATURE_PARITY_IMPLEMENTAT
 - https://solodac.com/
 - https://katran.solodac.com/terms
 - https://katran.solodac.com/privacy
+
+
+## Latest implementation update — 31 December 2026
+
+- Added a five-minute GitHub Actions calendar monitor that scans persisted calendar entries.
+- Due entries move idempotently from `scheduled` to `due_for_review` only when `human_approved` is explicitly true.
+- Added the `calendar-review-due` CLI command and regression tests for due detection, idempotency and the approval gate.
+- The monitor does not publish, upload or send content. A person must still review and perform the final publishing action.
+- Scheduled GitHub Actions cron execution starts only after this workflow is present on the repository default branch; the current work remains in the open feature PR until merged.
