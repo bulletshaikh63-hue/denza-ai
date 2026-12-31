@@ -1,7 +1,8 @@
 import tempfile
 import unittest
 from pathlib import Path
-from denza.schedule import ScheduleError, add_calendar_entry, load_calendar, validate_entry
+from datetime import datetime, timezone
+from denza.schedule import ScheduleError, add_calendar_entry, load_calendar, validate_entry, move_due_entries_to_review
 
 
 class ScheduleTests(unittest.TestCase):
