@@ -17,7 +17,7 @@ This is an independent Denza implementation of comparable creator-workflow capab
 | 9 | Semantic highlight detection/ranking | Optional Gemini/Grok/Groq semantic scoring with transparent transcript heuristic fallback and per-clip reason | Partial. Semantic provider scoring requires configured provider keys; manual editorial acceptance remains. |
 | 10 | Unified approval board, calendar and audit trail | Existing approval/reject/regenerate board plus page/platform calendar entries and visible audit events for draft/approved slot creation; scheduling requires human approval | Partial. A five-minute GitHub Actions monitor moves due, human-approved calendar entries into a `due_for_review` queue; it never publishes. The workflow's scheduled execution begins only after merge to the default branch. Audit JSON remains repository-editable, not tamper-proof. |
 | 11 | Safe Instagram/YouTube publishing | Existing YouTube refresh-token upload and Instagram Graph publishing; human approval; Instagram autopilot disabled by default and gated behind 10 consecutive approvals | Partial. Instagram token lifecycle/permission verification and production OAuth disconnect/rotation still require account setup and acceptance. YouTube remains manual for autopilot. |
-| 12 | Per-page analytics feedback loop | CSV insights import, account/platform-isolated median baselines and above-usual signals; explicit human-approved feedback application now validates page ownership, platform, evidence sample count and finite uplift | Partial. CSV-derived pillar/hook suggestions now have a dashboard approval action that writes only to the exactly matching page profile in GitHub; live insights API ingestion and production account acceptance remain unconnected. |
+| 12 | Per-page analytics feedback loop | CSV insights import, account/platform-isolated median baselines, above-usual signals and explicit human-approved page feedback; provenance now records CSV origin, import time, coverage, parseable date range and fresh/stale/unknown status | Partial. Dashboard displays the local import timestamp and latest-post freshness without implying a live API connection; live insights ingestion and production account acceptance remain unconnected. |
 
 ## Safety and publishing gates
 
@@ -32,6 +32,13 @@ This is an independent Denza implementation of comparable creator-workflow capab
 ## Dashboard
 
 The mobile dashboard now exposes Research, Video Lab, Calendar and Analytics alongside Board, Brain, Create, Carousel and DM Drafts. DM helpers include account/permission-checked keyword-triggered reply drafts; sending remains disabled. Workflow dispatches require the existing GitHub connection. Research, long-video, reference analysis, voiceover sync and live capture create GitHub Actions artifacts for review.
+
+## Analytics provenance update
+
+- CSV analytics now return explicit source, non-live status, import timestamp, row/account/platform coverage, parseable post-date range, invalid/future date count and latest-post freshness.
+- Freshness is fresh (latest parseable post within 30 days), stale (older than 30 days), or unknown (no usable date); the Python helper accepts a bounded 1–365 day threshold.
+- The dashboard shows CSV provenance, local import time, latest-post age and post-date range. Older browser imports without an import timestamp are labelled unavailable.
+- Automated regression tests cover fresh, stale, unknown and invalid-threshold cases. CI is pending on PR #78; this is not yet counted as merged or production-verified.
 
 ## Verification
 
