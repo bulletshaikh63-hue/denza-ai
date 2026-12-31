@@ -6,7 +6,7 @@ This is an independent Denza implementation of comparable creator-workflow capab
 
 | # | Capability | Denza implementation in this branch | Status / remaining acceptance |
 |---|---|---|---|
-| 1 | Niche research, trends and competitor/page baselines | RSS/news discovery, relevance/recency ranking, research artifact workflow; per-page metrics CSV baseline and 1.5× above-usual signal | Partial. Competitor public-page scanning and direct platform insights API are not connected; metrics are user-imported. |
+| 1 | Niche research, trends and competitor/page baselines | RSS/news discovery, relevance/recency ranking; official YouTube Data API v3 public channel profile, recent-video medians and explainable 1.5× above-usual flags; per-page metrics CSV baseline | Partial. Instagram competitor/page API baselines and live platform insights are not connected. |
 | 2 | AI short-form Reel generation | Existing research → script → QC → TTS/captions → visuals → FFmpeg render → approval pipeline | Implemented backend. Real account/page acceptance and provider-key testing remain. |
 | 3 | Voiceover-to-video synchronization | Word-timed captions, long-video timeline remapping, dedicated release-asset voiceover mux workflow | Implemented backend. Real licensed video/audio pair acceptance remains. |
 | 4 | Reference-Reel analysis/recreation | Authorized release-asset analysis, transcript/structure report and fresh recreation guidance | Partial. It deliberately does not copy dialogue, exact edits, music or visuals; real media acceptance remains. |
@@ -15,7 +15,7 @@ This is an independent Denza implementation of comparable creator-workflow capab
 | 7 | Persistent per-page brand/style memory | Isolated page profiles with brand voice, audience, captions, framing and style presets | Partial. Feedback-driven style learning is not yet automatic. |
 | 8 | AI scripting/planning in configured page voice | Page profile is overlaid into Brain before script/team generation; five agents and two judges remain approval-gated | Implemented backend. Manual multi-page acceptance remains. |
 | 9 | Semantic highlight detection/ranking | Optional Gemini/Grok/Groq semantic scoring with transparent transcript heuristic fallback and per-clip reason | Partial. Semantic provider scoring requires configured provider keys; manual editorial acceptance remains. |
-| 10 | Unified approval board, calendar and audit trail | Existing approval/reject/regenerate board plus persistent page/platform calendar entries; scheduling requires human approval | Partial. Calendar is a planning record; no background scheduler is claimed. |
+| 10 | Unified approval board, calendar and audit trail | Existing approval/reject/regenerate board plus page/platform calendar entries and visible audit events for draft/approved slot creation; scheduling requires human approval | Partial. Audit JSON is repository-editable, not tamper-proof; calendar is a planning record and no background scheduler is claimed. |
 | 11 | Safe Instagram/YouTube publishing | Existing YouTube refresh-token upload and Instagram Graph publishing; human approval; Instagram autopilot disabled by default and gated behind 10 consecutive approvals | Partial. Instagram token lifecycle/permission verification and production OAuth disconnect/rotation still require account setup and acceptance. YouTube remains manual for autopilot. |
 | 12 | Per-page analytics feedback loop | CSV insights import, account/platform-isolated median baselines and above-usual signals | Partial. Imported metrics stay local in the browser; live insights API ingestion and automatic recommendation feedback are not connected. |
 
@@ -31,7 +31,7 @@ This is an independent Denza implementation of comparable creator-workflow capab
 
 ## Dashboard
 
-The mobile dashboard now exposes Research, Video Lab, Calendar and Analytics alongside Board, Brain, Create, Carousel and DM Drafts. Workflow dispatches require the existing GitHub connection. Research, long-video, reference analysis, voiceover sync and live capture create GitHub Actions artifacts for review.
+The mobile dashboard now exposes Research, Video Lab, Calendar and Analytics alongside Board, Brain, Create, Carousel and DM Drafts. DM helpers include account/permission-checked keyword-triggered reply drafts; sending remains disabled. Workflow dispatches require the existing GitHub connection. Research, long-video, reference analysis, voiceover sync and live capture create GitHub Actions artifacts for review.
 
 ## Verification
 
@@ -43,8 +43,8 @@ The mobile dashboard now exposes Research, Video Lab, Calendar and Analytics alo
 
 ## Remaining work
 
-1. Add direct supported Instagram/YouTube insights API ingestion and account connection lifecycle.
+1. Add supported Instagram insights API ingestion and full account connection lifecycle; public YouTube competitor baselines are now implemented through the official API.
 2. Add licensed/owned carousel image sourcing and inline Clips Library artifact preview.
-3. Add competitor/page public baseline ingestion where supported by platform terms and official APIs.
+3. Expand competitor/page baseline coverage to supported Instagram public/account data where official APIs and permissions allow.
 4. Add feedback-driven per-page style learning and analytics-to-topic recommendations.
 5. Complete real-device, real-account and authorized-media manual acceptance.
