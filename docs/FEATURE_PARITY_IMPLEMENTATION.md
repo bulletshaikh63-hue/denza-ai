@@ -17,7 +17,7 @@ This is an independent Denza implementation of comparable creator-workflow capab
 | 9 | Semantic highlight detection/ranking | Optional Gemini/Grok/Groq semantic scoring with transparent transcript heuristic fallback and per-clip reason | Partial. Semantic provider scoring requires configured provider keys; manual editorial acceptance remains. |
 | 10 | Unified approval board, calendar and audit trail | Existing approval/reject/regenerate board plus page/platform calendar entries and visible audit events for draft/approved slot creation; scheduling requires human approval | Partial. Audit JSON is repository-editable, not tamper-proof; calendar is a planning record and no background scheduler is claimed. |
 | 11 | Safe Instagram/YouTube publishing | Existing YouTube refresh-token upload and Instagram Graph publishing; human approval; Instagram autopilot disabled by default and gated behind 10 consecutive approvals | Partial. Instagram token lifecycle/permission verification and production OAuth disconnect/rotation still require account setup and acceptance. YouTube remains manual for autopilot. |
-| 12 | Per-page analytics feedback loop | CSV insights import, account/platform-isolated median baselines and above-usual signals | Partial. Imported metrics stay local in the browser; live insights API ingestion and automatic recommendation feedback are not connected. |
+| 12 | Per-page analytics feedback loop | CSV insights import, account/platform-isolated median baselines and above-usual signals; explicit human-approved feedback application now validates page ownership, platform, evidence sample count and finite uplift | Partial. Imported metrics stay local in the browser; live insights API ingestion and automatic suggestion generation remain unconnected. |
 
 ## Safety and publishing gates
 
@@ -46,5 +46,5 @@ The mobile dashboard now exposes Research, Video Lab, Calendar and Analytics alo
 1. Add supported Instagram insights API ingestion and full account connection lifecycle; public YouTube competitor baselines are now implemented through the official API.
 2. Add licensed/owned carousel image sourcing and inline Clips Library artifact preview.
 3. Expand competitor/page baseline coverage to supported Instagram public/account data where official APIs and permissions allow.
-4. Add feedback-driven per-page style learning and analytics-to-topic recommendations.
+4. Connect analytics-derived suggestion generation to the approval-only page feedback learner; add analytics-to-topic recommendations after live data permissions and provenance are available.
 5. Complete real-device, real-account and authorized-media manual acceptance.
