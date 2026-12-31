@@ -60,6 +60,18 @@ class AnalyticsTests(unittest.TestCase):
         result = derive_feedback_suggestions(rows, imported_at="2026-12-31T00:00:00+00:00")
         self.assertEqual(result["suggestions"], [])
 
+    def test_baseline_configuration_rejects_non_integer_samples_and_non_finite_thresholds(self):
+        rows = [{"account_id": "a", "content_id": "1", "platform": "youtube",
+                 "posted_at": "2026-12-20", "views": 10}]
+        for value in (True, 2.5, "3", 1):
+            with self.subTest(min_samples=value), self.assertRaises(AnalyticsError):
+                summarize_performance(rows, min_samples=value)
+            with self.subTest(feedback_min_samples=value), self.assertRaises(AnalyticsError):
+                derive_feedback_suggestions(rows, min_samples=value)
+        for threshold in (True, float("nan"), float("inf"), float("-inf"), "1.5"):
+            with self.subTest(uplift_ratio=threshold), self.assertRaises(AnalyticsError):
+                summarize_performance(rows, uplift_ratio=threshold)
+
     def test_small_sample_does_not_claim_above_usual(self):
         rows = [{"account_id":"a","content_id":str(i),"platform":"youtube","posted_at":"2026-12-01","views":1000} for i in range(2)]
         result = summarize_performance(rows)
