@@ -159,6 +159,8 @@ jobs:
 
       - name: Render only after explicit human approval
         if: inputs.stage == 'render' && inputs.approved == true
+        env:
+          PYTHONPATH: src
         run: |
           python -m denza.cli carousel --stage render --approved \
             --draft-file output/carousel-draft/drafts.json \
