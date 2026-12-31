@@ -45,8 +45,20 @@ class AnalyticsTests(unittest.TestCase):
                         if item["account_id"] == "page_a" and item["dimension"] == "content_pillar"
                         and item["value"] == "tutorial")
         self.assertGreater(tutorial["uplift_ratio"], 1.0)
+        self.assertEqual(tutorial["comparison_basis"], "other_labeled_posts_same_page_and_platform")
+        self.assertEqual(tutorial["comparison_sample_count"], 3)
+        self.assertEqual(tutorial["comparison_median_views"], 110.0)
         self.assertFalse(tutorial["automatic_profile_change"])
         self.assertFalse(result["automatic_profile_change"])
+
+    def test_feedback_requires_a_distinct_labeled_comparison_group(self):
+        rows = [
+            {"account_id": "page_a", "content_id": str(i), "platform": "instagram",
+             "posted_at": "2026-12-20", "views": 100 + i * 10, "content_pillar": "tutorial"}
+            for i in range(4)
+        ]
+        result = derive_feedback_suggestions(rows, imported_at="2026-12-31T00:00:00+00:00")
+        self.assertEqual(result["suggestions"], [])
 
     def test_small_sample_does_not_claim_above_usual(self):
         rows = [{"account_id":"a","content_id":str(i),"platform":"youtube","posted_at":"2026-12-01","views":1000} for i in range(2)]
