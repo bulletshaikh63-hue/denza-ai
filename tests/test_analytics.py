@@ -60,6 +60,17 @@ class AnalyticsTests(unittest.TestCase):
         with self.assertRaisesRegex(AnalyticsError, "headers"):
             import_metrics_csv(csv_text)
 
+    def test_rejects_non_text_identity_and_import_timestamps(self):
+        base = {"account_id": "a", "content_id": "1", "platform": "youtube",
+                "posted_at": "2026-12-20", "views": 10}
+        for field in ("account_id", "content_id", "platform", "posted_at"):
+            with self.subTest(field=field), self.assertRaises(AnalyticsError):
+                validate_metric_row({**base, field: 123})
+        with self.assertRaises(AnalyticsError):
+            build_import_provenance([base], imported_at=123)
+        with self.assertRaises(AnalyticsError):
+            build_import_provenance([base], imported_at="  ")
+
     def test_rejects_non_integer_and_non_finite_numeric_inputs(self):
         base = {"account_id": "a", "content_id": "1", "platform": "youtube",
                 "posted_at": "2026-12-20", "views": 10}

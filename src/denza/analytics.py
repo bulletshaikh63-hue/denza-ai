@@ -35,10 +35,16 @@ def _non_negative_integer(value, field: str) -> int:
 def validate_metric_row(row: dict) -> dict:
     if not isinstance(row, dict):
         raise AnalyticsError("Metric row must be an object.")
-    account = str(row.get("account_id") or "").strip()
-    content = str(row.get("content_id") or "").strip()
-    platform = str(row.get("platform") or "").strip().lower()
-    posted_at = str(row.get("posted_at") or "").strip()
+    account_value = row.get("account_id")
+    content_value = row.get("content_id")
+    platform_value = row.get("platform")
+    posted_value = row.get("posted_at")
+    if not all(isinstance(value, str) for value in (account_value, content_value, platform_value, posted_value)):
+        raise AnalyticsError("account_id, content_id, platform and posted_at must be text.")
+    account = account_value.strip()
+    content = content_value.strip()
+    platform = platform_value.strip().lower()
+    posted_at = posted_value.strip()
     if not account or len(account) > 120 or not content or len(content) > 160:
         raise AnalyticsError("account_id and content_id are required.")
     if platform not in {"instagram", "youtube"}:
@@ -108,8 +114,10 @@ def build_import_provenance(rows: list[dict], imported_at: str | None = None, st
     if imported_at is None:
         imported = datetime.now(timezone.utc)
     else:
+        if not isinstance(imported_at, str) or not imported_at.strip():
+            raise AnalyticsError("imported_at must be an ISO-8601 timestamp string.")
         try:
-            imported = datetime.fromisoformat(str(imported_at).replace("Z", "+00:00"))
+            imported = datetime.fromisoformat(imported_at.strip().replace("Z", "+00:00"))
         except (TypeError, ValueError):
             raise AnalyticsError("imported_at must be an ISO-8601 timestamp.")
         if imported.tzinfo is None:
