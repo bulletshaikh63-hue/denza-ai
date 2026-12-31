@@ -187,6 +187,19 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
                 provider = "five-agents-two-judges"
                 attempts = int(team_meta.get("revision_rounds", 0)) + 1
             except Exception as team_error:
+                team_meta = getattr(team_error, "review", None) or {
+                    "team_status": "blocked",
+                    "agents": ["scout", "strategist", "creator", "editor", "publisher"],
+                    "judges": ["sentinel", "oracle"],
+                    "agent_results": {},
+                    "judge_results": {},
+                    "error": str(team_error)[:500],
+                    "human_approval_required": True,
+                    "published": False,
+                }
+                team_meta.setdefault("error", str(team_error)[:500])
+                team_meta["human_approval_required"] = True
+                team_meta["published"] = False
                 script = {"topic": topic_info.get("title", ""), "hook": "", "scenes": [], "caption": "", "hashtags": []}
                 provider = "five-agents-two-judges-blocked"
                 qc = {"passed": False, "score": 0, "critical": True, "checks": [
@@ -216,7 +229,11 @@ def run_pipeline(count: int = 1, topic_override: str = "", mode_override: str = 
             job["status"] = "rejected"
             job["script"] = script
             job["qc"] = qc
-            job["error"] = "QC Controller ne script reject kar di (auto-rewrite ke baad bhi score low)."
+            job["error"] = (
+                str(team_meta.get("error") or "Five-agent review did not pass; render and publish blocked.")
+                if team_mode and team_meta and team_meta.get("team_status") != "ready_for_human_approval"
+                else "QC Controller ne script reject kar di (auto-rewrite ke baad bhi score low)."
+            )
             queue.insert(0, job)
             save_queue(queue)
             sync_dashboard()
