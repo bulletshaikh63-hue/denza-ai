@@ -60,7 +60,7 @@ def update_job_record(job_id: str, status: str, repository: str, token: str,
             record["updated_at"] = datetime.now(timezone.utc).isoformat()
             if details:
                 for key, value in details.items():
-                    if key not in {"job_id", "status", "source_url", "source_type", "created_at", "token"}:
+                    if key not in {"job_id", "status", "source_url", "stream_url", "source_type", "resume_run_id", "created_at", "token"}:
                         record[key] = value
             body = {
                 "message": f"Update Denza video job {job_id}: {status}",
