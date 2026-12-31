@@ -52,6 +52,25 @@ class AgentTeamTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             run_denza_team({"topic": "test"}, agents=agents, judges=judges)
 
+    def test_invalid_provider_container_fails_with_clear_error(self):
+        with self.assertRaisesRegex(ValueError, "mappings"):
+            run_denza_team({"topic": "test"}, agents=None, judges={})
+
+    def test_publisher_cannot_bypass_human_approval(self):
+        for unsafe in (
+            {"publish": True}, {"published": True}, {"send": True},
+            {"sent": True}, {"auto_publish": True}, {"autopost": True},
+            {"approval_required": False},
+        ):
+            with self.subTest(unsafe=unsafe):
+                agents, judges, _ = self.providers()
+                agents["publisher"] = lambda payload, value=unsafe: {"status": "ok", **value}
+                result = run_denza_team({"topic": "test"}, agents=agents, judges=judges)
+                self.assertEqual(result.status, "blocked_by_publishing_gate")
+                self.assertTrue(result.human_approval_required)
+                self.assertFalse(result.published)
+                self.assertEqual(result.judge_results, {})
+
 
 if __name__ == "__main__":
     unittest.main()
