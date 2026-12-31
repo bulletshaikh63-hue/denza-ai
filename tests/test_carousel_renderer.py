@@ -62,6 +62,24 @@ class CarouselRendererTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 render_carousel(self.make_draft(), tmp, brand_name="")
 
+    def test_embeds_rights_cleared_image_and_attribution_in_manifest_and_zip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            asset_path = root / "owned.png"
+            Image.new("RGB", (64, 48), (30, 90, 120)).save(asset_path)
+            asset = {
+                "id": "owned_photo", "path": str(asset_path), "license": "owned",
+                "creator": "Denza Studio", "attribution": "Original photo by Denza Studio",
+                "source_url": "", "rights_confirmed": True,
+                "sha256": hashlib.sha256(asset_path.read_bytes()).hexdigest(),
+            }
+            result = render_carousel(self.make_draft(), root / "rendered", slide_assets={1: asset})
+            manifest = json.loads(result.manifest_path.read_text(encoding="utf-8"))
+            self.assertEqual(manifest["slides"][0]["asset"]["license"], "owned")
+            self.assertEqual(manifest["slides"][0]["asset"]["attribution"], "Original photo by Denza Studio")
+            with zipfile.ZipFile(result.archive_path) as archive:
+                self.assertIn("assets/slide-01-owned_photo.png", archive.namelist())
+
     def test_refuses_non_approval_required_draft(self):
         draft = self.make_draft()
         invalid = CarouselDraft(topic=draft.topic, slides=draft.slides, status="approved")
