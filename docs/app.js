@@ -759,7 +759,7 @@
   /* ---------- Per-page style profiles ---------- */
   const PAGE_PROFILE_DEFAULTS = {
     brand_name: '', brand_voice: '', language: '', niche: '', audience: '',
-    content_pillars: [], banned_words: [], caption_style: '', caption_footer: '',
+    content_pillars: [], preferred_hooks: [], banned_words: [], caption_style: '', caption_footer: '',
     framing: '9:16', cut_style: 'balanced', caption_font: 'sans',
     caption_color: '#FFFFFF', caption_size: 'medium',
     caption_position: 'lower_third', target_duration_sec: 38,
@@ -768,6 +768,7 @@
   function pageProfileFields(profile) {
     const p = Object.assign({}, PAGE_PROFILE_DEFAULTS, profile || {});
     if (!Array.isArray(p.content_pillars)) p.content_pillars = [];
+    if (!Array.isArray(p.preferred_hooks)) p.preferred_hooks = [];
     if (!Array.isArray(p.banned_words)) p.banned_words = [];
     $('pp-brand-name').value = p.brand_name;
     $('pp-brand-voice').value = p.brand_voice;
@@ -775,6 +776,7 @@
     $('pp-niche').value = p.niche;
     $('pp-audience').value = p.audience;
     $('pp-pillars').value = p.content_pillars.join('\n');
+    $('pp-preferred-hooks').value = p.preferred_hooks.join('\\n');
     $('pp-banned').value = p.banned_words.join('\n');
     $('pp-caption-style').value = p.caption_style;
     $('pp-caption-footer').value = p.caption_footer;
@@ -816,6 +818,7 @@
       niche: $('pp-niche').value.trim(),
       audience: $('pp-audience').value.trim(),
       content_pillars: lines('pp-pillars'),
+      preferred_hooks: lines('pp-preferred-hooks'),
       banned_words: lines('pp-banned'),
       caption_style: $('pp-caption-style').value.trim(),
       caption_footer: $('pp-caption-footer').value.trim(),
@@ -830,7 +833,7 @@
     for (const key of ['brand_name','brand_voice','language','niche','audience','caption_style','caption_footer']) {
       if (profile[key].length > 500) return { error: key + ' maximum 500 characters.' };
     }
-    for (const key of ['content_pillars','banned_words']) {
+    for (const key of ['content_pillars','preferred_hooks','banned_words']) {
       if (profile[key].length > 50 || profile[key].some(function (v) { return v.length > 120; })) {
         return { error: key + ' mein maximum 50 entries aur har entry 120 characters tak ho sakti hai.' };
       }
@@ -1426,9 +1429,70 @@
         Math.round(item.baseline).toLocaleString() + '</div></div><span class="pill ' +
         (item.uplift > 1 ? 'pill-approved' : 'pill-review') + '">' +
         (item.uplift > 1 ? '+' : '') + Math.round((item.uplift - 1) * 100) +
-        '% signal</span></div>';
+        '% signal</span>' + (item.uplift > 1 && item.count >= 3
+          ? '<button type="button" class="btn btn-ghost" data-approve-feedback data-account="' + esc(item.account) +
+            '" data-dimension="' + esc(item.dimension) + '" data-value="' + esc(item.value) +
+            '" data-count="' + item.count + '" data-uplift="' + item.uplift.toFixed(3) +
+            '">Approve &amp; save</button>' : '') + '</div>';
     }).join('') : '<p class="job-meta">Add content_pillar or hook_type columns with at least 3 posts per label to see page-scoped feedback suggestions. No profile is changed automatically.</p>';
   }
+
+  async function approveAnalyticsSuggestion(button) {
+    const pageId = button.dataset.account || '';
+    const dimension = button.dataset.dimension || '';
+    const value = button.dataset.value || '';
+    const sampleCount = Number(button.dataset.count || 0);
+    const uplift = Number(button.dataset.uplift || 0);
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(pageId) || !['content_pillar', 'hook_type'].includes(dimension) ||
+        !value.trim() || value.length > 120 || sampleCount < 3 || uplift <= 1) {
+      setFeedback('analytics-feedback', 'Suggestion evidence invalid hai ya approval threshold meet nahi hua.', 'err');
+      return;
+    }
+    if (!state.settings.token || !state.settings.repo) {
+      setFeedback('analytics-feedback', 'Suggestion save karne ke liye GitHub connect karo.', 'err');
+      requireConnection('Page-scoped analytics feedback save karne ke liye Contents: Read and Write permission chahiye.');
+      return;
+    }
+    button.disabled = true;
+    const originalLabel = button.textContent;
+    button.textContent = 'Saving…';
+    try {
+      const path = 'data/pages/' + pageId + '/style.json';
+      let profile = Object.assign({}, PAGE_PROFILE_DEFAULTS);
+      try {
+        const existing = await ghRequest('/repos/' + state.settings.repo + '/contents/' + path +
+          '?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+        profile = Object.assign({}, profile, JSON.parse(b64DecodeUnicode(existing.content)));
+      } catch (err) {
+        if (err.status !== 404) throw err;
+      }
+      const field = dimension === 'content_pillar' ? 'content_pillars' : 'preferred_hooks';
+      if (!Array.isArray(profile[field])) profile[field] = [];
+      if (profile[field].indexOf(value.trim()) === -1) {
+        if (profile[field].length >= 50) throw new Error('Page profile list is full.');
+        profile[field].push(value.trim());
+      }
+      await writeRepoFile(path, JSON.stringify(profile, null, 2),
+        'denza: approve analytics feedback for ' + pageId);
+      if (state.pageProfiles.indexOf(pageId) === -1) {
+        state.pageProfiles.push(pageId);
+        state.pageProfiles.sort();
+        renderPageProfileOptions();
+      }
+      button.textContent = 'Saved to page profile';
+      setFeedback('analytics-feedback', 'Approved: ' + dimension + ' "' + value.trim() +
+        '" saved to ' + pageId + ' style profile.', 'ok');
+    } catch (err) {
+      button.disabled = false;
+      button.textContent = originalLabel;
+      setFeedback('analytics-feedback', 'Approval save failed: ' + err.message, 'err');
+    }
+  }
+
+  $('analytics-feedback-list').addEventListener('click', function (event) {
+    const button = event.target.closest('[data-approve-feedback]');
+    if (button) approveAnalyticsSuggestion(button);
+  });
 
   $('analytics-import-btn').addEventListener('click', function () {
     const file = $('analytics-file').files && $('analytics-file').files[0];
