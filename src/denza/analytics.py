@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 import statistics
 from datetime import datetime, timezone
 from collections import defaultdict
@@ -133,7 +134,9 @@ def build_import_provenance(rows: list[dict], imported_at: str | None = None, st
 
 def summarize_performance(rows: list[dict], min_samples: int = 3, uplift_ratio: float = 1.5) -> dict:
     normalized = [validate_metric_row(row) for row in rows]
-    if isinstance(min_samples, bool) or min_samples < 2 or not 1.0 <= uplift_ratio <= 10.0:
+    if (isinstance(min_samples, bool) or not isinstance(min_samples, int) or min_samples < 2
+            or isinstance(uplift_ratio, bool) or not isinstance(uplift_ratio, (int, float))
+            or not math.isfinite(uplift_ratio) or not 1.0 <= uplift_ratio <= 10.0):
         raise AnalyticsError("Invalid baseline settings.")
     groups = defaultdict(list)
     for row in normalized:
@@ -157,8 +160,8 @@ def summarize_performance(rows: list[dict], min_samples: int = 3, uplift_ratio: 
 def derive_feedback_suggestions(rows: list[dict], min_samples: int = 3, imported_at: str | None = None) -> dict:
     """Explain page-scoped content-pillar/hook correlations against other labels only."""
     normalized = [validate_metric_row(row) for row in rows]
-    if isinstance(min_samples, bool) or not 2 <= min_samples <= 100:
-        raise AnalyticsError("min_samples must be between 2 and 100.")
+    if isinstance(min_samples, bool) or not isinstance(min_samples, int) or not 2 <= min_samples <= 100:
+        raise AnalyticsError("min_samples must be an integer between 2 and 100.")
     provenance = build_import_provenance(normalized, imported_at=imported_at)
     approval_data_fresh = provenance["freshness_status"] == "fresh" and provenance["invalid_or_future_date_count"] == 0
     groups = defaultdict(list)
