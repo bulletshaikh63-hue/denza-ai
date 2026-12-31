@@ -110,6 +110,8 @@ def main(argv=None):
     p_asset.add_argument("--attribution", default="")
     p_asset.add_argument("--rights-confirmed", action="store_true", help="Confirm commercial-use rights")
 
+    sub.add_parser("calendar-review-due", help="Move due approved calendar items into the manual review queue")
+
     sub.add_parser("listen", help="Process pending Telegram commands/callbacks")
     sub.add_parser("sync", help="Rebuild dashboard JSON data")
 
@@ -322,6 +324,16 @@ def main(argv=None):
             print(f"Could not validate video job source: {exc}", file=sys.stderr)
             sys.exit(1)
         print(json.dumps({"job_id": record["job_id"], "source_valid": True}, ensure_ascii=False))
+    elif args.cmd == "calendar-review-due":
+        from .schedule import move_due_entries_to_review
+        from .util import root_dir
+        try:
+            ready = move_due_entries_to_review(root_dir())
+        except Exception as exc:
+            print(f"Calendar review scan failed: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(json.dumps({"status": "ok", "ready_for_review": ready, "count": len(ready),
+                          "publishing_performed": False}, ensure_ascii=False, indent=2))
     elif args.cmd == "register-carousel-asset":
         from .carousel_assets import register_carousel_asset
         from .util import root_dir
