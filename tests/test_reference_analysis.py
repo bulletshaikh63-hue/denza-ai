@@ -19,6 +19,22 @@ class ReferenceAnalysisTests(unittest.TestCase):
             self.assertTrue(result["human_review_required"])
             self.assertEqual(result["structure"][0]["attention_score"], 7.2)
 
+    def test_rejects_non_integer_or_out_of_range_section_limits(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "reference.mp4"
+            source.write_bytes(b"source")
+            for value in (True, 1.5, "4", 0, 13):
+                with self.subTest(max_sections=value), self.assertRaises(ReferenceAnalysisError):
+                    analyze_reference_video(source, max_sections=value)
+
+    def test_rejects_invalid_language_options(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "reference.mp4"
+            source.write_bytes(b"source")
+            for value in (True, 123, "x" * 33, "en\nUS"):
+                with self.subTest(language=value), self.assertRaises(ReferenceAnalysisError):
+                    analyze_reference_video(source, language=value)
+
     def test_missing_source_rejected(self):
         with self.assertRaises(ReferenceAnalysisError):
             analyze_reference_video("/missing/reference.mp4")
