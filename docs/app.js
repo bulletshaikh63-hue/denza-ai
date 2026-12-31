@@ -1227,27 +1227,41 @@
         target_commitish: state.settings.branch || 'main'
       }
     });
-    const uploadBase = String(release.upload_url || '').replace(/\{\?name,label\}$/, '');
-    if (!uploadBase || uploadBase.indexOf('https://uploads.github.com/') !== 0) {
-      throw new Error('GitHub returned an unsupported release upload endpoint.');
+    try {
+      const uploadBase = String(release.upload_url || '').replace(/\\{\\?name,label\\}$/, '');
+      if (!uploadBase || uploadBase.indexOf('https://uploads.github.com/') !== 0) {
+        throw new Error('GitHub returned an unsupported release upload endpoint.');
+      }
+      const response = await fetch(uploadBase + '?name=' + encodeURIComponent(safeName), {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer ' + state.settings.token,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': file.type || 'application/octet-stream',
+          'X-GitHub-Api-Version': '2022-11-28'
+        },
+        body: file,
+        cache: 'no-store'
+      });
+      let asset = {};
+      try { asset = await response.json(); } catch (_) {}
+      if (!response.ok || !asset.browser_download_url) {
+        throw new Error(asset.message || ('GitHub asset upload failed (HTTP ' + response.status + ').'));
+      }
+      return asset.browser_download_url;
+    } catch (error) {
+      // Failed uploads must not leave empty private draft releases behind.
+      if (release.id) {
+        try {
+          await ghRequest('/repos/' + state.settings.repo + '/releases/' + release.id, {
+            method: 'DELETE'
+          });
+        } catch (_) {
+          // Preserve the original upload error; cleanup is best-effort.
+        }
+      }
+      throw error;
     }
-    const response = await fetch(uploadBase + '?name=' + encodeURIComponent(safeName), {
-      method: 'POST',
-      headers: {
-        'Authorization': 'Bearer ' + state.settings.token,
-        'Accept': 'application/vnd.github+json',
-        'Content-Type': file.type || 'application/octet-stream',
-        'X-GitHub-Api-Version': '2022-11-28'
-      },
-      body: file,
-      cache: 'no-store'
-    });
-    let asset = {};
-    try { asset = await response.json(); } catch (_) {}
-    if (!response.ok || !asset.browser_download_url) {
-      throw new Error(asset.message || ('GitHub asset upload failed (HTTP ' + response.status + ').'));
-    }
-    return asset.browser_download_url;
   }
 
   function wireMediaUpload(buttonId, fileInputId, urlInputId, feedbackId, extensions, label) {
