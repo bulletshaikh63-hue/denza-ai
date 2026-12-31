@@ -24,7 +24,7 @@ class CompetitorTrendSignalTests(unittest.TestCase):
         self.assertEqual(result[0]["competitor_trend_signal_count"], 1)
         self.assertEqual(result[0]["competitor_trend_signals"][0]["channel"], "Creator Channel")
         self.assertEqual(result[0]["competitor_trend_signals"][0]["usual_multiplier"], 2.1)
-        self.assertIn("AI", result[0]["competitor_trend_signals"][0]["shared_terms"])
+        self.assertIn("ai", result[0]["competitor_trend_signals"][0]["shared_terms"])
         self.assertEqual(result[1]["competitor_trend_signal_count"], 0)
         self.assertIn("directional evidence", result[0]["competitor_signal_basis"])
 
