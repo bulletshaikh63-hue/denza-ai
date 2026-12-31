@@ -439,10 +439,12 @@
           <form id="research-form" class="panel form-panel" novalidate>
             <label class="field"><span>Niche / research query</span><input id="research-topic" class="input" maxlength="200" placeholder="AI tools for Indian creators"></label>
             <label class="field"><span>Topics to discover</span><select id="research-limit" class="input"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option></select></label>
+            <label class="field"><span>Competitor YouTube channel IDs (optional, comma-separated)</span><input id="research-competitors" class="input" maxlength="280" placeholder="UCxxxxxxxxxxxxxxxxxxxxxx"></label>
+            <p class="job-meta">Public video medians come from YouTube Data API v3. Configure YOUTUBE_API_KEY as a GitHub Actions secret. No scraping or private metrics.</p>
             <button type="submit" class="btn btn-primary btn-lg" id="research-submit-btn">Research topics</button>
             <p id="research-feedback" class="form-feedback" role="status"></p>
           </form>
-          <div class="panel"><h3 class="block-title">Research runs</h3><p class="job-meta">Report JSON artifact Actions run mein milega. Competitor metrics tab tak nahi dikhaye jayenge jab tak official/user-imported insights available na hon.</p><div id="research-runs-list" class="runs-list"></div></div>
+          <div class="panel"><h3 class="block-title">Research runs</h3><p class="job-meta">Report JSON artifact Actions run mein milega. Competitor baselines use official public YouTube video statistics when configured.</p><div id="research-runs-list" class="runs-list"></div></div>
         </section>
 
         <!-- VIDEO / REFERENCE / LIVE WORKSPACE -->
