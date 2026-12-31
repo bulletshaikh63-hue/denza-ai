@@ -62,6 +62,7 @@ class AnalyticsTests(unittest.TestCase):
              "posted_at": "2026-11-01T10:00:00+05:30", "views": 200},
         ]
         result = summarize_performance(rows)
+        self.assertEqual(result["provenance"]["source"], "user_imported_platform_insights_csv")
         provenance = build_import_provenance(rows, imported_at="2026-12-31T00:00:00+00:00")
         self.assertEqual(provenance["source"], "user_imported_platform_insights_csv")
         self.assertFalse(provenance["live_api_connected"])
@@ -83,7 +84,6 @@ class AnalyticsTests(unittest.TestCase):
         self.assertEqual(unknown["invalid_or_future_date_count"], 1)
 
     def test_provenance_rejects_invalid_freshness_configuration(self):
-        from denza.analytics import build_import_provenance
         row = {"account_id": "a", "content_id": "1", "platform": "youtube",
                "posted_at": "2026-12-01", "views": 10}
         with self.assertRaises(AnalyticsError):
