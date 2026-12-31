@@ -40,8 +40,11 @@ jobs:
         env:
           PYTHONPATH: src
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          RESEARCH_TOPIC: ${{ inputs.topic }}
+          RESEARCH_LIMIT: ${{ inputs.limit }}
+          COMPETITOR_CHANNELS: ${{ inputs.competitor_channels }}
         run: |
-          python -m denza.cli research --topic "${{ inputs.topic }}" --limit "${{ inputs.limit }}" --competitor-channels "${{ inputs.competitor_channels }}"
+          python -m denza.cli research --topic "$RESEARCH_TOPIC" --limit "$RESEARCH_LIMIT" --competitor-channels "$COMPETITOR_CHANNELS"
       - name: Upload research report
         uses: actions/upload-artifact@v4
         with:
