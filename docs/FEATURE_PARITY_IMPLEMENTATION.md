@@ -12,12 +12,12 @@ This is an independent Denza implementation of comparable creator-workflow capab
 | 4 | Reference-Reel analysis/recreation | Authorized release-asset analysis, transcript/structure report and fresh recreation guidance | Partial. It deliberately does not copy dialogue, exact edits, music or visuals; real media acceptance remains. |
 | 5 | Livestream/VOD highlight clips | Secure long-video worker, allowlisted HLS capture, incremental processing, checkpoints and resumable review artifacts | Partial. Real authorized stream test and artifact restore acceptance remain. |
 | 6 | Topic-to-carousel | Provider-backed original slide copy, QC, PNG/ZIP renderer and approval-gated workflow | Partial. Licensed/owned photo sourcing and final dashboard preview remain. |
-| 7 | Persistent per-page brand/style memory | Isolated page profiles with brand voice, audience, captions, framing and style presets | Partial. Feedback-driven style learning is not yet automatic. |
+| 7 | Persistent per-page brand/style memory | Isolated page profiles with brand voice, audience, captions, framing and style presets | Partial. Explicit human-approved feedback application is implemented with page/evidence validation; automatic suggestion generation remains pending. |
 | 8 | AI scripting/planning in configured page voice | Page profile is overlaid into Brain before script/team generation; five agents and two judges remain approval-gated | Implemented backend. Manual multi-page acceptance remains. |
 | 9 | Semantic highlight detection/ranking | Optional Gemini/Grok/Groq semantic scoring with transparent transcript heuristic fallback and per-clip reason | Partial. Semantic provider scoring requires configured provider keys; manual editorial acceptance remains. |
-| 10 | Unified approval board, calendar and audit trail | Existing approval/reject/regenerate board plus page/platform calendar entries and visible audit events for draft/approved slot creation; scheduling requires human approval | Partial. Audit JSON is repository-editable, not tamper-proof; calendar is a planning record and no background scheduler is claimed. |
+| 10 | Unified approval board, calendar and audit trail | Existing approval/reject/regenerate board plus page/platform calendar entries and visible audit events for draft/approved slot creation; scheduling requires human approval | Partial. A five-minute GitHub Actions monitor moves due, human-approved calendar entries into a `due_for_review` queue; it never publishes. The workflow's scheduled execution begins only after merge to the default branch. Audit JSON remains repository-editable, not tamper-proof. |
 | 11 | Safe Instagram/YouTube publishing | Existing YouTube refresh-token upload and Instagram Graph publishing; human approval; Instagram autopilot disabled by default and gated behind 10 consecutive approvals | Partial. Instagram token lifecycle/permission verification and production OAuth disconnect/rotation still require account setup and acceptance. YouTube remains manual for autopilot. |
-| 12 | Per-page analytics feedback loop | CSV insights import, account/platform-isolated median baselines and above-usual signals | Partial. Imported metrics stay local in the browser; live insights API ingestion and automatic recommendation feedback are not connected. |
+| 12 | Per-page analytics feedback loop | CSV insights import, account/platform-isolated median baselines and above-usual signals; explicit human-approved feedback application now validates page ownership, platform, evidence sample count and finite uplift | Partial. CSV-derived pillar/hook suggestions now have a dashboard approval action that writes only to the exactly matching page profile in GitHub; live insights API ingestion and production account acceptance remain unconnected. |
 
 ## Safety and publishing gates
 
@@ -38,7 +38,7 @@ The mobile dashboard now exposes Research, Video Lab, Calendar and Analytics alo
 - Full Python unit suite: 128 tests passed in the recorded CI run.
 - Python compile check: passed.
 - Dashboard JavaScript syntax check: passed.
-- Android APK build: run separately; status must be checked before merge.
+- Android APK build: passed for corrected commit `62d1f8e8cd95df5ad7ab5d5f6be0a8559cc3092f` (GitHub Actions run `52937617619`).
 - Manual acceptance of real social accounts, licensed assets, live streams and OAuth permissions has not been performed.
 
 ## Remaining work
@@ -46,5 +46,5 @@ The mobile dashboard now exposes Research, Video Lab, Calendar and Analytics alo
 1. Add supported Instagram insights API ingestion and full account connection lifecycle; public YouTube competitor baselines are now implemented through the official API.
 2. Add licensed/owned carousel image sourcing and inline Clips Library artifact preview.
 3. Expand competitor/page baseline coverage to supported Instagram public/account data where official APIs and permissions allow.
-4. Add feedback-driven per-page style learning and analytics-to-topic recommendations.
+4. Connect analytics-derived suggestion generation to the approval-only page feedback learner; add analytics-to-topic recommendations after live data permissions and provenance are available.
 5. Complete real-device, real-account and authorized-media manual acceptance.

@@ -5,6 +5,7 @@ remains the fallback and is never rewritten by profile operations.
 """
 from __future__ import annotations
 
+import math
 import re
 from pathlib import Path
 
@@ -100,18 +101,22 @@ def approve_feedback_suggestion(root: str | Path, page_id: str, suggestion: dict
         raise ValueError("Human approval is required before learning a page preference")
     if not isinstance(suggestion, dict) or suggestion.get("account_id") != page:
         raise ValueError("Feedback suggestion must belong to the selected page")
+    if suggestion.get("platform") not in {"instagram", "youtube"}:
+        raise ValueError("Feedback suggestion must identify a supported platform")
     if suggestion.get("dimension") not in {"content_pillar", "hook_type"}:
         raise ValueError("Unsupported feedback dimension")
     value = suggestion.get("value")
     if not isinstance(value, str) or not value.strip() or len(value) > 120:
         raise ValueError("Feedback value must be short text")
-    try:
-        sample_count = int(suggestion.get("sample_count", 0))
-        uplift = float(suggestion.get("uplift_ratio", 0))
-    except (TypeError, ValueError):
-        raise ValueError("Feedback evidence is invalid")
-    if sample_count < 3 or uplift <= 1:
-        raise ValueError("At least three samples and a positive above-baseline signal are required")
+    sample_count = suggestion.get("sample_count")
+    uplift_value = suggestion.get("uplift_ratio")
+    if isinstance(sample_count, bool) or not isinstance(sample_count, int):
+        raise ValueError("Feedback sample_count must be an integer")
+    if isinstance(uplift_value, bool) or not isinstance(uplift_value, (int, float)):
+        raise ValueError("Feedback uplift_ratio must be numeric")
+    uplift = float(uplift_value)
+    if not math.isfinite(uplift) or sample_count < 3 or uplift <= 1:
+        raise ValueError("At least three samples and a finite above-baseline signal are required")
     profile = load_page_profile(root, page)
     field = "content_pillars" if suggestion["dimension"] == "content_pillar" else "preferred_hooks"
     values = profile[field]

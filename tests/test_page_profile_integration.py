@@ -35,6 +35,11 @@ class PageProfileIntegrationTests(unittest.TestCase):
         self.assertIn("data/pages/' + result.pageId + '/style.json", app)
         self.assertIn("inputs: { topic: topic, count: String(count), mode: mode, page_id: $('run-page-id').value || '' }", app)
         self.assertIn("state.pageProfiles.push(result.pageId)", app)
+        self.assertIn("suggestion.account !== state.activePageId", app)
+        self.assertIn("denza: approve analytics feedback for ", app)
+        self.assertIn("preferred_hooks: lines('pp-preferred-hooks')", app)
+        html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('id="pp-preferred-hooks"', html)
 
     def test_workflow_forwards_page_id_to_cli(self):
         workflow = (ROOT / ".github" / "workflows" / "autopilot.yml").read_text(encoding="utf-8")
