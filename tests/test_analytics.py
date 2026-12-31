@@ -1,5 +1,5 @@
 import unittest
-from denza.analytics import AnalyticsError, import_metrics_csv, summarize_performance
+from denza.analytics import AnalyticsError, derive_feedback_suggestions, import_metrics_csv, summarize_performance
 
 
 class AnalyticsTests(unittest.TestCase):
@@ -22,6 +22,31 @@ class AnalyticsTests(unittest.TestCase):
     def test_rejects_invalid_metrics(self):
         with self.assertRaises(AnalyticsError):
             import_metrics_csv("account_id,content_id,platform,posted_at,views\na,b,instagram,2026-01-01,-1\n")
+
+    def test_feedback_suggestions_are_page_scoped_and_never_auto_change_profiles(self):
+        rows = []
+        for index, views in enumerate([100, 110, 120, 300, 320, 350]):
+            rows.append({
+                "account_id": "page_a", "content_id": str(index), "platform": "instagram",
+                "posted_at": "2026-12-01", "views": views,
+                "content_pillar": "tutorial" if index >= 3 else "news",
+                "hook_type": "question" if index >= 3 else "statement",
+            })
+        rows.extend([
+            {"account_id": "page_b", "content_id": "x", "platform": "instagram",
+             "posted_at": "2026-12-01", "views": 900, "content_pillar": "tutorial"},
+            {"account_id": "page_b", "content_id": "y", "platform": "instagram",
+             "posted_at": "2026-12-02", "views": 900, "content_pillar": "tutorial"},
+            {"account_id": "page_b", "content_id": "z", "platform": "instagram",
+             "posted_at": "2026-12-03", "views": 900, "content_pillar": "tutorial"},
+        ])
+        result = derive_feedback_suggestions(rows)
+        tutorial = next(item for item in result["suggestions"]
+                        if item["account_id"] == "page_a" and item["dimension"] == "content_pillar"
+                        and item["value"] == "tutorial")
+        self.assertGreater(tutorial["uplift_ratio"], 1.0)
+        self.assertFalse(tutorial["automatic_profile_change"])
+        self.assertFalse(result["automatic_profile_change"])
 
     def test_small_sample_does_not_claim_above_usual(self):
         rows = [{"account_id":"a","content_id":str(i),"platform":"youtube","posted_at":"2026-12-01","views":1000} for i in range(2)]
