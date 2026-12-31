@@ -36,7 +36,7 @@
     jobs: [],
     brain: Object.assign({}, DEFAULT_BRAIN),
     bannedList: [],
-    settings: loadLS(LS_SETTINGS, { repo: '', branch: 'main', token: '' }),
+    settings: Object.assign(loadLS(LS_SETTINGS, { repo: '', branch: 'main' }), { token: '' }),
     ui: loadLS(LS_UI, { theme: 'dark', hideSample: false }),
     verified: false,
     lastFocus: null,
@@ -58,6 +58,21 @@
   function saveLS(key, obj) {
     try { localStorage.setItem(key, JSON.stringify(obj)); } catch (_) {}
   }
+
+  // GitHub credentials are session-scoped; never persist a PAT in localStorage.
+  function loadSessionToken() {
+    try { return sessionStorage.getItem('denza_github_token_v1') || ''; } catch (_) { return ''; }
+  }
+  function persistSettings() {
+    saveLS(LS_SETTINGS, { repo: state.settings.repo || '', branch: state.settings.branch || 'main' });
+    try {
+      if (state.settings.token) sessionStorage.setItem('denza_github_token_v1', state.settings.token);
+      else sessionStorage.removeItem('denza_github_token_v1');
+    } catch (_) {}
+  }
+  state.settings.token = loadSessionToken();
+  // Also migrate and remove any legacy token previously stored in localStorage.
+  persistSettings();
   function esc(str) {
     return String(str == null ? '' : str)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -300,7 +315,7 @@
       state.settings.repo = repo;
       state.settings.branch = branch;
       state.verified = true;
-      saveLS(LS_SETTINGS, state.settings);
+      persistSettings();
       updateConnectionUI();
       setFeedback('settings-feedback', 'Connected! Repo: ' + info.full_name, 'ok');
       closeModal($('settings-modal'));
@@ -323,7 +338,7 @@
   $('settings-clear-btn').addEventListener('click', function () {
     state.settings.token = '';
     state.verified = false;
-    saveLS(LS_SETTINGS, state.settings);
+    persistSettings();
     updateConnectionUI();
     closeModal($('settings-modal'));
     toast('GitHub token is browser se hata diya.');
