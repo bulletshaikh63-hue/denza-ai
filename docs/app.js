@@ -47,6 +47,7 @@
     calendarAudit: [],
     analyticsSuggestions: [],
     analyticsImportedAt: '',
+    analyticsApprovalEligible: false,
   };
 
   function loadLS(key, fallback) {
@@ -1618,6 +1619,7 @@
       }).join('');
     suggestions.sort(function (a, b) { return b.uplift - a.uplift; });
     state.analyticsSuggestions = suggestions;
+    state.analyticsApprovalEligible = freshness === 'Fresh data' && Boolean(state.analyticsImportedAt && Number.isFinite(Date.parse(state.analyticsImportedAt)));
     $('analytics-feedback-list').innerHTML = suggestions.length ? suggestions.slice(0, 30).map(function (item) {
       return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' +
         esc(item.account) + ' · ' + esc(item.dimension) + ': ' + esc(item.value) +
@@ -1626,7 +1628,7 @@
         Math.round(item.baseline).toLocaleString() + '</div></div><span class="pill ' +
         (item.uplift > 1 ? 'pill-approved' : 'pill-review') + '">' +
         (item.uplift > 1 ? '+' : '') + Math.round((item.uplift - 1) * 100) +
-        '% signal</span>' + (item.uplift > 1 && item.count >= 3 ? '<button type="button" class="btn btn-ghost btn-sm" data-analytics-approve="' + suggestions.indexOf(item) + '">Approve &amp; save</button>' : '') + '</div>';
+        '% signal</span>' + (item.uplift > 1 && item.count >= 3 && state.analyticsApprovalEligible ? '<button type="button" class="btn btn-ghost btn-sm" data-analytics-approve="' + suggestions.indexOf(item) + '">Approve &amp; save</button>' : (item.uplift > 1 && item.count >= 3 ? '<span class="pill pill-review">Approval paused: stale or unverified import</span>' : '')) + '</div>';
     }).join('') : '<p class="job-meta">Add content_pillar or hook_type columns with at least 3 posts per label to see page-scoped feedback suggestions. No profile is changed automatically.</p>';
   }
 
@@ -1634,6 +1636,10 @@
     const button = event.target.closest('[data-analytics-approve]');
     if (!button) return;
     const suggestion = state.analyticsSuggestions[Number(button.getAttribute('data-analytics-approve'))];
+    if (!state.analyticsApprovalEligible) {
+      setFeedback('analytics-feedback', 'Feedback approval is paused. Re-import a CSV with a recorded import time and posts from the last 30 days.', 'err');
+      return;
+    }
     if (!suggestion || !state.activePageId || suggestion.account !== state.activePageId) {
       setFeedback('analytics-feedback', 'Selected Page Profile ID must exactly match the suggestion account_id before approval.', 'err');
       return;
