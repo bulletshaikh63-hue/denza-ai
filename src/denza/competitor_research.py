@@ -59,7 +59,8 @@ def fetch_youtube_competitor_baselines(channel_ids: str | Iterable[str], api_key
         }, timeout=25)
         search.raise_for_status()
         video_ids = [item.get("id", {}).get("videoId", "") for item in search.json().get("items", [])]
-        video_ids = list(dict.fromkeys(value for value in video_ids\n                                       if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{11}", value)))
+        video_ids = list(dict.fromkeys(value for value in video_ids
+                                       if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_-]{11}", value)))
         if not video_ids:
             output.append({"channel_id": channel_id, "channel": channel_profile,
                            "sample_count": 0, "baseline_ready": False,
@@ -76,7 +77,8 @@ def fetch_youtube_competitor_baselines(channel_ids: str | Iterable[str], api_key
                 views, likes, comments = (int(stats.get(name, 0)) for name in ("viewCount", "likeCount", "commentCount"))
             except (TypeError, ValueError):
                 continue
-            if any(value < 0 for value in (views, likes, comments)):\n                continue\n            video_id = str(item.get("id", ""))
+            if any(value < 0 for value in (views, likes, comments)):
+                continue\n            video_id = str(item.get("id", ""))
             videos.append({"video_id": video_id, "title": str(snippet.get("title", ""))[:300],
                            "published_at": snippet.get("publishedAt", ""), "views": views,
                            "likes": likes, "comments": comments,
