@@ -160,6 +160,7 @@
                 <label class="field"><span>Target audience</span><input id="pp-audience" class="input" maxlength="500" /></label>
               </div>
               <label class="field"><span>Content pillars (one per line)</span><textarea id="pp-pillars" class="input textarea" rows="2" placeholder="AI tools&#10;Creator tips"></textarea></label>
+              <label class="field"><span>Preferred hooks (one per line)</span><textarea id="pp-preferred-hooks" class="input textarea" rows="2" placeholder="Question&#10;Problem-first"></textarea></label>
               <label class="field"><span>Banned words (one per line)</span><textarea id="pp-banned" class="input textarea" rows="2"></textarea></label>
               <label class="field"><span>Caption style</span><textarea id="pp-caption-style" class="input textarea" rows="2" maxlength="500"></textarea></label>
               <div class="form-grid-2">
@@ -506,7 +507,7 @@
             <p id="analytics-feedback" class="form-feedback" role="status"></p>
           </div>
           <div class="panel"><h3 class="block-title">Above-usual performance</h3><div id="analytics-summary" class="runs-list"><p class="job-meta">Import an official insights CSV to calculate a baseline.</p></div></div>
-          <div class="panel"><h3 class="block-title">Page feedback suggestions</h3><p class="job-meta">Optional CSV columns content_pillar and hook_type se minimum 3 samples par signals. Suggestions automatic style changes nahi karte.</p><div id="analytics-feedback-list" class="runs-list"><p class="job-meta">Import rows with content_pillar or hook_type to calculate suggestions.</p></div></div>
+          <div class="panel"><h3 class="block-title">Page feedback suggestions</h3><p class="job-meta">Optional CSV columns content_pillar and hook_type se minimum 3 samples par signals. Positive signals ko selected matching Page Profile ke liye manually approve karke GitHub memory mein save kar sakte ho.</p><div id="analytics-feedback-list" class="runs-list"><p class="job-meta">Import rows with content_pillar or hook_type to calculate suggestions. Select the same Page Profile ID in Denza Brain before approving a suggestion.</p></div></div>
         </section>
 
         <!-- APPROVAL-ONLY DM DRAFT VIEW -->
