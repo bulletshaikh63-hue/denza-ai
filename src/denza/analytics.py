@@ -15,6 +15,23 @@ class AnalyticsError(ValueError):
     pass
 
 
+def _non_negative_integer(value, field: str) -> int:
+    """Accept integer values or plain digit strings; reject coercive numeric inputs."""
+    if value is None or value == "":
+        return 0
+    if isinstance(value, bool):
+        raise AnalyticsError(field + " must be a non-negative integer.")
+    if isinstance(value, int):
+        number = value
+    elif isinstance(value, str) and value.strip().isascii() and value.strip().isdigit():
+        number = int(value.strip())
+    else:
+        raise AnalyticsError(field + " must be a non-negative integer.")
+    if number < 0:
+        raise AnalyticsError(field + " must be a non-negative integer.")
+    return number
+
+
 def validate_metric_row(row: dict) -> dict:
     if not isinstance(row, dict):
         raise AnalyticsError("Metric row must be an object.")
@@ -30,16 +47,7 @@ def validate_metric_row(row: dict) -> dict:
         raise AnalyticsError("posted_at is required.")
     result = {"account_id": account, "content_id": content, "platform": platform, "posted_at": posted_at}
     for key in _NUMERIC:
-        value = row.get(key, 0)
-        if isinstance(value, bool):
-            raise AnalyticsError(key + " must be a non-negative integer.")
-        try:
-            number = int(value or 0)
-        except (TypeError, ValueError):
-            raise AnalyticsError(key + " must be a non-negative integer.")
-        if number < 0 or str(value).strip() not in {"", str(number)} and not isinstance(value, int):
-            raise AnalyticsError(key + " must be a non-negative integer.")
-        result[key] = number
+        result[key] = _non_negative_integer(row.get(key, 0), key)
     for key in ("content_pillar", "hook_type"):
         value = row.get(key, "")
         if value is None:
@@ -48,16 +56,7 @@ def validate_metric_row(row: dict) -> dict:
             raise AnalyticsError(key + " must be text up to 120 characters.")
         result[key] = value.strip()
     for key in ("caption_length", "duration_sec"):
-        value = row.get(key, 0)
-        if isinstance(value, bool):
-            raise AnalyticsError(key + " must be a non-negative integer.")
-        try:
-            number = int(value or 0)
-        except (TypeError, ValueError):
-            raise AnalyticsError(key + " must be a non-negative integer.")
-        if number < 0 or str(value).strip() not in {"", str(number)} and not isinstance(value, int):
-            raise AnalyticsError(key + " must be a non-negative integer.")
-        result[key] = number
+        result[key] = _non_negative_integer(row.get(key, 0), key)
     return result
 
 
