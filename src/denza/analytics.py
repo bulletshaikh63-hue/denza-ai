@@ -61,6 +61,17 @@ def validate_metric_row(row: dict) -> dict:
     return result
 
 
+def _validate_unique_content_rows(rows: list[dict]) -> list[dict]:
+    """Reject duplicate content snapshots that would otherwise inflate page baselines."""
+    seen = set()
+    for row in rows:
+        identity = (row["account_id"], row["platform"], row["content_id"])
+        if identity in seen:
+            raise AnalyticsError("Duplicate content_id for the same account and platform.")
+        seen.add(identity)
+    return rows
+
+
 def import_metrics_csv(text: str) -> list[dict]:
     if not isinstance(text, str) or len(text.encode("utf-8")) > 2_000_000:
         raise AnalyticsError("CSV must be text under 2 MB.")
