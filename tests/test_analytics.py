@@ -1,5 +1,5 @@
 import unittest
-from denza.analytics import AnalyticsError, build_import_provenance, derive_feedback_suggestions, import_metrics_csv, summarize_performance
+from denza.analytics import AnalyticsError, validate_metric_row, build_import_provenance, derive_feedback_suggestions, import_metrics_csv, summarize_performance
 
 
 class AnalyticsTests(unittest.TestCase):
@@ -59,6 +59,18 @@ class AnalyticsTests(unittest.TestCase):
         csv_text = ",".join(headers) + "\n" + ",".join(["a", "b", "instagram", "2026-12-01", "10"] + [""] * 60) + "\n"
         with self.assertRaisesRegex(AnalyticsError, "headers"):
             import_metrics_csv(csv_text)
+
+    def test_rejects_non_integer_and_non_finite_numeric_inputs(self):
+        base = {"account_id": "a", "content_id": "1", "platform": "youtube",
+                "posted_at": "2026-12-20", "views": 10}
+        for value in (1.0, 1.5, float("inf"), float("-inf"), float("nan"), "1.0", "1e2", "-1"):
+            with self.subTest(value=value), self.assertRaises(AnalyticsError):
+                validate_metric_row({**base, "views": value})
+        for field in ("caption_length", "duration_sec"):
+            for value in (2.0, float("inf"), float("nan"), "2.0"):
+                with self.subTest(field=field, value=value), self.assertRaises(AnalyticsError):
+                    validate_metric_row({**base, field: value})
+        self.assertEqual(validate_metric_row({**base, "views": "001"})["views"], 1)
 
     def test_rejects_invalid_metrics(self):
         with self.assertRaises(AnalyticsError):
