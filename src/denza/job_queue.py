@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 from datetime import datetime, timezone
 import json
+import os
 import re
 from pathlib import Path
 from urllib.parse import quote, urlparse
@@ -187,4 +188,65 @@ def create_job_record(job_id: str, source_url: str, repository: str, token: str,
         if response.status_code in {200, 409, 422}:
             raise VideoJobRecordError("Job record already exists or could not be created; use a new job ID.")
         raise VideoJobRecordError(f"Could not create job record (HTTP {response.status_code}).")
+    return record
+
+
+
+def create_live_job_record(job_id: str, stream_url: str, repository: str, token: str,
+                           branch: str = "main", resume_run_id: str = "",
+                           details: dict | None = None) -> dict:
+    """Create a queued live-capture record for a pre-approved HLS host."""
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", job_id or ""):
+        raise VideoJobRecordError("Invalid job ID.")
+    parsed = urlparse((stream_url or "").strip())
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise VideoJobRecordError("Invalid HLS URL port.") from exc
+    allowlist = {item.strip().lower() for item in os.environ.get("DENZA_LIVE_ALLOWED_HOSTS", "").split(",") if item.strip()}
+    host = (parsed.hostname or "").lower()
+    if (parsed.scheme != "https" or not host or host not in allowlist
+            or parsed.username or parsed.password or port not in (None, 443)
+            or parsed.query or parsed.fragment):
+        raise VideoJobRecordError("Live source must be a clean HTTPS URL on DENZA_LIVE_ALLOWED_HOSTS.")
+    if resume_run_id and not re.fullmatch(r"\d+", str(resume_run_id)):
+        raise VideoJobRecordError("Invalid live resume run ID.")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository or ""):
+        raise VideoJobRecordError("Invalid GitHub repository.")
+    if not token:
+        raise VideoJobRecordError("GITHUB_TOKEN is required.")
+    now = datetime.now(timezone.utc).isoformat()
+    record = {
+        "job_id": job_id,
+        "source_type": "authorized_hls_live",
+        "stream_url": stream_url,
+        "resume_run_id": str(resume_run_id or ""),
+        "status": "queued",
+        "created_at": now,
+        "updated_at": now,
+    }
+    if isinstance(details, dict):
+        for key, value in details.items():
+            if key not in {"job_id", "source_url", "stream_url", "status", "source_type", "resume_run_id", "token", "created_at"}:
+                record[key] = value
+    path = "data/video-jobs/" + job_id + ".json"
+    url = "https://api.github.com/repos/" + repository + "/contents/" + quote(path, safe="/")
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "Authorization": "Bearer " + token,
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    body = {
+        "message": f"Queue Denza authorized live job {job_id}",
+        "content": base64.b64encode(json.dumps(record, ensure_ascii=False, indent=2).encode("utf-8")).decode("ascii"),
+        "branch": branch,
+    }
+    try:
+        response = requests.put(url, headers=headers, json=body, timeout=20)
+    except requests.RequestException as exc:
+        raise VideoJobRecordError(f"Could not create live job record: {exc}") from exc
+    if response.status_code != 201:
+        if response.status_code in {200, 409, 422}:
+            raise VideoJobRecordError("Live job record already exists or could not be created; use a new job ID.")
+        raise VideoJobRecordError(f"Could not create live job record (HTTP {response.status_code}).")
     return record
