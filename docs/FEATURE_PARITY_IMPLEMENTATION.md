@@ -38,7 +38,7 @@ The mobile dashboard now exposes Research, Video Lab, Calendar and Analytics alo
 - CSV analytics now return explicit source, non-live status, import timestamp, row/account/platform coverage, parseable post-date range, invalid/future date count and latest-post freshness.
 - Freshness is fresh (latest parseable post within 30 days), stale (older than 30 days), or unknown (no usable date); the Python helper accepts a bounded 1–365 day threshold.
 - The dashboard shows CSV provenance, local import time, latest-post age and post-date range. Older browser imports without an import timestamp are labelled unavailable.
-- Automated regression tests cover fresh, stale, unknown and invalid-threshold cases. PR #78 was squash-merged to `main` as `047f880f495438d078625755ca73ce4ce49f82d1` after all six feature CI workflows passed; the Android APK workflow also passed on the PR head. Real account insights API acceptance remains outstanding.
+- Automated regression tests cover fresh, stale, unknown and invalid-threshold cases, and stale/unknown feedback-approval gating. PR #78 was squash-merged to `main` as `047f880f495438d078625755ca73ce4ce49f82d1` after all six feature CI workflows passed; the Android APK workflow also passed on the PR head. Real account insights API acceptance remains outstanding.
 
 ## Verification
 
