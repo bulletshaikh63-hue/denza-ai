@@ -1,0 +1,50 @@
+# Denza 12-feature parity implementation
+
+This is an independent Denza implementation of comparable creator-workflow capabilities. It does not copy Katran/SoloDac source code, private prompts, assets, or branding.
+
+## Feature map
+
+| # | Capability | Denza implementation in this branch | Status / remaining acceptance |
+|---|---|---|---|
+| 1 | Niche research, trends and competitor/page baselines | RSS/news discovery, relevance/recency ranking, research artifact workflow; per-page metrics CSV baseline and 1.5× above-usual signal | Partial. Competitor public-page scanning and direct platform insights API are not connected; metrics are user-imported. |
+| 2 | AI short-form Reel generation | Existing research → script → QC → TTS/captions → visuals → FFmpeg render → approval pipeline | Implemented backend. Real account/page acceptance and provider-key testing remain. |
+| 3 | Voiceover-to-video synchronization | Word-timed captions, long-video timeline remapping, dedicated release-asset voiceover mux workflow | Implemented backend. Real licensed video/audio pair acceptance remains. |
+| 4 | Reference-Reel analysis/recreation | Authorized release-asset analysis, transcript/structure report and fresh recreation guidance | Partial. It deliberately does not copy dialogue, exact edits, music or visuals; real media acceptance remains. |
+| 5 | Livestream/VOD highlight clips | Secure long-video worker, allowlisted HLS capture, incremental processing, checkpoints and resumable review artifacts | Partial. Real authorized stream test and artifact restore acceptance remain. |
+| 6 | Topic-to-carousel | Provider-backed original slide copy, QC, PNG/ZIP renderer and approval-gated workflow | Partial. Licensed/owned photo sourcing and final dashboard preview remain. |
+| 7 | Persistent per-page brand/style memory | Isolated page profiles with brand voice, audience, captions, framing and style presets | Partial. Feedback-driven style learning is not yet automatic. |
+| 8 | AI scripting/planning in configured page voice | Page profile is overlaid into Brain before script/team generation; five agents and two judges remain approval-gated | Implemented backend. Manual multi-page acceptance remains. |
+| 9 | Semantic highlight detection/ranking | Optional Gemini/Grok/Groq semantic scoring with transparent transcript heuristic fallback and per-clip reason | Partial. Semantic provider scoring requires configured provider keys; manual editorial acceptance remains. |
+| 10 | Unified approval board, calendar and audit trail | Existing approval/reject/regenerate board plus persistent page/platform calendar entries; scheduling requires human approval | Partial. Calendar is a planning record; no background scheduler is claimed. |
+| 11 | Safe Instagram/YouTube publishing | Existing YouTube refresh-token upload and Instagram Graph publishing; human approval; Instagram autopilot disabled by default and gated behind 10 consecutive approvals | Partial. Instagram token lifecycle/permission verification and production OAuth disconnect/rotation still require account setup and acceptance. YouTube remains manual for autopilot. |
+| 12 | Per-page analytics feedback loop | CSV insights import, account/platform-isolated median baselines and above-usual signals | Partial. Imported metrics stay local in the browser; live insights API ingestion and automatic recommendation feedback are not connected. |
+
+## Safety and publishing gates
+
+- New content remains in human review by default.
+- Instagram autopilot requires explicit enablement, ten consecutive human approvals, the Instagram autopost toggle and configured Instagram credentials.
+- Rejecting or regenerating content resets the consecutive approval streak.
+- When autopilot is eligible, it is Instagram-only. YouTube remains a manual action.
+- Reference analysis is for user-owned or licensed material and produces original creative guidance.
+- HLS capture requires an explicit exact-host allowlist and public-IP DNS validation.
+- Analytics never invents reach or view counts; the dashboard labels imported metrics as non-live.
+
+## Dashboard
+
+The mobile dashboard now exposes Research, Video Lab, Calendar and Analytics alongside Board, Brain, Create, Carousel and DM Drafts. Workflow dispatches require the existing GitHub connection. Research, long-video, reference analysis, voiceover sync and live capture create GitHub Actions artifacts for review.
+
+## Verification
+
+- Full Python unit suite: 128 tests passed in the recorded CI run.
+- Python compile check: passed.
+- Dashboard JavaScript syntax check: passed.
+- Android APK build: run separately; status must be checked before merge.
+- Manual acceptance of real social accounts, licensed assets, live streams and OAuth permissions has not been performed.
+
+## Remaining work
+
+1. Add direct supported Instagram/YouTube insights API ingestion and account connection lifecycle.
+2. Add licensed/owned carousel image sourcing and inline Clips Library artifact preview.
+3. Add competitor/page public baseline ingestion where supported by platform terms and official APIs.
+4. Add feedback-driven per-page style learning and analytics-to-topic recommendations.
+5. Complete real-device, real-account and authorized-media manual acceptance.
