@@ -26,6 +26,7 @@ def main(argv=None):
     p_research.add_argument("--topic", default="")
     p_research.add_argument("--limit", type=int, default=10)
     p_research.add_argument("--output", default="output/research/latest.json")
+    p_research.add_argument("--competitor-channels", default="", help="Comma-separated public YouTube channel IDs")
 
     p_reference = sub.add_parser("analyze-reference", help="Analyze an authorized reference video into an original edit brief")
     p_reference.add_argument("--input", required=True)
@@ -123,6 +124,7 @@ def main(argv=None):
         print(handle_control(action, job_id))
     elif args.cmd == "research":
         from .research import rank_research_candidates
+        from .competitor_research import fetch_youtube_competitor_baselines
         from .sources import fetch_candidates
         from .util import load_json, root_dir, save_json
         root = root_dir()
@@ -136,8 +138,13 @@ def main(argv=None):
         except Exception as exc:
             print(f"Research failed: {exc}", file=sys.stderr)
             sys.exit(1)
+        competitor_baselines = fetch_youtube_competitor_baselines(
+            args.competitor_channels, os.environ.get("YOUTUBE_API_KEY", "")
+        ) if args.competitor_channels else []
         result = {"query": args.topic or brain.get("search_query", ""), "niche": brain.get("niche", ""),
-                  "items": ranked, "source_count": len(candidates), "live_competitor_scrape": False}
+                  "items": ranked, "source_count": len(candidates),
+                  "competitor_baselines": competitor_baselines,
+                  "competitor_source": "YouTube Data API v3" if competitor_baselines else "not_configured"}
         target = root / args.output
         target.parent.mkdir(parents=True, exist_ok=True)
         save_json(target, result)
