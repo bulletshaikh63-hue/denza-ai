@@ -67,7 +67,9 @@ def validate_metric_row(row: dict) -> dict:
 
 
 def _validate_unique_content_rows(rows: list[dict]) -> list[dict]:
-    """Reject duplicate content snapshots that would otherwise inflate page baselines."""
+    """Bound direct API inputs and reject duplicate snapshots that inflate baselines."""
+    if not isinstance(rows, list) or not rows or len(rows) > 10000:
+        raise AnalyticsError("Metric rows must be a list containing 1..10000 rows.")
     seen = set()
     for row in rows:
         identity = (row["account_id"], row["platform"], row["content_id"])
