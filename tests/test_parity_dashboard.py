@@ -33,6 +33,7 @@ class ParityDashboardTests(unittest.TestCase):
         js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
         self.assertIn("sessionStorage.setItem('denza_github_token_v1'", js)
         self.assertIn("sessionStorage.removeItem('denza_github_token_v1')", js)
+        self.assertIn("loadSessionToken() || state.settings.token || ''", js)
         self.assertIn("saveLS(LS_SETTINGS, { repo:", js)
         self.assertNotIn("saveLS(LS_SETTINGS, state.settings)", js)
 
