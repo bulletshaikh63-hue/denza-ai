@@ -69,3 +69,11 @@ The mobile dashboard now exposes Research, Video Lab, Calendar and Analytics alo
 - PR #82 merged to main as `ceb7ba78be50e9c25a585a518c4c17a6f3c33dc4`: hook/content-pillar suggestions compare a candidate cohort against distinct labeled posts from the same page/platform, enforce minimum sample sizes on both groups, and expose comparison sample count, median and basis.
 - All six feature CI workflows passed on PR #82. Android debug APK workflow run `52944931710` completed successfully.
 - PR #52 cloud long-video worker and PR #53 per-page style dashboard remain open stacked work; neither is counted as merged functionality. Real-account, licensed-media and live-stream acceptance remains outstanding.
+
+
+## Latest verified main-branch update — 31 December 2026 (PR #87)
+
+- PR #87 merged to `main` as `45df615abdf0b41e62c4312a3fc8e252ba1421bc`: the five-agent/two-judge orchestration now validates provider containers and hard-blocks publisher outputs that request publish/send/autopost or disable human approval.
+- All six required feature workflows passed on the PR head before merge: Cloud video worker, Authorized live worker, Per-page profiles, Long video engine, Denza parity feature and Katran parity integration CI.
+- This hardens the publishing safety boundary; it does not complete another end-to-end capability group or prove production account acceptance.
+- PR #45 was closed as superseded after confirming the current `main` already contains the DM Drafts view, local draft composer, preview/copy UI and associated styles. Its stale branch was 6 commits ahead and 153 behind main and reported a dirty merge state; no duplicate merge was attempted.
