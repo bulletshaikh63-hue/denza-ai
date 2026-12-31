@@ -51,7 +51,7 @@ class LiveCaptureTests(unittest.TestCase):
         response.encoding = "utf-8"
         response.headers = {}
         response.status_code = 200
-        playlist = "#EXTM3U\\n" + "".join(f"segment-{index}.ts\\n" for index in range(5001))
+        playlist = "#EXTM3U\n" + "".join(f"segment-{index}.ts\n" for index in range(5001))
         response.iter_content.return_value = [playlist.encode()]
         get.return_value = response
         with self.assertRaisesRegex(LiveCaptureError, "too many"):
