@@ -12,7 +12,7 @@ See [12-feature implementation and acceptance matrix](FEATURE_PARITY_IMPLEMENTAT
 | 4 | Authorized reference-Reel analysis/recreation | Partial — original structural brief; no copied dialogue/edits |
 | 5 | Livestream/VOD ingestion and highlight clips | Partial — cloud worker, allowlisted HLS capture and resume; real-stream acceptance pending |
 | 6 | Topic-to-carousel with QC and export | Partial — copy/QC/PNG/ZIP; licensed image sourcing and inline preview pending |
-| 7 | Persistent per-page brand/style memory | Partial — isolated profiles; automatic feedback learning pending |
+| 7 | Persistent per-page brand/style memory | Partial — isolated profiles and explicit approval-only feedback application; automatic suggestion generation pending |
 | 8 | AI scripting/planning in each page's voice | Backend implemented via profile overlay and agent pipeline |
 | 9 | Semantic highlight detection/ranking | Partial — provider-assisted scoring with heuristic fallback |
 | 10 | Unified approval board, calendar and audit trail | Partial — approval board and persistent calendar; no scheduler service yet |
@@ -23,7 +23,7 @@ See [12-feature implementation and acceptance matrix](FEATURE_PARITY_IMPLEMENTAT
 
 - Added page-scoped feedback evidence validation: explicit human approval, matching page identity, supported platform, minimum sample count, finite above-baseline uplift and bounded preference values.
 - Added regression coverage for invalid evidence and page isolation.
-- CI initially exposed a legacy fixture missing the now-required platform field; the fixture was corrected. Re-run status for the corrected commit is pending; do not treat the feature as verified until all checks pass.
+- CI initially exposed a legacy fixture missing the now-required platform field; the fixture was corrected. Corrected commit `62d1f8e8cd95df5ad7ab5d5f6be0a8559cc3092f` passed all six backend/parity CI workflows and the Android APK build. Automated checks passed; real account, OAuth and media acceptance remain outstanding.
 
 ## Guardrails
 
