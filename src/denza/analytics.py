@@ -154,11 +154,13 @@ def summarize_performance(rows: list[dict], min_samples: int = 3, uplift_ratio: 
             "live_api_connected": False, "provenance": build_import_provenance(normalized)}
 
 
-def derive_feedback_suggestions(rows: list[dict], min_samples: int = 3) -> dict:
+def derive_feedback_suggestions(rows: list[dict], min_samples: int = 3, imported_at: str | None = None) -> dict:
     """Explain page-scoped content-pillar/hook correlations without auto-editing profiles."""
     normalized = [validate_metric_row(row) for row in rows]
     if isinstance(min_samples, bool) or not 2 <= min_samples <= 100:
         raise AnalyticsError("min_samples must be between 2 and 100.")
+    provenance = build_import_provenance(normalized, imported_at=imported_at)
+    approval_data_fresh = provenance["freshness_status"] == "fresh"
     groups = defaultdict(list)
     for row in normalized:
         groups[(row["account_id"], row["platform"])].append(row)
@@ -181,9 +183,11 @@ def derive_feedback_suggestions(rows: list[dict], min_samples: int = 3) -> dict:
                     "value": label, "sample_count": len(values), "median_views": median,
                     "page_median_views": baseline, "uplift_ratio": uplift,
                     "suggestion": "consider_in_next_draft" if uplift > 1 else "no_positive_signal",
+                    "eligible_for_approval": bool(approval_data_fresh and uplift > 1),
+                    "approval_block_reason": None if approval_data_fresh else "stale_or_unknown_metrics_freshness",
                     "automatic_profile_change": False,
                 })
     suggestions.sort(key=lambda item: item["uplift_ratio"], reverse=True)
     return {"suggestions": suggestions, "source": "user_imported_platform_insights",
             "minimum_samples": min_samples, "automatic_profile_change": False,
-            "provenance": build_import_provenance(normalized)}
+            "provenance": provenance}
