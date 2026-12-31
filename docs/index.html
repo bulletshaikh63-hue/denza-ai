@@ -456,6 +456,7 @@
             <p class="job-meta">Source ko GitHub Release par upload karo; supported MP4/MOV/MKV/WebM, max 500 MB. Output review artifact hoga.</p>
             <label class="field"><span>GitHub Release video URL</span><input id="long-video-url" class="input" type="url" required maxlength="2048" placeholder="https://github.com/owner/repo/releases/download/tag/video.mp4"></label>
             <div class="form-grid-2"><label class="field"><span>Language code (optional)</span><input id="long-video-language" class="input" maxlength="12" placeholder="hi / en"></label><label class="field"><span>Maximum clips</span><select id="long-video-count" class="input"><option>1</option><option>2</option><option>3</option><option>4</option><option selected>5</option></select></label></div>
+            <label class="field"><span><input id="long-video-rights" type="checkbox"> I own this video or have permission to process it.</span></label>
             <button type="submit" class="btn btn-primary" id="long-video-submit">Create review clips</button><p id="long-video-feedback" class="form-feedback" role="status"></p>
           </form>
           <form id="reference-form" class="panel form-panel" novalidate>
@@ -463,6 +464,7 @@
             <p class="job-meta">Only analyze videos you own or are licensed to use. Denza extracts broad pacing/structure guidance and creates a fresh brief; it does not copy dialogue or exact edits.</p>
             <label class="field"><span>Authorized GitHub Release video URL</span><input id="reference-url" class="input" type="url" required maxlength="2048" placeholder="https://github.com/owner/repo/releases/download/tag/reference.mp4"></label>
             <label class="field"><span>Transcript language (optional)</span><input id="reference-language" class="input" maxlength="12" placeholder="hi / en"></label>
+            <label class="field"><span><input id="reference-rights" type="checkbox"> I own this reference video or have permission to analyze it.</span></label>
             <button type="submit" class="btn btn-primary" id="reference-submit">Analyze reference</button><p id="reference-feedback" class="form-feedback" role="status"></p>
           </form>
           <form id="voice-sync-form" class="panel form-panel" novalidate>
@@ -470,12 +472,14 @@
             <p class="job-meta">Provide your own or licensed video and voiceover as GitHub Release assets. Denza aligns both tracks from the start and trims to the shorter track.</p>
             <label class="field"><span>Video asset URL (MP4/MOV/MKV/WebM)</span><input id="voice-video-url" class="input" type="url" required maxlength="2048"></label>
             <label class="field"><span>Voiceover asset URL (MP3/M4A/WAV/AAC)</span><input id="voice-audio-url" class="input" type="url" required maxlength="2048"></label>
+            <label class="field"><span><input id="voice-sync-rights" type="checkbox"> I own or have permission to use both supplied assets.</span></label>
             <button type="submit" class="btn btn-primary" id="voice-sync-submit">Sync voiceover</button><p id="voice-sync-feedback" class="form-feedback" role="status"></p>
           </form>
           <form id="live-capture-form" class="panel form-panel" novalidate>
             <h3 class="block-title">Authorized live-stream clips</h3>
             <p class="job-meta">Requires repository Actions variable DENZA_LIVE_ALLOWED_HOSTS. Use only streams you own or have permission to record. No DRM, private hosts or arbitrary domains.</p>
             <label class="field"><span>Allowlisted HTTPS HLS media playlist</span><input id="live-stream-url" class="input" type="url" required maxlength="2048" placeholder="https://media.example/live/index.m3u8"></label>
+            <label class="field"><span><input id="live-capture-rights" type="checkbox"> I own this stream or have explicit permission to record it.</span></label>
             <div class="form-grid-2"><label class="field"><span>Capture duration</span><select id="live-capture-seconds" class="input"><option value="60">1 minute</option><option value="180">3 minutes</option><option value="300" selected>5 minutes</option><option value="600">10 minutes</option><option value="900">15 minutes</option></select></label><label class="field"><span>Language (optional)</span><input id="live-language" class="input" maxlength="12" placeholder="hi / en"></label></div>
             <button type="submit" class="btn btn-primary" id="live-capture-submit">Capture and create clips</button><p id="live-capture-feedback" class="form-feedback" role="status"></p>
           </form>
