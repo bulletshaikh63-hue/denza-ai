@@ -5,7 +5,7 @@ import base64
 from datetime import datetime, timezone
 import json
 import re
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 import requests
 
@@ -139,7 +139,7 @@ def create_job_record(job_id: str, source_url: str, repository: str, token: str,
     """Create a queued long-video record without overwriting an existing job."""
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,79}", job_id or ""):
         raise VideoJobRecordError("Invalid job ID.")
-    parsed = __import__("urllib.parse", fromlist=["urlparse"]).urlparse((source_url or "").strip())
+    parsed = urlparse((source_url or "").strip())
     if (parsed.scheme != "https" or parsed.hostname != "github.com"
             or "/releases/download/" not in parsed.path
             or parsed.path.rsplit("/", 1)[-1].lower().endswith((".mp4", ".mov", ".mkv", ".webm")) is False):
