@@ -23,6 +23,8 @@ BRAIN_DEFAULTS = {
     "target_duration_sec": 38,
     "resolution": "720x1280",
     "mode": "approve",
+    "autopilot_enabled": False,
+    "autopilot_enabled": False,
     "team_mode_enabled": False,
     "paused": False,
     "qc_min_score": 72,
