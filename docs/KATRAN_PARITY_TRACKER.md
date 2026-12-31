@@ -66,3 +66,12 @@ This comparison is based on public Katran/SoloDac product pages, not private pil
 Denza has native work in all 12 capability groups, but several remain partial or depend on unmerged stacked PRs, external credentials, licensed media, or real-account acceptance. Therefore this tracker intentionally does not claim 100% feature parity. The latest merged calendar audit improvement is included above. See the 12-feature implementation matrix for per-capability limitations.
 
 Sources: https://katran.solodac.com/ ; https://solodac.com/katran ; https://katran.solodac.com/terms
+
+## Verified update — 31 December 2026 (after PR #81 and #82)
+
+- PR #81 merged to main as `45b31a7ac5a3520952fed953dfc24ff6cf7831d3`: page-memory feedback approval now rechecks the evidence import timestamp at approval time and rejects future-dated or more-than-30-calendar-day-old imports.
+- PR #82 merged to main as `ceb7ba78be50e9c25a585a518c4c17a6f3c33dc4`: hook/content-pillar cohorts are compared only against distinct labeled posts from the same page and platform; both cohorts need the configured minimum sample size, and comparator sample count, median and basis are exposed.
+- All six feature workflows passed for PR #82: Katran parity integration, Cloud video worker, Denza parity feature, Long video engine, Per-page profiles and Authorized live worker CI.
+- Android debug APK workflow run `52944931710` completed successfully (Build debug APK).
+- These checks verify the tested commits only. Real Instagram/YouTube account acceptance, live insights ingestion, OAuth lifecycle, licensed-media acceptance and live-stream end-to-end acceptance remain outstanding. Open stacked PRs are not counted as merged/main functionality.
+- PR #52 (cloud long-video worker) remains open and is not merged; its current base/mergeability needs dependency/conflict resolution and a fresh full required-workflow run before it can be safely merged.
