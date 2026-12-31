@@ -15,6 +15,7 @@ import requests
 
 MAX_CAPTURE_SECONDS = 15 * 60
 MAX_PLAYLIST_BYTES = 2 * 1024 * 1024
+MAX_PLAYLIST_REFERENCES = 5000
 
 
 class LiveCaptureError(RuntimeError):
@@ -104,8 +105,12 @@ def validate_hls_playlist(url: str, allowed_hosts: set[str] | None = None) -> tu
         line = line.strip()
         if line and not line.startswith("#"):
             references.append(line)
+            if len(references) > MAX_PLAYLIST_REFERENCES:
+                raise LiveCaptureError("HLS playlist contains too many segment or key references.")
         for match in re.findall(r'URI="([^"]+)"', line):
             references.append(match)
+            if len(references) > MAX_PLAYLIST_REFERENCES:
+                raise LiveCaptureError("HLS playlist contains too many segment or key references.")
     for reference in references:
         target = urlparse(urljoin(url, reference))
         try:
