@@ -1,5 +1,6 @@
 import sys
 import tempfile
+from datetime import datetime, timedelta, timezone
 import unittest
 from pathlib import Path
 
@@ -121,6 +122,24 @@ class PageProfileTests(unittest.TestCase):
             for suggestion in cases:
                 with self.subTest(suggestion=suggestion), self.assertRaises(ValueError):
                     approve_feedback_suggestion(tmp, "brand_one", suggestion, human_approved=True)
+
+
+    def test_feedback_learning_rejects_expired_and_future_import_timestamps(self):
+        today = datetime.now(timezone.utc).date()
+        base = {"account_id": "brand_one", "platform": "instagram", "dimension": "hook_type",
+                "value": "question", "sample_count": 4, "uplift_ratio": 1.6,
+                "eligible_for_approval": True, "approval_block_reason": None,
+                "evidence_provenance": {"source": "user_imported_platform_insights_csv",
+                    "freshness_status": "fresh", "invalid_or_future_date_count": 0,
+                    "imported_at": today.isoformat() + "T00:00:00+00:00"}}
+        for evidence_date in (today - timedelta(days=31), today + timedelta(days=1)):
+            suggestion = {**base, "evidence_provenance": {
+                **base["evidence_provenance"],
+                "imported_at": evidence_date.isoformat() + "T00:00:00+00:00"}}
+            with tempfile.TemporaryDirectory() as tmp:
+                with self.subTest(imported_at=evidence_date), self.assertRaisesRegex(ValueError, "no more than 30 days"):
+                    approve_feedback_suggestion(tmp, "brand_one", suggestion, human_approved=True)
+
 
 if __name__ == "__main__":
     unittest.main()
