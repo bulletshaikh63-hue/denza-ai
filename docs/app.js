@@ -1227,7 +1227,7 @@
         target_commitish: state.settings.branch || 'main'
       }
     });
-    const uploadBase = String(release.upload_url || '').replace(/\\{\\?name,label\\}$/, '');
+    const uploadBase = String(release.upload_url || '').replace(/\{\?name,label\}$/, '');
     if (!uploadBase || uploadBase.indexOf('https://uploads.github.com/') !== 0) {
       throw new Error('GitHub returned an unsupported release upload endpoint.');
     }
