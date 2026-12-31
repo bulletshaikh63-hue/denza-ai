@@ -40,6 +40,30 @@ class VideoWorkerTests(unittest.TestCase):
             self.assertFalse(get.call_args.kwargs["allow_redirects"])
 
     @patch("denza.video_worker.requests.get")
+    def test_private_draft_asset_token_is_sent_only_to_github_redirector(self, get):
+        redirect = MagicMock()
+        redirect.status_code = 302
+        redirect.headers = {"Location": "https://release-assets.githubusercontent.com/file"}
+        redirect.__enter__.return_value = redirect
+        response = MagicMock()
+        response.status_code = 200
+        response.url = "https://release-assets.githubusercontent.com/file"
+        response.headers = {"Content-Length": "4"}
+        response.iter_content.return_value = [b"test"]
+        response.__enter__.return_value = response
+        get.side_effect = [redirect, response]
+        with TemporaryDirectory() as tmp:
+            result = download_release_video(
+                "https://github.com/acme/demo/releases/download/v1/input.mp4",
+                Path(tmp) / "input.mp4",
+                token="test-token",
+            )
+            self.assertEqual(result.read_bytes(), b"test")
+            first_headers = get.call_args_list[0].kwargs["headers"]
+            self.assertEqual(first_headers["Authorization"], "Bearer test-token")
+            self.assertNotIn("Authorization", get.call_args_list[1].kwargs)
+
+    @patch("denza.video_worker.requests.get")
     def test_rejects_untrusted_redirect_before_following_it(self, get):
         redirect = MagicMock()
         redirect.status_code = 302

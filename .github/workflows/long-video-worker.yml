@@ -67,6 +67,7 @@ jobs:
       - name: Download validated source video
         env:
           VIDEO_URL: ${{ inputs.video_url }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           PYTHONPATH=src python - <<'PY'
           import os
@@ -74,7 +75,7 @@ jobs:
           from urllib.parse import urlparse
           from denza.video_worker import download_release_video
           suffix = Path(urlparse(os.environ["VIDEO_URL"]).path).suffix.lower()
-          source = download_release_video(os.environ["VIDEO_URL"], Path("worker-input") / ("source" + suffix))
+          source = download_release_video(os.environ["VIDEO_URL"], Path("worker-input") / ("source" + suffix), token=os.environ.get("GITHUB_TOKEN"))
           print("Source downloaded:", source)
           PY
       - name: Mark job as processing

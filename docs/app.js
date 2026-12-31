@@ -1237,6 +1237,93 @@
     } catch (_) { return false; }
   }
 
+  async function uploadMediaAsset(file, allowedExtensions) {
+    if (!state.verified || !state.settings.token || !state.settings.repo) {
+      requireConnection('Media upload ke liye connected GitHub repository aur Contents: Read and Write permission chahiye.');
+      throw new Error('Connect GitHub before uploading media.');
+    }
+    if (!file) throw new Error('Pehle device se file select karo.');
+    if (file.size > 500 * 1024 * 1024) throw new Error('Maximum supported upload size is 500 MB.');
+    const extension = file.name.split('.').pop().toLowerCase();
+    if (allowedExtensions.indexOf(extension) === -1) throw new Error('Unsupported file type: .' + extension);
+    const safeName = file.name.replace(/[^A-Za-z0-9._-]/g, '_');
+    const tag = 'denza-media-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+    const release = await ghRequest('/repos/' + state.settings.repo + '/releases', {
+      method: 'POST',
+      body: {
+        tag_name: tag,
+        name: 'Denza media upload ' + tag,
+        body: 'Private draft release used as a temporary source for an explicitly requested Denza media workflow.',
+        draft: true,
+        prerelease: true,
+        target_commitish: state.settings.branch || 'main'
+      }
+    });
+    try {
+      const uploadBase = String(release.upload_url || '').replace(/\{\?name,label\}$/, '');
+      if (!uploadBase || uploadBase.indexOf('https://uploads.github.com/') !== 0) {
+        throw new Error('GitHub returned an unsupported release upload endpoint.');
+      }
+      const response = await fetch(uploadBase + '?name=' + encodeURIComponent(safeName), {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer ' + state.settings.token,
+          'Accept': 'application/vnd.github+json',
+          'Content-Type': file.type || 'application/octet-stream',
+          'X-GitHub-Api-Version': '2022-11-28'
+        },
+        body: file,
+        cache: 'no-store'
+      });
+      let asset = {};
+      try { asset = await response.json(); } catch (_) {}
+      if (!response.ok || !asset.browser_download_url) {
+        throw new Error(asset.message || ('GitHub asset upload failed (HTTP ' + response.status + ').'));
+      }
+      return asset.browser_download_url;
+    } catch (error) {
+      // Failed uploads must not leave empty private draft releases behind.
+      if (release.id) {
+        try {
+          await ghRequest('/repos/' + state.settings.repo + '/releases/' + release.id, {
+            method: 'DELETE'
+          });
+        } catch (_) {
+          // Preserve the original upload error; cleanup is best-effort.
+        }
+      }
+      throw error;
+    }
+  }
+
+  function wireMediaUpload(buttonId, fileInputId, urlInputId, feedbackId, extensions, label) {
+    $(buttonId).addEventListener('click', async function () {
+      const file = $(fileInputId).files && $(fileInputId).files[0];
+      if (!file) { setFeedback(feedbackId, 'Pehle device se file select karo.', 'err'); return; }
+      const button = $(buttonId);
+      button.disabled = true;
+      setFeedback(feedbackId, label + ' GitHub Release par upload ho raha hai…', '');
+      try {
+        const url = await uploadMediaAsset(file, extensions);
+        $(urlInputId).value = url;
+        setFeedback(feedbackId, 'Upload complete. Asset URL form mein attach ho gaya.', 'ok');
+      } catch (err) {
+        setFeedback(feedbackId, 'Upload failed: ' + err.message, 'err');
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }
+
+  wireMediaUpload('long-video-upload', 'long-video-file', 'long-video-url', 'long-video-feedback',
+    ['mp4', 'mov', 'mkv', 'webm'], 'Video');
+  wireMediaUpload('reference-upload', 'reference-file', 'reference-url', 'reference-feedback',
+    ['mp4', 'mov', 'mkv', 'webm'], 'Reference video');
+  wireMediaUpload('voice-video-upload', 'voice-video-file', 'voice-video-url', 'voice-sync-feedback',
+    ['mp4', 'mov', 'mkv', 'webm'], 'Voiceover video');
+  wireMediaUpload('voice-audio-upload', 'voice-audio-file', 'voice-audio-url', 'voice-sync-feedback',
+    ['mp3', 'm4a', 'wav', 'aac'], 'Voiceover audio');
+
   $('research-form').addEventListener('submit', function (event) {
     event.preventDefault();
     dispatchWorkflow('research.yml', { topic: $('research-topic').value.trim(), limit: $('research-limit').value, competitor_channels: $('research-competitors').value.trim() },
