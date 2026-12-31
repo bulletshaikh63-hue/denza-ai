@@ -38,6 +38,24 @@ def validate_metric_row(row: dict) -> dict:
         if number < 0 or str(value).strip() not in {"", str(number)} and not isinstance(value, int):
             raise AnalyticsError(key + " must be a non-negative integer.")
         result[key] = number
+    for key in ("content_pillar", "hook_type"):
+        value = row.get(key, "")
+        if value is None:
+            value = ""
+        if not isinstance(value, str) or len(value) > 120:
+            raise AnalyticsError(key + " must be text up to 120 characters.")
+        result[key] = value.strip()
+    for key in ("caption_length", "duration_sec"):
+        value = row.get(key, 0)
+        if isinstance(value, bool):
+            raise AnalyticsError(key + " must be a non-negative integer.")
+        try:
+            number = int(value or 0)
+        except (TypeError, ValueError):
+            raise AnalyticsError(key + " must be a non-negative integer.")
+        if number < 0 or str(value).strip() not in {"", str(number)} and not isinstance(value, int):
+            raise AnalyticsError(key + " must be a non-negative integer.")
+        result[key] = number
     return result
 
 
@@ -75,3 +93,37 @@ def summarize_performance(rows: list[dict], min_samples: int = 3, uplift_ratio: 
     return {"items": items, "baselines": baselines, "minimum_samples": min_samples,
             "above_usual_threshold": uplift_ratio, "source": "user_imported_platform_insights",
             "live_api_connected": False}
+
+
+def derive_feedback_suggestions(rows: list[dict], min_samples: int = 3) -> dict:
+    """Explain page-scoped content-pillar/hook correlations without auto-editing profiles."""
+    normalized = [validate_metric_row(row) for row in rows]
+    if isinstance(min_samples, bool) or not 2 <= min_samples <= 100:
+        raise AnalyticsError("min_samples must be between 2 and 100.")
+    groups = defaultdict(list)
+    for row in normalized:
+        groups[(row["account_id"], row["platform"])].append(row)
+    suggestions = []
+    for (account, platform), page_rows in groups.items():
+        baseline = float(statistics.median([row["views"] for row in page_rows]))
+        for dimension in ("content_pillar", "hook_type"):
+            buckets = defaultdict(list)
+            for row in page_rows:
+                label = row.get(dimension, "").strip()
+                if label:
+                    buckets[label].append(row["views"])
+            for label, values in buckets.items():
+                if len(values) < min_samples or baseline <= 0:
+                    continue
+                median = float(statistics.median(values))
+                uplift = round(median / baseline, 3)
+                suggestions.append({
+                    "account_id": account, "platform": platform, "dimension": dimension,
+                    "value": label, "sample_count": len(values), "median_views": median,
+                    "page_median_views": baseline, "uplift_ratio": uplift,
+                    "suggestion": "consider_in_next_draft" if uplift > 1 else "no_positive_signal",
+                    "automatic_profile_change": False,
+                })
+    suggestions.sort(key=lambda item: item["uplift_ratio"], reverse=True)
+    return {"suggestions": suggestions, "source": "user_imported_platform_insights",
+            "minimum_samples": min_samples, "automatic_profile_change": False}
