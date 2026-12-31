@@ -99,6 +99,16 @@ def main(argv=None):
     p_carousel.add_argument("--language", choices=["hinglish", "hindi", "english"], default="hinglish")
     p_carousel.add_argument("--theme", choices=["midnight", "paper", "mint"], default="midnight")
     p_carousel.add_argument("--output", type=str, default="output/carousels")
+    p_carousel.add_argument("--asset-map", type=str, default="{}", help="JSON object mapping 1-based slide numbers to registered asset IDs")
+
+    p_asset = sub.add_parser("register-carousel-asset", help="Register an owned or commercially licensed carousel image")
+    p_asset.add_argument("--id", required=True)
+    p_asset.add_argument("--path", required=True, help="Image path relative to the Denza project root")
+    p_asset.add_argument("--license", required=True, choices=["owned", "licensed", "public_domain", "cc0", "cc_by", "cc_by_sa"])
+    p_asset.add_argument("--creator", required=True)
+    p_asset.add_argument("--source-url", default="")
+    p_asset.add_argument("--attribution", default="")
+    p_asset.add_argument("--rights-confirmed", action="store_true", help="Confirm commercial-use rights")
 
     sub.add_parser("listen", help="Process pending Telegram commands/callbacks")
     sub.add_parser("sync", help="Rebuild dashboard JSON data")
@@ -312,6 +322,19 @@ def main(argv=None):
             print(f"Could not validate video job source: {exc}", file=sys.stderr)
             sys.exit(1)
         print(json.dumps({"job_id": record["job_id"], "source_valid": True}, ensure_ascii=False))
+    elif args.cmd == "register-carousel-asset":
+        from .carousel_assets import register_carousel_asset
+        from .util import root_dir
+        try:
+            asset = register_carousel_asset(root_dir(), {
+                "id": args.id, "path": args.path, "license": args.license,
+                "creator": args.creator, "source_url": args.source_url,
+                "attribution": args.attribution, "rights_confirmed": args.rights_confirmed,
+            })
+            print(json.dumps({"registered": True, "asset": asset}, ensure_ascii=False, indent=2))
+        except (ValueError, OSError) as exc:
+            print(f"Carousel asset registration failed: {exc}", file=sys.stderr)
+            sys.exit(2)
     elif args.cmd == "carousel":
         try:
             draft, provider = generate_carousel_draft(args.topic, slide_count=args.slides, language=args.language)
@@ -319,7 +342,22 @@ def main(argv=None):
             if not qc["passed"]:
                 print(json.dumps({"status": "approval_required", "qc": qc, "rendered": False}, ensure_ascii=False, indent=2))
                 sys.exit(3)
-            result = render_carousel(draft, args.output, theme=args.theme)
+            from .carousel_assets import get_carousel_asset
+            from .util import root_dir
+            try:
+                asset_map = json.loads(args.asset_map)
+            except json.JSONDecodeError as exc:
+                raise ValueError("--asset-map must be a JSON object") from exc
+            if not isinstance(asset_map, dict):
+                raise ValueError("--asset-map must be a JSON object")
+            root = root_dir()
+            slide_assets = {}
+            for slide_number, asset_id in asset_map.items():
+                index = int(slide_number)
+                record = get_carousel_asset(root, asset_id)
+                record["path"] = str(root / record["path"])
+                slide_assets[index] = record
+            result = render_carousel(draft, args.output, theme=args.theme, slide_assets=slide_assets)
             print(json.dumps({"status": draft.status, "qc": qc, "provider": provider, "topic": draft.topic,
                               "slides": [str(path) for path in result.slide_paths],
                               "archive": str(result.archive_path), "manifest": str(result.manifest_path),
