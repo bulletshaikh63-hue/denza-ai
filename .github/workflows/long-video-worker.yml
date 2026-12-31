@@ -43,6 +43,14 @@ jobs:
           sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-noto-core
           python -m pip install --upgrade pip
           pip install -r requirements.txt faster-whisper opencv-python-headless
+      - name: Create persistent queued job record
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VIDEO_URL: ${{ inputs.video_url }}
+          MAX_CLIPS: ${{ inputs.max_clips }}
+        run: |
+          python -m denza.cli create-video-job --job-id "${{ inputs.job_id }}" --source-url "$VIDEO_URL" --max-clips "$MAX_CLIPS"
       - name: Mark queued job as running
         env:
           PYTHONPATH: src
