@@ -40,6 +40,22 @@ class CarouselAssetTests(unittest.TestCase):
         with self.assertRaises(CarouselAssetError):
             validate_asset_record(self.root, self.record(license="licensed", source_url=""))
 
+    def test_source_url_requires_strict_https_provenance(self):
+        for source_url in (
+            "http://example.org/photo",
+            "https://user:pass@example.org/photo",
+            "https://example.org:99999/photo",
+            "https://example.org/photo#fragment",
+            "javascript:alert(1)",
+            123,
+            "https://example.org/" + "x" * 2050,
+        ):
+            with self.subTest(source_url=source_url), self.assertRaises(CarouselAssetError):
+                validate_asset_record(self.root, self.record(
+                    license="cc_by", source_url=source_url,
+                    attribution="Photo by creator, CC BY",
+                ))
+
     def test_rejects_path_escape_and_duplicate_id(self):
         with self.assertRaises(CarouselAssetError):
             validate_asset_record(self.root, self.record(path="../owned.png"))
