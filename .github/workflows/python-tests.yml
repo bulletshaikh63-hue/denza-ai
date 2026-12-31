@@ -1,0 +1,31 @@
+name: Denza Python Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main, 'feature/**']
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Check dashboard JavaScript syntax
+        run: node --check docs/app.js
+      - name: Run complete unit test suite
+        env:
+          PYTHONPATH: src
+        run: python -m unittest discover -s tests -v

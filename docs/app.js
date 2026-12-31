@@ -897,6 +897,770 @@
     }
   }
 
+  /* ---------- Clips Library / Long Video Worker ---------- */
+  function updateClipsReleaseLink() {
+    const repo = state.settings.repo || detectRepoFromUrl();
+    $('clips-release-link').href = repo ? 'https://github.com/' + repo + '/releases/new' : 'https://github.com';
+  }
+
+  async function downloadClipArtifact(artifactId, fileName) {
+    if (!state.settings.token || !state.settings.repo) return requireConnection('Artifact download ke liye GitHub connection chahiye.');
+    try {
+      toast('Clip artifact download start ho raha hai…');
+      const response = await fetch('https://api.github.com/repos/' + state.settings.repo + '/actions/artifacts/' + encodeURIComponent(artifactId) + '/zip', {
+        headers: ghHeaders(), cache: 'no-store'
+      });
+      if (!response.ok) {
+        let detail = '';
+        try { const body = await response.json(); detail = body.message || ''; } catch (_) {}
+        throw new Error(detail || 'GitHub artifact download failed (HTTP ' + response.status + ').');
+      }
+      const blob = await response.blob();
+      if (!blob.size) throw new Error('Artifact ZIP empty hai.');
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = fileName || 'denza-clips.zip';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 60000);
+      toast('Clip review ZIP download ho gaya.');
+    } catch (err) {
+      toast('Artifact download nahi hua: ' + err.message);
+    }
+  }
+
+  $('clips-jobs-list').addEventListener('click', function (event) {
+    const button = event.target.closest('[data-download-artifact]');
+    if (!button) return;
+    downloadClipArtifact(button.getAttribute('data-download-artifact'), button.getAttribute('data-download-name'));
+  });
+
+  const clipPreviewUrls = [];
+  function clearClipPreviewUrls() {
+    while (clipPreviewUrls.length) URL.revokeObjectURL(clipPreviewUrls.pop());
+  }
+
+  async function readArtifactZip(blob) {
+    const bytes = await blob.arrayBuffer();
+    const view = new DataView(bytes);
+    let eocd = -1;
+    for (let p = Math.max(0, bytes.byteLength - 22 - 65535); p <= bytes.byteLength - 22; p++) {
+      if (view.getUint32(p, true) === 0x06054b50) eocd = p;
+    }
+    if (eocd < 0) throw new Error('ZIP directory nahi mila; artifact format unsupported ho sakta hai.');
+    const entries = view.getUint16(eocd + 10, true);
+    let offset = view.getUint32(eocd + 16, true);
+    const decoder = new TextDecoder();
+    const files = {};
+    for (let i = 0; i < entries; i++) {
+      if (view.getUint32(offset, true) !== 0x02014b50) throw new Error('ZIP entry corrupt hai.');
+      const method = view.getUint16(offset + 10, true);
+      const compressedSize = view.getUint32(offset + 20, true);
+      const nameLength = view.getUint16(offset + 28, true);
+      const extraLength = view.getUint16(offset + 30, true);
+      const commentLength = view.getUint16(offset + 32, true);
+      const localOffset = view.getUint32(offset + 42, true);
+      const name = decoder.decode(new Uint8Array(bytes, offset + 46, nameLength)).replace(/^\/+/, '');
+      offset += 46 + nameLength + extraLength + commentLength;
+      if (!name || name.endsWith('/')) continue;
+      if (view.getUint32(localOffset, true) !== 0x04034b50) continue;
+      const localNameLength = view.getUint16(localOffset + 26, true);
+      const localExtraLength = view.getUint16(localOffset + 28, true);
+      const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+      const compressed = bytes.slice(dataStart, dataStart + compressedSize);
+      let output;
+      if (method === 0) output = compressed;
+      else if (method === 8 && typeof DecompressionStream !== 'undefined') {
+        const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        output = await new Response(stream).arrayBuffer();
+      } else {
+        throw new Error('ZIP compression method supported nahi hai: ' + method);
+      }
+      files[name] = new Blob([output]);
+    }
+    return files;
+  }
+
+  async function saveClipReview(runId, clip, decision) {
+    const safeRun = String(runId).replace(/[^0-9]/g, '');
+    const safeClip = String(clip.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!safeRun || !safeClip) throw new Error('Invalid clip review identifier.');
+    const record = {
+      run_id: Number(safeRun), clip_id: safeClip, decision: decision,
+      decided_at: new Date().toISOString(), reviewer: 'dashboard-user',
+      published: false, note: 'Review decision only; no publishing action.'
+    };
+    await writeRepoFile('data/clip-reviews/' + safeRun + '-' + safeClip + '.json',
+      JSON.stringify(record, null, 2), 'Record clip review: ' + safeClip + ' ' + decision);
+    return record;
+  }
+
+  async function handleClipReview(button) {
+    const runId = button.getAttribute('data-review-run');
+    const clipId = button.getAttribute('data-review-clip');
+    const decision = button.getAttribute('data-review-decision');
+    const card = button.closest('[data-clip-card]');
+    const clip = card && card._clipData;
+    if (!clip || !['approved', 'rejected'].includes(decision)) return;
+    if (!state.settings.token || !state.settings.repo) return requireConnection('Clip review save karne ke liye GitHub connection chahiye.');
+    const buttons = card.querySelectorAll('button');
+    buttons.forEach(function (item) { item.disabled = true; });
+    try {
+      await saveClipReview(runId, clip, decision);
+      const status = card.querySelector('[data-clip-status]');
+      if (status) status.textContent = decision === 'approved' ? 'Approved for next step' : 'Rejected';
+      card.querySelectorAll('[data-review-decision]').forEach(function (item) { item.remove(); });
+      toast('Clip review GitHub par save ho gaya. Publish nahi hua.');
+    } catch (err) {
+      buttons.forEach(function (item) { item.disabled = false; });
+      toast('Review save nahi hua: ' + err.message);
+    }
+  }
+
+  $('clips-jobs-list').addEventListener('click', function (event) {
+    const download = event.target.closest('[data-download-artifact]');
+    if (download) {
+      downloadClipArtifact(download.getAttribute('data-download-artifact'), download.getAttribute('data-download-name'));
+      return;
+    }
+    const review = event.target.closest('[data-review-decision]');
+    if (review) handleClipReview(review);
+    const retry = event.target.closest('[data-retry-video-job]');
+    if (retry) retryVideoJob(retry.getAttribute('data-retry-video-job'), retry);
+    const resume = event.target.closest('[data-resume-live-job]');
+    if (resume) resumeLiveJob(resume.getAttribute('data-resume-live-job'), resume);
+    const carouselReview = event.target.closest('[data-carousel-review-decision]');
+    if (carouselReview) handleCarouselReview(carouselReview);
+  });
+
+  async function handleCarouselReview(button) {
+    if (!state.settings.token || !state.settings.repo) {
+      requireConnection('Carousel review save karne ke liye GitHub access chahiye.');
+      return;
+    }
+    const jobId = button.getAttribute('data-carousel-review-job') || '';
+    const slideId = button.getAttribute('data-carousel-review-slide') || '';
+    const decision = button.getAttribute('data-carousel-review-decision') || '';
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(jobId) || !/^slide-[1-6]$/.test(slideId) || !['approved', 'rejected'].includes(decision)) {
+      toast('Invalid carousel review action.');
+      return;
+    }
+    const card = button.closest('[data-carousel-slide]');
+    const status = card && card.querySelector('[data-carousel-status]');
+    const original = button.textContent;
+    button.disabled = true;
+    button.textContent = 'Saving…';
+    try {
+      const rawJob = await ghRequest('/repos/' + state.settings.repo + '/contents/data/video-jobs/' + encodeURIComponent(jobId) + '.json?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+      const job = JSON.parse(b64DecodeUnicode(rawJob.content || ''));
+      if (job.job_id !== jobId || job.source_type !== 'topic_carousel' || job.status !== 'completed') {
+        throw new Error('Sirf completed carousel job ke slides review ho sakte hain.');
+      }
+      const review = {
+        job_id: jobId,
+        slide_id: slideId,
+        decision: decision,
+        updated_at: new Date().toISOString(),
+        published: false
+      };
+      await writeRepoFile('data/carousel-reviews/' + jobId + '/' + slideId + '.json',
+        JSON.stringify(review, null, 2), 'Save carousel slide review ' + jobId + ' ' + slideId);
+      if (status) status.textContent = decision;
+      if (card) card.querySelectorAll('[data-carousel-review-decision]').forEach(function (item) { item.disabled = true; });
+      toast('Slide review save ho gaya. Publishing automatic nahi hoti.');
+    } catch (err) {
+      toast('Review save nahi hua: ' + err.message);
+      button.disabled = false;
+      button.textContent = original;
+    }
+  }
+
+  async function resumeLiveJob(jobId, button) {
+    if (!state.settings.token || !state.settings.repo) {
+      requireConnection('Live artifact resume karne ke liye GitHub Actions access chahiye.');
+      return;
+    }
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(jobId || '')) {
+      toast('Invalid live job ID.');
+      return;
+    }
+    button.disabled = true;
+    const originalLabel = button.textContent;
+    button.textContent = 'Preparing resume…';
+    try {
+      const raw = await ghRequest('/repos/' + state.settings.repo + '/contents/data/video-jobs/' + encodeURIComponent(jobId) + '.json?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+      const sourceRecord = JSON.parse(b64DecodeUnicode(raw.content || ''));
+      if (sourceRecord.job_id !== jobId || sourceRecord.status !== 'completed' || sourceRecord.source_type !== 'authorized_hls_live') {
+        throw new Error('Sirf completed authorized live job resume ho sakta hai.');
+      }
+      if (!/^\\d+$/.test(String(sourceRecord.run_id || ''))) throw new Error('Original workflow run ID missing hai.');
+      let parsed;
+      try { parsed = new URL(sourceRecord.stream_url); } catch (_) { throw new Error('Saved live stream URL invalid hai.'); }
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error('Saved live stream URL must be HTTPS without credentials.');
+      const seconds = String(sourceRecord.capture_seconds || 300);
+      const maxClips = String(sourceRecord.max_clips || 5);
+      if (!['60', '180', '300', '600', '900'].includes(seconds) || !['1', '2', '3', '4', '5'].includes(maxClips)) {
+        throw new Error('Saved live capture options invalid hain.');
+      }
+      const artifactData = await ghRequest('/repos/' + state.settings.repo + '/actions/runs/' + encodeURIComponent(sourceRecord.run_id) + '/artifacts?per_page=10');
+      const artifact = (artifactData.artifacts || []).find(function (item) {
+        return item.name && item.name.indexOf('denza-live-clips-') === 0 && !item.expired;
+      });
+      if (!artifact) throw new Error('Original live capture artifact expire ya unavailable ho chuka hai.');
+      const newJobId = 'live-resume-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+      const now = new Date().toISOString();
+      const resumeRecord = {
+        job_id: newJobId,
+        status: 'queued',
+        source_type: 'authorized_hls_live',
+        stream_url: sourceRecord.stream_url,
+        capture_seconds: Number(seconds),
+        language: sourceRecord.language || '',
+        max_clips: Number(maxClips),
+        resume_run_id: String(sourceRecord.run_id),
+        resumed_from_job_id: jobId,
+        created_at: now,
+        updated_at: now,
+        requested_from: 'Denza Clips Library resume'
+      };
+      await writeRepoFile('data/video-jobs/' + newJobId + '.json', JSON.stringify(resumeRecord, null, 2), 'Resume Denza live job ' + newJobId);
+      await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/live-stream-worker.yml/dispatches', {
+        method: 'POST',
+        body: { ref: state.settings.branch || 'main', inputs: {
+          job_id: newJobId,
+          stream_url: sourceRecord.stream_url,
+          capture_seconds: seconds,
+          language: sourceRecord.language || '',
+          max_clips: maxClips,
+          resume_run_id: String(sourceRecord.run_id)
+        }}
+      });
+      toast('Captured live segments resume workflow mein dispatch ho gaye; naya capture start nahi hoga.');
+      await loadClipJobs();
+    } catch (err) {
+      toast('Resume nahi hua: ' + err.message);
+    } finally {
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
+  }
+
+  async function retryVideoJob(jobId, button) {
+    if (!state.settings.token || !state.settings.repo) {
+      requireConnection('Failed video job retry karne ke liye GitHub Actions access chahiye.');
+      return;
+    }
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(jobId || '')) {
+      toast('Invalid video job ID.');
+      return;
+    }
+    button.disabled = true;
+    const originalLabel = button.textContent;
+    const expectedStatus = button.getAttribute('data-retry-status') || 'failed';
+    if (!['failed', 'queued'].includes(expectedStatus)) {
+      toast('Unsupported queue action.');
+      return;
+    }
+    button.textContent = 'Dispatching…';
+    try {
+      const path = 'data/video-jobs/' + jobId + '.json';
+      const raw = await ghRequest('/repos/' + state.settings.repo + '/contents/' + path + '?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+      const record = JSON.parse(b64DecodeUnicode(raw.content || ''));
+      if (record.job_id !== jobId || record.status !== expectedStatus) {
+        throw new Error('Job status badal gaya hai. Refresh karke queue status check karo.');
+      }
+      const isLive = record.source_type === 'authorized_hls_live';
+      const isCarousel = record.source_type === 'topic_carousel';
+      if (record.source_type && !['authorized_hls_live', 'topic_carousel', 'long_video'].includes(record.source_type)) {
+        throw new Error('Unsupported video job source type.');
+      }
+      const source = isLive ? record.stream_url : record.source_url;
+      let parsed;
+      try { parsed = new URL(source); } catch (_) { throw new Error('Saved source URL missing ya invalid hai.'); }
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+        throw new Error('Saved source URL HTTPS hona chahiye aur credentials allowed nahi hain.');
+      }
+      let inputs;
+      let workflow;
+      if (isLive) {
+        const maxClips = String(record.max_clips || 5);
+        const captureSeconds = String(record.capture_seconds || 300);
+        if (!['1', '2', '3', '4', '5'].includes(maxClips) || !['60', '180', '300', '600', '900'].includes(captureSeconds)) {
+          throw new Error('Saved live capture options invalid hain.');
+        }
+        inputs = { job_id: jobId, stream_url: source, capture_seconds: captureSeconds, language: record.language || '', max_clips: maxClips, resume_run_id: record.resume_run_id || '' };
+        workflow = 'live-stream-worker.yml';
+      } else if (isCarousel) {
+        const topic = String(record.topic || '').trim();
+        if (!topic || topic.length > 180) throw new Error('Saved carousel topic invalid hai.');
+        inputs = { job_id: jobId, topic: topic, source_url: source, source_summary: record.source_summary || '' };
+        workflow = 'carousel-worker.yml';
+      } else {
+        const maxClips = String(record.max_clips || 5);
+        if (!['1', '2', '3', '4', '5'].includes(maxClips)) throw new Error('Saved max-clips setting invalid hai.');
+        inputs = { job_id: jobId, video_url: source, language: record.language || '', max_clips: maxClips };
+        workflow = 'long-video-worker.yml';
+      }
+      await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/' + workflow + '/dispatches', {
+        method: 'POST',
+        body: { ref: state.settings.branch || 'main', inputs: inputs }
+      });
+      toast(expectedStatus === 'queued' ? 'Stale queued job dispatch ho gaya.' : 'Failed job retry dispatch ho gaya. Existing human review/approval flow unchanged hai.');
+      await loadClipJobs();
+    } catch (err) {
+      toast('Retry nahi hua: ' + err.message);
+      button.disabled = false;
+      button.textContent = originalLabel;
+    }
+  }
+
+  async function loadClipJobs() {
+    const box = $('clips-jobs-list');
+    if (!state.settings.token || !state.settings.repo) {
+      box.innerHTML = '<p class="job-meta">Clips Library connect karne ke liye Settings mein GitHub token connect karo.</p>';
+      return;
+    }
+    clearClipPreviewUrls();
+    box.innerHTML = '<p class="job-meta">Video worker runs load ho rahe hain…</p>';
+    try {
+      const data = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/long-video-worker.yml/runs?per_page=100');
+      let allWorkflowRuns = data.workflow_runs || [];
+      try {
+        const liveData = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/live-stream-worker.yml/runs?per_page=100');
+        allWorkflowRuns = allWorkflowRuns.concat(liveData.workflow_runs || []);
+      } catch (_) {}
+      try {
+        const carouselData = await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/carousel-worker.yml/runs?per_page=100');
+        allWorkflowRuns = allWorkflowRuns.concat(carouselData.workflow_runs || []);
+      } catch (_) {}
+      allWorkflowRuns.sort(function (a, b) { return new Date(b.created_at) - new Date(a.created_at); });
+      let runs = allWorkflowRuns.slice(0, 8);
+      if (!runs.length) {
+        try {
+          const files = await ghRequest('/repos/' + state.settings.repo + '/contents/data/video-jobs?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+          const queueFiles = Array.isArray(files) ? files.filter(function (item) { return item.name && item.name.endsWith('.json'); }).slice(-8) : [];
+          const records = await Promise.all(queueFiles.map(async function (item) {
+            try {
+              const raw = await ghRequest('/repos/' + state.settings.repo + '/contents/' + item.path + '?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+              return JSON.parse(b64DecodeUnicode(raw.content || ''));
+            } catch (_) { return null; }
+          }));
+          const valid = records.filter(Boolean);
+          if (valid.length) {
+            box.innerHTML = valid.map(function (record) {
+              return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(record.job_id || 'Video job') + '</div><div class="run-row-sub">' + esc(formatDate(record.created_at)) + '</div></div><span class="pill pill-review">' + esc(record.status || 'queued') + '</span></div>';
+            }).join('');
+            return;
+          }
+        } catch (_) {}
+        box.innerHTML = '<p class="job-meta">Abhi koi long-video job nahi. Upar source URL paste karke processing start karo.</p>';
+        return;
+      }
+      const rows = await Promise.all(runs.map(async function (run) {
+        const displayName = run.display_title || run.name || 'Long video processing';
+        const jobMatch = String(displayName).match(/(?:Denza video|Denza live capture|Denza carousel) ([A-Za-z0-9_-]+)/i);
+        let queueHint = '';
+        let queueRecord = null;
+        if (jobMatch) {
+          try {
+            const recordData = await ghRequest('/repos/' + state.settings.repo + '/contents/data/video-jobs/' + encodeURIComponent(jobMatch[1]) + '.json?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+            queueRecord = JSON.parse(b64DecodeUnicode(recordData.content || ''));
+            if (queueRecord.job_id !== jobMatch[1]) queueRecord = null;
+            queueHint = ' · ' + jobMatch[1] + ' · queue ' + String(queueRecord && queueRecord.status || 'unknown');
+          } catch (_) { queueHint = ' · ' + jobMatch[1]; }
+        }
+        let executionHint = '';
+        let executionProgress = '';
+        if (run.status === 'in_progress') {
+          try {
+            const jobData = await ghRequest('/repos/' + state.settings.repo + '/actions/runs/' + run.id + '/jobs?per_page=20');
+            const jobs = jobData.jobs || [];
+            const steps = jobs.reduce(function (all, job) { return all.concat((job.steps || []).map(function (step) { return { name: step.name, status: step.status, conclusion: step.conclusion }; })); }, []);
+            const finished = steps.filter(function (step) { return step.status === 'completed'; }).length;
+            const current = steps.find(function (step) { return step.status === 'in_progress'; });
+            const next = steps.find(function (step) { return step.status === 'pending'; });
+            const active = current || next;
+            if (active) executionHint = ' · ' + (current ? 'Now: ' : 'Next: ') + active.name;
+            if (steps.length) {
+              const percent = Math.round((finished / steps.length) * 100);
+              executionProgress = '<span class="job-meta">' + percent + '% workflow steps · ' + finished + '/' + steps.length + ' complete</span>';
+            }
+          } catch (_) { executionHint = ' · Workflow details unavailable'; }
+        } else if (run.status === 'queued') {
+          executionHint = ' · Waiting for an available runner';
+        }
+        let artifact = null;
+        if (run.status === 'completed' && run.conclusion === 'success') {
+          try {
+            const result = await ghRequest('/repos/' + state.settings.repo + '/actions/runs/' + run.id + '/artifacts?per_page=10');
+            artifact = (result.artifacts || []).find(function (item) {
+              return item.name && (item.name.indexOf('denza-clips-') === 0 || item.name.indexOf('denza-live-clips-') === 0 || item.name.indexOf('denza-carousel-') === 0) && !item.expired;
+            }) || null;
+          } catch (_) { artifact = null; }
+        }
+        const status = run.status === 'completed' ? (run.conclusion || 'completed') : run.status;
+        const cls = run.conclusion === 'success' ? 'pill-posted' : (run.status === 'queued' || run.status === 'in_progress' ? 'pill-review' : 'pill-sample');
+        const artifactAction = artifact
+          ? '<button type="button" class="btn btn-ghost btn-sm" data-download-artifact="' + esc(artifact.id) + '" data-download-name="' + esc(artifact.name + '.zip') + '">Download ZIP</button>'
+          : '';
+        const retryAction = run.status === 'completed' && run.conclusion === 'failure' &&
+          queueRecord && queueRecord.status === 'failed' &&
+          (queueRecord.source_type === 'authorized_hls_live' ? queueRecord.stream_url : queueRecord.source_url)
+          ? '<button type="button" class="btn btn-ghost btn-sm" data-retry-video-job="' + esc(queueRecord.job_id) + '">Retry failed job</button>'
+          : '';
+        const resumeAction = run.status === 'completed' && run.conclusion === 'success' && artifact &&
+          queueRecord && queueRecord.status === 'completed' && queueRecord.source_type === 'authorized_hls_live'
+          ? '<button type="button" class="btn btn-ghost btn-sm" data-resume-live-job="' + esc(queueRecord.job_id) + '">Resume captured segments</button>'
+          : '';
+        const artifactHint = esc(queueHint) + esc(executionHint) + (artifact ? ' · ' + Math.max(1, Math.round((artifact.size_in_bytes || 0) / 1024 / 1024)) + ' MB · expires ' + esc(formatDate(artifact.expires_at)) : (run.conclusion === 'success' ? ' · Artifact unavailable or expired' : ''));
+        let previews = '';
+        if (artifact) {
+          try {
+            const response = await fetch('https://api.github.com/repos/' + state.settings.repo + '/actions/artifacts/' + encodeURIComponent(artifact.id) + '/zip', { headers: ghHeaders(), cache: 'no-store' });
+            if (!response.ok) throw new Error('Artifact preview HTTP ' + response.status);
+            const files = await readArtifactZip(await response.blob());
+            const manifestEntry = Object.keys(files).find(function (name) { return name.endsWith('manifest.json'); });
+            if (!manifestEntry) throw new Error('manifest.json artifact mein nahi mila.');
+            const manifest = JSON.parse(await files[manifestEntry].text());
+            const slides = Array.isArray(manifest.slides) ? manifest.slides : [];
+            if (slides.length) {
+              const slideFiles = Array.isArray(manifest.slide_files) ? manifest.slide_files : [];
+              const carouselJobId = queueRecord && queueRecord.job_id ? queueRecord.job_id : (jobMatch ? jobMatch[1] : '');
+              const pdfName = Object.keys(files).find(function (name) { return name === 'denza-carousel.pdf' || name.endsWith('/denza-carousel.pdf'); });
+              const pdfUrl = pdfName ? URL.createObjectURL(files[pdfName]) : '';
+              if (pdfUrl) clipPreviewUrls.push(pdfUrl);
+              previews = (await Promise.all(slides.map(async function (slide, index) {
+                const filename = slideFiles[index] || ('slide-' + String(index + 1).padStart(2, '0') + '.png');
+                const imageName = Object.keys(files).find(function (name) { return name.endsWith('/' + filename) || name === filename; });
+                if (!imageName) return '<p class="job-meta">Slide preview missing: ' + esc(filename) + '</p>';
+                const imageUrl = URL.createObjectURL(files[imageName]);
+                clipPreviewUrls.push(imageUrl);
+                const slideId = 'slide-' + String(index + 1);
+                let savedDecision = '';
+                try {
+                  const reviewData = await ghRequest('/repos/' + state.settings.repo + '/contents/data/carousel-reviews/' + encodeURIComponent(carouselJobId) + '/' + slideId + '.json?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+                  const review = JSON.parse(b64DecodeUnicode(reviewData.content || ''));
+                  if (review.job_id === carouselJobId && review.slide_id === slideId && ['approved', 'rejected'].includes(review.decision)) savedDecision = review.decision;
+                } catch (_) {}
+                const statusText = savedDecision || 'awaiting_human_review';
+                const pdfAction = index === 0 && pdfUrl ? '<a class="btn btn-ghost btn-sm" href="' + pdfUrl + '" download="denza-carousel.pdf">Download PDF</a>' : '';
+                const slideAction = '<a class="btn btn-ghost btn-sm" href="' + imageUrl + '" download="' + esc(filename) + '">PNG</a>';
+                const card = '<article class="clip-review-card" data-carousel-slide><div class="clip-review-player"><img src="' + imageUrl + '" alt="' + esc(slide.heading || ('Slide ' + (index + 1))) + '" style="width:100%;height:auto;display:block" /></div><div class="clip-review-info"><strong>' + esc(slide.label || ('Slide ' + (index + 1))) + ' · ' + esc(slide.heading || '') + '</strong><span class="job-meta">' + esc(slide.body || '') + '</span><span class="pill pill-review" data-carousel-status>' + esc(statusText) + '</span><div class="clip-review-actions">' + pdfAction + slideAction + '<button type="button" class="btn btn-primary btn-sm" data-carousel-review-job="' + esc(carouselJobId) + '" data-carousel-review-slide="' + esc(slideId) + '" data-carousel-review-decision="approved">Approve</button><button type="button" class="btn btn-ghost btn-sm" data-carousel-review-job="' + esc(carouselJobId) + '" data-carousel-review-slide="' + esc(slideId) + '" data-carousel-review-decision="rejected">Reject</button></div></div></article>';
+                return card;
+              }))).join('');
+            } else {
+              const clips = Array.isArray(manifest.clips) ? manifest.clips : [];
+              previews = clips.map(function (clip) {
+                const videoName = Object.keys(files).find(function (name) { return name.endsWith('/' + clip.video) || name === clip.video; });
+                if (!videoName) return '<p class="job-meta">Preview missing: ' + esc(clip.video || clip.id) + '</p>';
+                const url = URL.createObjectURL(files[videoName]);
+                clipPreviewUrls.push(url);
+                const srtName = Object.keys(files).find(function (name) { return name.endsWith('/' + clip.captions) || name === clip.captions; });
+                const captionLink = srtName ? '<a class="btn btn-ghost btn-sm" href="' + urlForBlob(files[srtName]) + '" download="' + esc(clip.captions) + '">Captions SRT</a>' : '';
+                const card = '<article class="clip-review-card" data-clip-card><div class="clip-review-player"><video controls playsinline preload="metadata" src="' + url + '"></video></div><div class="clip-review-info"><strong>' + esc(clip.title || clip.id || 'Clip') + '</strong><span class="job-meta">' + esc(Number(clip.start).toFixed(1)) + 's – ' + esc(Number(clip.end).toFixed(1)) + 's · score ' + esc(clip.score) + '</span><span class="pill pill-review" data-clip-status>' + esc(clip.status || 'awaiting_human_review') + '</span><div class="clip-review-actions">' + captionLink + '<button type="button" class="btn btn-primary btn-sm" data-review-run="' + esc(run.id) + '" data-review-clip="' + esc(clip.id) + '" data-review-decision="approved">Approve</button><button type="button" class="btn btn-ghost btn-sm" data-review-run="' + esc(run.id) + '" data-review-clip="' + esc(clip.id) + '" data-review-decision="rejected">Reject</button></div></div></article>';
+                const wrapper = document.createElement('div');
+                wrapper.innerHTML = card;
+                wrapper.firstElementChild._clipData = clip;
+                return wrapper.firstElementChild.outerHTML;
+              }).join('');
+            }
+            // Reattach clip data after HTML rendering below.
+          } catch (previewError) {
+            previews = '<p class="job-meta">Inline preview unavailable: ' + esc(previewError.message) + '. Download ZIP se review kar sakte ho.</p>';
+          }
+        }
+        return { html: '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(displayName) + '</div><div class="run-row-sub">' + esc(formatDate(run.created_at)) + artifactHint + (executionProgress ? '<br>' + executionProgress : '') + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ' + cls + '">' + esc(status) + '</span>' + retryAction + resumeAction + artifactAction + '<a href="' + esc(run.html_url) + '" target="_blank" rel="noopener" aria-label="Open workflow run">' + icon('external') + '</a></div></div>' + (previews ? '<div class="clip-review-grid" data-review-grid="' + esc(run.id) + '">' + previews + '</div>' : '') , runId: run.id, manifest: null };
+      }));
+      let queueHistoryHtml = '';
+      try {
+        const queueFiles = await ghRequest('/repos/' + state.settings.repo + '/contents/data/video-jobs?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+        const activeIds = new Set(allWorkflowRuns.map(function (run) {
+          const title = String(run.display_title || run.name || '');
+          const match = title.match(/(?:Denza video|Denza live capture|Denza carousel) ([A-Za-z0-9_-]+)/i);
+          return match ? match[1] : '';
+        }).filter(Boolean));
+        const records = await Promise.all((Array.isArray(queueFiles) ? queueFiles : [])
+          .filter(function (item) { return item.name && item.name.endsWith('.json'); })
+          .sort(function (a, b) {
+            const aTime = Number((a.name.match(/(?:job|live)-(\\d{13})-/) || [])[1] || 0);
+            const bTime = Number((b.name.match(/(?:job|live)-(\\d{13})-/) || [])[1] || 0);
+            return aTime - bTime;
+          }).slice(-12).map(async function (item) {
+            try {
+              const raw = await ghRequest('/repos/' + state.settings.repo + '/contents/' + item.path + '?ref=' + encodeURIComponent(state.settings.branch || 'main'));
+              return JSON.parse(b64DecodeUnicode(raw.content || ''));
+            } catch (_) { return null; }
+          }));
+        const validRecords = records.filter(function (record) { return record && record.job_id; });
+        const counts = { queued: 0, running: 0, capturing: 0, processing: 0, completed: 0, failed: 0 };
+        validRecords.forEach(function (record) { if (Object.prototype.hasOwnProperty.call(counts, record.status)) counts[record.status] += 1; });
+        const history = validRecords.filter(function (record) { return !activeIds.has(record.job_id); })
+          .sort(function (a, b) { return new Date(b.updated_at || b.created_at || 0) - new Date(a.updated_at || a.created_at || 0); });
+        const historyRows = await Promise.all(history.map(async function (record) {
+          let actions = '';
+          const sourceReady = record.source_type === 'authorized_hls_live' ? record.stream_url : record.source_url;
+          if (record.status === 'failed' && sourceReady) {
+            actions += '<button type="button" class="btn btn-ghost btn-sm" data-retry-video-job="' + esc(record.job_id) + '">Retry failed job</button>';
+          } else if (record.status === 'queued') {
+            const ageMs = Date.now() - new Date(record.created_at || 0).getTime();
+            if (Number.isFinite(ageMs) && ageMs > 5 * 60 * 1000 && sourceReady) {
+              actions += '<button type="button" class="btn btn-ghost btn-sm" data-retry-video-job="' + esc(record.job_id) + '" data-retry-status="queued">Dispatch queued job</button>';
+            }
+          }
+          let artifactHint = '';
+          if (record.status === 'completed' && /^\\d+$/.test(String(record.run_id || ''))) {
+            try {
+              const artifactData = await ghRequest('/repos/' + state.settings.repo + '/actions/runs/' + encodeURIComponent(record.run_id) + '/artifacts?per_page=10');
+              const artifact = (artifactData.artifacts || []).find(function (item) {
+                return item.name && (item.name.indexOf('denza-clips-') === 0 || item.name.indexOf('denza-live-clips-') === 0 || item.name.indexOf('denza-carousel-') === 0) && !item.expired;
+              });
+              if (artifact) {
+                actions += '<button type="button" class="btn btn-ghost btn-sm" data-download-artifact="' + esc(artifact.id) + '" data-download-name="' + esc(artifact.name + '.zip') + '">Download ZIP</button>';
+                if (record.source_type === 'authorized_hls_live') {
+                  actions += '<button type="button" class="btn btn-ghost btn-sm" data-resume-live-job="' + esc(record.job_id) + '">Resume captured segments</button>';
+                }
+                artifactHint = ' · ' + Math.max(1, Math.round((artifact.size_in_bytes || 0) / 1024 / 1024)) + ' MB · expires ' + formatDate(artifact.expires_at);
+              } else artifactHint = ' · Artifact unavailable or expired';
+            } catch (_) { artifactHint = ' · Artifact lookup unavailable'; }
+          }
+          const runLink = /^\\d+$/.test(String(record.run_id || ''))
+            ? '<a href="https://github.com/' + esc(state.settings.repo) + '/actions/runs/' + encodeURIComponent(record.run_id) + '" target="_blank" rel="noopener">Open run</a>'
+            : '';
+          const updated = record.updated_at ? ' · updated ' + formatDate(record.updated_at) : '';
+          const statusClass = record.status === 'completed' ? 'pill-posted' : (record.status === 'failed' ? 'pill-sample' : 'pill-review');
+          return '<div class="run-row"><div class="run-row-main"><div class="run-row-title">' + esc(record.job_id) + '</div><div class="run-row-sub">' + esc(record.source_type === 'authorized_hls_live' ? 'Authorized live stream' : (record.source_type === 'topic_carousel' ? 'Carousel' : 'Long video')) + ' · ' + esc(formatDate(record.created_at)) + esc(updated) + esc(artifactHint) + '</div></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="pill ' + statusClass + '">' + esc(record.status) + '</span>' + actions + runLink + '</div></div>';
+        }));
+        const summaryPills = ['queued', 'running', 'capturing', 'processing', 'completed', 'failed'].filter(function (status) { return counts[status] > 0; })
+          .map(function (status) { const cls = status === 'completed' ? 'pill-posted' : (status === 'failed' ? 'pill-sample' : 'pill-review'); return '<span class="pill ' + cls + '">' + esc(status) + ' ' + counts[status] + '</span>'; }).join('');
+        queueHistoryHtml = (validRecords.length ? '<div class="run-row"><div class="run-row-main"><div class="run-row-title">Recent queue · ' + validRecords.length + ' jobs</div><div class="run-row-sub">Persistent queue snapshot</div></div><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' + summaryPills + '</div></div>' : '') + historyRows.join('');
+      } catch (_) {}
+      box.innerHTML = rows.map(function (row) { return row.html; }).join('') + queueHistoryHtml;
+      // Bind manifest clip objects to their rendered cards for review actions.
+      const grids = box.querySelectorAll('[data-review-grid]');
+      for (const grid of grids) {
+        const runId = grid.getAttribute('data-review-grid');
+        const run = runs.find(function (item) { return String(item.id) === String(runId); });
+        if (!run) continue;
+        // Clip metadata is attached through safe data attributes; reconstruct only identifiers.
+        grid.querySelectorAll('[data-clip-card]').forEach(function (card) {
+          const approve = card.querySelector('[data-review-decision="approved"]');
+          const reject = card.querySelector('[data-review-decision="rejected"]');
+          card._clipData = { id: approve ? approve.getAttribute('data-review-clip') : (reject && reject.getAttribute('data-review-clip')) };
+        });
+      }
+    } catch (err) {
+      box.innerHTML = '<p class="form-feedback err">Clip jobs load nahi hue: ' + esc(err.message) + '</p>';
+    }
+  }
+
+  function urlForBlob(blob) {
+    const url = URL.createObjectURL(blob);
+    clipPreviewUrls.push(url);
+    return url;
+  }
+
+  $('clips-run-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    if (!$('clips-public-consent').checked) {
+      setFeedback('clips-feedback', 'Public GitHub Release visibility ko samajhkar acknowledgement checkbox select karo; sirf wahi video use karo jise publicly share karne ka adhikar hai.', 'err');
+      return;
+    }
+    if (!state.settings.token || !state.settings.repo) {
+      requireConnection('Cloud video worker start karne ke liye GitHub Actions access chahiye.');
+      return;
+    }
+    let url = $('clips-video-url').value.trim();
+    const file = $('clips-video-file').files && $('clips-video-file').files[0];
+    const allowed = /\.(mp4|mov|mkv|webm)$/i;
+    if (file) {
+      if (file.size > 500 * 1024 * 1024) { setFeedback('clips-feedback', 'Video 500 MB se chhoti honi chahiye.', 'err'); return; }
+      if (!allowed.test(file.name)) { setFeedback('clips-feedback', 'Sirf MP4, MOV, MKV ya WebM supported hai.', 'err'); return; }
+    }
+    let parsed = null;
+    if (!file) {
+      try { parsed = new URL(url); } catch (_) { setFeedback('clips-feedback', 'Video file choose karo ya valid GitHub Release URL paste karo.', 'err'); return; }
+      if (parsed.protocol !== 'https:' || parsed.hostname !== 'github.com' || !parsed.pathname.includes('/releases/download/') || !allowed.test(parsed.pathname)) {
+        setFeedback('clips-feedback', 'Sirf HTTPS GitHub Release asset URL accepted hai.', 'err');
+        return;
+      }
+    }
+    const btn = $('clips-run-btn');
+    btn.disabled = true;
+    btn.textContent = 'Starting…';
+    setFeedback('clips-feedback', 'GitHub Actions worker trigger ho raha hai…', '');
+    try {
+      if (file) {
+        setFeedback('clips-feedback', 'GitHub Release ban raha hai aur video upload ho rahi hai…', '');
+        const repoInfo = await ghRequest('/repos/' + state.settings.repo);
+        if (repoInfo.private) throw new Error('Direct upload ke liye public repository chahiye; private repo asset worker se download nahi ho sakta.');
+        const tag = 'denza-source-' + Date.now();
+        const release = await ghRequest('/repos/' + state.settings.repo + '/releases', {
+          method: 'POST',
+          body: { tag_name: tag, name: 'Denza source video ' + new Date().toLocaleString(), draft: false, prerelease: true }
+        });
+        const uploadBase = String(release.upload_url || '').split('{')[0];
+        if (!uploadBase) throw new Error('GitHub Release upload URL missing.');
+        const uploadResponse = await fetch(uploadBase + '?name=' + encodeURIComponent(file.name), {
+          method: 'POST',
+          headers: {
+            'Accept': 'application/vnd.github+json',
+            'Authorization': 'Bearer ' + state.settings.token,
+            'Content-Type': file.type || 'application/octet-stream',
+            'X-GitHub-Api-Version': '2022-11-28'
+          },
+          body: file
+        });
+        let uploaded = {};
+        try { uploaded = await uploadResponse.json(); } catch (_) {}
+        if (!uploadResponse.ok || !uploaded.browser_download_url) throw new Error((uploaded && uploaded.message) || 'Release asset upload failed.');
+        url = uploaded.browser_download_url;
+        $('clips-video-url').value = url;
+      }
+      parsed = new URL(url);
+      const jobId = 'job-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+      const language = $('clips-language').value.trim();
+      const maxClips = $('clips-max').value;
+      const jobRecord = {
+        job_id: jobId, status: 'queued', source_url: url,
+        language: language, max_clips: Number(maxClips),
+        created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        requested_from: 'Denza Clips Library'
+      };
+      await writeRepoFile('data/video-jobs/' + jobId + '.json',
+        JSON.stringify(jobRecord, null, 2), 'Queue Denza video job ' + jobId);
+      await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/long-video-worker.yml/dispatches', {
+        method: 'POST',
+        body: { ref: state.settings.branch || 'main', inputs: {
+          job_id: jobId,
+          video_url: url,
+          language: language,
+          max_clips: maxClips
+        }}
+      });
+      setFeedback('clips-feedback', 'Job queue mein save ho gaya. GitHub Actions worker queued/running status handle karega.', 'ok');
+      toast('Long-video worker trigger ho gaya.');
+      loadClipJobs();
+    } catch (err) {
+      setFeedback('clips-feedback', 'Worker start nahi hua: ' + err.message + '. PAT mein Actions write permission aur branch par workflow file check karo.', 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Start Video Processing';
+    }
+  });
+  $('clips-live-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    if (!state.settings.token || !state.settings.repo) {
+      requireConnection('Live capture start karne ke liye GitHub Actions access chahiye.');
+      return;
+    }
+    let parsed;
+    const streamUrl = $('clips-live-url').value.trim();
+    try { parsed = new URL(streamUrl); } catch (_) { setFeedback('clips-live-feedback', 'Valid HTTPS HLS media-playlist URL enter karo.', 'err'); return; }
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+      setFeedback('clips-live-feedback', 'Sirf public HTTPS HLS URL accepted hai; credentials allowed nahi.', 'err');
+      return;
+    }
+    const btn = $('clips-live-btn');
+    btn.disabled = true;
+    btn.textContent = 'Queueing…';
+    setFeedback('clips-live-feedback', 'Authorized live capture job queue mein save ho raha hai…', '');
+    const jobId = 'live-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+    const seconds = $('clips-live-seconds').value;
+    const language = $('clips-live-language').value.trim();
+    const maxClips = $('clips-live-max').value;
+    try {
+      const record = {
+        job_id: jobId, status: 'queued', source_type: 'authorized_hls_live',
+        stream_url: streamUrl, capture_seconds: Number(seconds),
+        language: language, max_clips: Number(maxClips),
+        created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+        requested_from: 'Denza Clips Library'
+      };
+      await writeRepoFile('data/video-jobs/' + jobId + '.json',
+        JSON.stringify(record, null, 2), 'Queue Denza live capture ' + jobId);
+      await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/live-stream-worker.yml/dispatches', {
+        method: 'POST',
+        body: { ref: state.settings.branch || 'main', inputs: {
+          job_id: jobId, stream_url: streamUrl, capture_seconds: seconds,
+          language: language, max_clips: maxClips
+        }}
+      });
+      setFeedback('clips-live-feedback', 'Live capture queue ho gaya. Clips Library mein worker status refresh kar sakte ho.', 'ok');
+      toast('Authorized live capture queued.');
+      loadClipJobs();
+    } catch (err) {
+      setFeedback('clips-live-feedback', 'Live capture start nahi hua: ' + err.message + '. Actions write permission aur DENZA_LIVE_ALLOWED_HOSTS repository variable check karo.', 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Capture Authorized Stream';
+    }
+  });
+  $('clips-carousel-form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    if (!state.settings.token || !state.settings.repo) {
+      requireConnection('Carousel generation ke liye GitHub Actions access chahiye.');
+      return;
+    }
+    const topic = $('clips-carousel-topic').value.trim();
+    const sourceUrl = $('clips-carousel-source').value.trim();
+    const sourceSummary = $('clips-carousel-summary').value.trim();
+    let parsed;
+    try { parsed = new URL(sourceUrl); } catch (_) {
+      setFeedback('clips-carousel-feedback', 'Valid HTTPS source URL enter karo.', 'err');
+      return;
+    }
+    if (!topic || topic.length > 180 || !sourceSummary || sourceSummary.length > 1800 || parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+      setFeedback('clips-carousel-feedback', 'Topic, verified source summary (max 1800 chars) aur credential-free HTTPS URL required hain.', 'err');
+      return;
+    }
+    const btn = $('clips-carousel-btn');
+    btn.disabled = true;
+    btn.textContent = 'Queueing…';
+    setFeedback('clips-carousel-feedback', 'Carousel job queue mein save ho raha hai…', '');
+    const jobId = 'carousel-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+    const now = new Date().toISOString();
+    try {
+      const record = {
+        job_id: jobId,
+        status: 'queued',
+        source_type: 'topic_carousel',
+        topic: topic,
+        source_url: sourceUrl,
+        source_summary: sourceSummary,
+        created_at: now,
+        updated_at: now,
+        requested_from: 'Denza Carousel Studio'
+      };
+      await writeRepoFile('data/video-jobs/' + jobId + '.json', JSON.stringify(record, null, 2), 'Queue Denza carousel ' + jobId);
+      await ghRequest('/repos/' + state.settings.repo + '/actions/workflows/carousel-worker.yml/dispatches', {
+        method: 'POST',
+        body: { ref: state.settings.branch || 'main', inputs: {
+          job_id: jobId,
+          topic: topic,
+          source_url: sourceUrl,
+          source_summary: sourceSummary
+        }}
+      });
+      setFeedback('clips-carousel-feedback', 'Carousel job queue ho gaya. Six slides review artifact mein aayengi.', 'ok');
+      toast('Carousel worker trigger ho gaya.');
+      loadClipJobs();
+    } catch (err) {
+      setFeedback('clips-carousel-feedback', 'Carousel start nahi hua: ' + err.message + '. Actions write permission check karo; saved queued job history mein rahega.', 'err');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Generate Carousel';
+    }
+  });
+
+  $('clips-refresh-btn').addEventListener('click', loadClipJobs);
+  $('clips-jobs-refresh').addEventListener('click', loadClipJobs);
+  document.querySelectorAll('[data-tab="clips"]').forEach(function (tab) {
+    tab.addEventListener('click', function () { updateClipsReleaseLink(); loadClipJobs(); });
+  });
+  updateClipsReleaseLink();
+
   /* ---------- Copy & PWA ---------- */
   document.querySelectorAll('.copy-btn').forEach(function (btn) {
     btn.addEventListener('click', async function () {

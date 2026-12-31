@@ -61,6 +61,7 @@
           <button type="button" class="tab-btn active" data-tab="studio">Studio</button>
           <button type="button" class="tab-btn" data-tab="brain">Brain</button>
           <button type="button" class="tab-btn" data-tab="run">New Run</button>
+          <button type="button" class="tab-btn" data-tab="clips">Clips Library</button>
           <button type="button" class="tab-btn" data-tab="guide">Setup Guide</button>
         </nav>
 
@@ -363,9 +364,9 @@
               </div>
               <ul class="clean-list">
                 <li><code>GEMINI_API_KEY</code> — Google AI Studio se free (ya <code>GROQ_API_KEY</code> GroqConsole se free).</li>
-                <li><code>TELEGRAM_BOT_TOKEN</code> — Telegram mein <strong>@BotFather</strong> kholo → <code>/newbot</code> bhejo → token copy karo.</li>
-                <li><code>TELEGRAM_CHAT_ID</code> — Telegram mein <strong>@userinfobot</strong> ko <code>/start</code> bhejo → woh tumhara numeric Id dega.</li>
-                <li><strong>Zaroori:</strong> Apne bot ko Telegram par <code>/start</code> karke start karna mat bhoolna — warna bot message nahi bhej sakta.</li>
+                <li><code>TELEGRAM_BOT_TOKEN</code> (optional) — sirf text operational alerts ke liye; video kabhi Telegram par nahi bheji jaati.</li>
+                <li><code>TELEGRAM_CHAT_ID</code> (optional) — text alerts ke recipient ka chat ID.</li>
+                <li>Telegram integration optional hai; iska use sirf status alerts aur remote text commands ke liye hota hai.</li>
                 <li><code>PEXELS_API_KEY</code> (optional free) — real stock video clips ke liye; bina iske clean graphic cards render hote hain.</li>
               </ul>
             </article>
@@ -375,7 +376,7 @@
               <ol class="num-list">
                 <li>GitHub repo ka <strong>Actions</strong> tab kholo → agar banner aaye “Workflows aren’t being run” toh <strong>I understand my workflows, go ahead and enable them</strong> click karo.</li>
                 <li>Left side mein <strong>Denza Autopilot</strong> select karo → right side <strong>Run workflow</strong> dropdown → <strong>Run workflow</strong> green button.</li>
-                <li>5–8 minute mein rendered reel tumhare Telegram par aa jayegi QC score ke saath.</li>
+                <li>Rendered videos Denza dashboard ke Studio/Clips Library review flow mein rehti hain. Telegram par sirf text status alerts milte hain.</li>
               </ol>
               <a class="btn btn-primary btn-sm" id="link-actions" href="https://github.com" target="_blank" rel="noopener">
                 <svg class="ico"><use href="#i-zap"></use></svg><span>Open GitHub Actions tab</span>
@@ -391,7 +392,7 @@
             </article>
 
             <article class="guide-block">
-              <h3 class="block-title">4. Telegram se remote control</h3>
+              <h3 class="block-title">4. Optional Telegram text remote control</h3>
               <div class="cmd-list">
                 <div class="cmd-row"><code>/status</code><button type="button" class="copy-btn" data-copy="/status">Copy</button></div>
                 <div class="cmd-row"><code>/generate</code><button type="button" class="copy-btn" data-copy="/generate">Copy</button></div>
@@ -400,7 +401,7 @@
                 <div class="cmd-row"><code>/mode auto</code><button type="button" class="copy-btn" data-copy="/mode auto">Copy</button></div>
                 <div class="cmd-row"><code>/pause</code><button type="button" class="copy-btn" data-copy="/pause">Copy</button></div>
               </div>
-              <p class="hint-text">Text commands har 10 min ke listener workflow mein process hote hain. Instant result chahiye toh “Instant Approve / Reject Panel” link se yeh dashboard kholo.</p>
+              <p class="hint-text">Telegram sirf text commands aur operational alerts ke liye hai. Video files hamesha Denza Clips Library/review artifact mein rehti hain.</p>
             </article>
 
             <article class="guide-block">
@@ -412,6 +413,64 @@
               </ul>
             </article>
           </div>
+        </section>
+
+        <section class="view" id="view-clips" aria-labelledby="clips-heading">
+          <div class="section-head">
+            <div>
+              <h2 id="clips-heading" class="page-title">Clips Library</h2>
+              <p class="page-sub">Long videos ko Shorts mein process karo; har clip pehle review ke liye aayegi.</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="clips-refresh-btn">Refresh</button>
+          </div>
+          <article class="guide-block">
+            <h3 class="block-title">Carousel Studio · 6 slides</h3>
+            <p>Create six original, source-grounded 1080×1350 slides. Output stays in review; approvals are saved as metadata and never auto-publish.</p>
+            <form id="clips-carousel-form">
+              <label class="field"><span>Carousel topic</span><input class="input" id="clips-carousel-topic" type="text" maxlength="180" required placeholder="e.g. Practical AI tools for creators" /></label>
+              <label class="field"><span>HTTPS source URL</span><input class="input" id="clips-carousel-source" type="url" required placeholder="https://example.com/article" /></label>
+              <label class="field"><span>Verified source summary (required)</span><textarea class="input" id="clips-carousel-summary" rows="3" maxlength="1800" required placeholder="Paste verified facts from the source. AI generation is disabled without source context."></textarea></label>
+              <button type="submit" class="btn btn-primary" id="clips-carousel-btn">Generate Carousel</button>
+              <p class="form-feedback" id="clips-carousel-feedback" role="status"></p>
+            </form>
+          </article>
+          <article class="guide-block">
+            <h3 class="block-title">1. Source video upload</h3>
+            <p>Video direct yahan upload kar sakte ho, ya pehle GitHub Release mein upload karke public asset URL paste karo. Public repo par upload ki gayi release file publicly accessible hogi. Supported: MP4, MOV, MKV, WebM. Maximum 500 MB.</p>
+            <label class="field"><span>Choose source video (optional)</span><input class="input" id="clips-video-file" type="file" accept=".mp4,.mov,.mkv,.webm,video/mp4,video/quicktime,video/x-matroska,video/webm" /></label>
+            <a class="btn btn-ghost btn-sm" id="clips-release-link" href="https://github.com" target="_blank" rel="noopener">Open GitHub Releases</a>
+          </article>
+          <article class="guide-block">
+            <h3 class="block-title">2. Start cloud processing</h3>
+            <form id="clips-run-form">
+              <label class="field"><span>GitHub Release video URL</span><input class="input" id="clips-video-url" type="url" required placeholder="https://github.com/owner/repo/releases/download/..." /></label>
+              <label class="switch-row">
+                <span><strong>Public source upload acknowledgement</strong><small>GitHub Release assets in a public repository are publicly accessible. Continue only with video you own or are authorized to share publicly.</small></span>
+                <input type="checkbox" id="clips-public-consent" required />
+              </label>
+              <label class="field"><span>Transcription language (optional)</span><input class="input" id="clips-language" class="input" placeholder="hi, en, bn — blank for auto-detect" /></label>
+              <label class="field"><span>Maximum clips</span><select class="input" id="clips-max"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option></select></label>
+              <button type="submit" class="btn btn-primary" id="clips-run-btn">Start Video Processing</button>
+              <p class="form-feedback" id="clips-feedback" role="status"></p>
+            </form>
+          </article>
+          <article class="guide-block">
+            <h3 class="block-title">3. Authorized live stream capture</h3>
+            <p>Capture a publicly reachable HLS media playlist that you own or are authorized to record. Only HTTPS URLs on your configured host allowlist work. Capture is capped at 15 minutes and split into rolling one-minute chunks; clips are ranked across chunks. DRM, login-protected feeds and master playlists are not supported.</p>
+            <form id="clips-live-form">
+              <label class="field"><span>HLS media playlist URL</span><input class="input" id="clips-live-url" type="url" required placeholder="https://your-authorized-host/live/index.m3u8" /></label>
+              <label class="field"><span>Capture duration</span><select class="input" id="clips-live-seconds"><option value="60">1 minute</option><option value="180">3 minutes</option><option value="300" selected>5 minutes</option><option value="600">10 minutes</option><option value="900">15 minutes</option></select></label>
+              <label class="field"><span>Transcription language (optional)</span><input class="input" id="clips-live-language" placeholder="hi, en, bn — blank for auto-detect" /></label>
+              <label class="field"><span>Maximum clips</span><select class="input" id="clips-live-max"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option></select></label>
+              <button type="submit" class="btn btn-primary" id="clips-live-btn">Capture Authorized Stream</button>
+              <p class="form-feedback" id="clips-live-feedback" role="status"></p>
+            </form>
+          </article>
+          <article class="guide-block">
+            <div class="section-head"><h3 class="block-title">Recent clip jobs</h3><button type="button" class="btn btn-ghost btn-sm" id="clips-jobs-refresh">Refresh</button></div>
+            <p class="hint-text">Har successful job ka artifact GitHub Actions run ke Artifacts section mein milega. Clips human review ke bina publish nahi hoti. Authorized live HLS capture ke liye repository Actions variable DENZA_LIVE_ALLOWED_HOSTS mein exact host allowlist configure karo.</p>
+            <div id="clips-jobs-list" class="runs-list"></div>
+          </article>
         </section>
       </div>
 
@@ -462,6 +521,7 @@
     <button type="button" class="bnav-btn active" data-tab="studio"><svg class="ico"><use href="#i-grid"></use></svg><span>Studio</span></button>
     <button type="button" class="bnav-btn" data-tab="brain"><svg class="ico"><use href="#i-brain"></use></svg><span>Brain</span></button>
     <button type="button" class="bnav-btn" data-tab="run"><svg class="ico"><use href="#i-zap"></use></svg><span>Run</span></button>
+    <button type="button" class="bnav-btn" data-tab="clips"><svg class="ico"><use href="#i-video"></use></svg><span>Clips</span></button>
     <button type="button" class="bnav-btn" data-tab="guide"><svg class="ico"><use href="#i-book"></use></svg><span>Guide</span></button>
   </nav>
 
