@@ -12,7 +12,7 @@ This is an independent Denza implementation of comparable creator-workflow capab
 | 4 | Reference-Reel analysis/recreation | Authorized release-asset analysis, transcript/structure report and fresh recreation guidance | Partial. It deliberately does not copy dialogue, exact edits, music or visuals; real media acceptance remains. |
 | 5 | Livestream/VOD highlight clips | Secure long-video worker, allowlisted HLS capture, incremental processing, checkpoints and resumable review artifacts | Partial. Real authorized stream test and artifact restore acceptance remain. |
 | 6 | Topic-to-carousel | Provider-backed original slide copy, QC, PNG/ZIP renderer and approval-gated workflow | Partial. Licensed/owned photo sourcing and final dashboard preview remain. |
-| 7 | Persistent per-page brand/style memory | Isolated page profiles with brand voice, audience, captions, framing and style presets | Partial. Explicit human-approved feedback application is implemented with page/evidence validation; automatic suggestion generation remains pending. |
+| 7 | Persistent per-page brand/style memory | Isolated page profiles with brand voice, audience, captions, framing and style presets; CSV-derived hook/pillar feedback can be explicitly approved into the matching page profile | Partial. The learner is implemented with page/evidence validation and independent-cohort comparisons; persistent profile UI/integration and manual multi-page acceptance remain pending merge/acceptance. |
 | 8 | AI scripting/planning in configured page voice | Page profile is overlaid into Brain before script/team generation; five agents and two judges remain approval-gated | Implemented backend. Manual multi-page acceptance remains. |
 | 9 | Semantic highlight detection/ranking | Optional Gemini/Grok/Groq semantic scoring with transparent transcript heuristic fallback and per-clip reason | Partial. Semantic provider scoring requires configured provider keys; manual editorial acceptance remains. |
 | 10 | Unified approval board, calendar and audit trail | Existing approval/reject/regenerate board plus page/platform calendar entries and visible audit events for draft/approved slot creation; scheduling requires human approval | Partial. A five-minute GitHub Actions monitor moves due, human-approved calendar entries into a `due_for_review` queue; it never publishes. The workflow's scheduled execution begins only after merge to the default branch. Audit JSON remains repository-editable, not tamper-proof. |
@@ -61,3 +61,11 @@ The mobile dashboard now exposes Research, Video Lab, Calendar and Analytics alo
 3. Expand competitor/page baseline coverage to supported Instagram public/account data where official APIs and permissions allow.
 4. Connect analytics-derived suggestion generation to the approval-only page feedback learner; add analytics-to-topic recommendations after live data permissions and provenance are available.
 5. Complete real-device, real-account and authorized-media manual acceptance.
+
+
+## Latest verified main-branch updates — 31 December 2026
+
+- PR #81 merged to main as `45b31a7ac5a3520952fed953dfc24ff6cf7831d3`: approval-time analytics evidence freshness is rechecked; future-dated and imports older than 30 calendar days are rejected.
+- PR #82 merged to main as `ceb7ba78be50e9c25a585a518c4c17a6f3c33dc4`: hook/content-pillar suggestions compare a candidate cohort against distinct labeled posts from the same page/platform, enforce minimum sample sizes on both groups, and expose comparison sample count, median and basis.
+- All six feature CI workflows passed on PR #82. Android debug APK workflow run `52944931710` completed successfully.
+- PR #52 cloud long-video worker and PR #53 per-page style dashboard remain open stacked work; neither is counted as merged functionality. Real-account, licensed-media and live-stream acceptance remains outstanding.
