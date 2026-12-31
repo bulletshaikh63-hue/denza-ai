@@ -31,7 +31,7 @@ class ReferenceAnalysisTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "reference.mp4"
             source.write_bytes(b"source")
-            for value in (True, 123, "x" * 33, "en\\nUS"):
+            for value in (True, 123, "x" * 33, "en\nUS"):
                 with self.subTest(language=value), self.assertRaises(ReferenceAnalysisError):
                     analyze_reference_video(source, language=value)
 
