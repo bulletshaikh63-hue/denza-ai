@@ -3,7 +3,7 @@ import json
 import unittest
 from unittest.mock import MagicMock, patch
 
-from denza.job_queue import VideoJobRecordError, update_job_record, validate_job_source
+from denza.job_queue import VideoJobRecordError, create_job_record, update_job_record, validate_job_source
 
 
 class JobQueueTests(unittest.TestCase):
@@ -403,6 +403,28 @@ class JobQueueTests(unittest.TestCase):
             validate_job_source(
                 "job-source-queued", original["source_url"], "acme/denza-ai", "token"
             )
+
+    @patch("denza.job_queue.requests.put")
+    def test_creates_queued_long_video_record(self, put):
+        response = MagicMock()
+        response.status_code = 201
+        put.return_value = response
+        record = create_job_record(
+            "job-new", "https://github.com/acme/demo/releases/download/v1/source.mp4",
+            "acme/denza-ai", "token", details={"max_clips": 3, "status": "completed"},
+        )
+        self.assertEqual(record["status"], "queued")
+        self.assertEqual(record["source_type"], "long_video")
+        self.assertEqual(record["max_clips"], 3)
+        self.assertNotEqual(record["status"], "completed")
+        body = put.call_args.kwargs["json"]
+        self.assertEqual(body["branch"], "main")
+
+    @patch("denza.job_queue.requests.put")
+    def test_rejects_non_release_source_before_creating_record(self, put):
+        with self.assertRaises(VideoJobRecordError):
+            create_job_record("job-new", "https://example.com/video.mp4", "acme/denza-ai", "token")
+        put.assert_not_called()
 
 
 
