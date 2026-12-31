@@ -185,4 +185,5 @@ def derive_feedback_suggestions(rows: list[dict], min_samples: int = 3) -> dict:
                 })
     suggestions.sort(key=lambda item: item["uplift_ratio"], reverse=True)
     return {"suggestions": suggestions, "source": "user_imported_platform_insights",
-            "minimum_samples": min_samples, "automatic_profile_change": False}
+            "minimum_samples": min_samples, "automatic_profile_change": False,
+            "provenance": build_import_provenance(normalized)}
