@@ -56,14 +56,10 @@ def run_denza_team(brief: Mapping[str, Any], *, agents: Mapping[str, AgentCall],
                 return TeamResult("blocked_by_agent", outputs, {}, True, False, revision_round)
             # The publisher stage can prepare metadata only. Treat any explicit
             # request to publish/send or bypass human approval as a hard block.
+            publish_flags = ("publish", "published", "send", "sent", "auto_publish", "autopost")
             if role == "publisher" and (
-                result.get("publish") is True
-                or result.get("published") is True
-                or result.get("send") is True
-                or result.get("sent") is True
-                or result.get("auto_publish") is True
-                or result.get("autopost") is True
-                or result.get("approval_required") is False
+                any(key in result and result[key] is not False for key in publish_flags)
+                or ("approval_required" in result and result["approval_required"] is not True)
             ):
                 return TeamResult("blocked_by_publishing_gate", outputs, {}, True, False, revision_round)
         last_outputs = outputs

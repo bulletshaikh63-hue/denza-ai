@@ -46,6 +46,20 @@ class AgentTeamTests(unittest.TestCase):
         self.assertEqual(result.status, "ready_for_human_approval")
         self.assertEqual(len(calls), 10)
 
+    def test_publisher_rejects_coercive_flag_values(self):
+        for unsafe in (
+            {"publish": "true"}, {"publish": 1}, {"published": "false"},
+            {"autopost": "no"}, {"send": 0}, {"approval_required": "true"},
+            {"approval_required": 1}, {"approval_required": None},
+        ):
+            with self.subTest(unsafe=unsafe):
+                agents, judges, _ = self.providers()
+                agents["publisher"] = lambda payload, value=unsafe: {"status": "ok", **value}
+                result = run_denza_team({"topic": "test"}, agents=agents, judges=judges)
+                self.assertEqual(result.status, "blocked_by_publishing_gate")
+                self.assertTrue(result.human_approval_required)
+                self.assertFalse(result.published)
+
     def test_missing_provider_fails_closed(self):
         agents, judges, _ = self.providers()
         del agents["editor"]
