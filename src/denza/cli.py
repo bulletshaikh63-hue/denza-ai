@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import sys
 
 from .pipeline import handle_control, listen_telegram, load_queue, run_pipeline, sync_dashboard
@@ -18,6 +19,29 @@ def main(argv=None):
     p_run.add_argument("--mode", type=str, default="", choices=["", "approve", "auto"])
     p_run.add_argument("--force", action="store_true")
     p_run.add_argument("--page-id", type=str, default="", help="Use an isolated saved page style profile")
+
+    p_video = sub.add_parser("process-video", help="Process a local long video into review clips")
+    p_video.add_argument("--input", required=True)
+    p_video.add_argument("--output", default="output/clips")
+    p_video.add_argument("--max-clips", type=int, default=5)
+    p_video.add_argument("--min-seconds", type=float, default=20)
+    p_video.add_argument("--max-seconds", type=float, default=60)
+    p_video.add_argument("--language", default="")
+
+    p_create_job = sub.add_parser("create-video-job", help="Create a persistent long-video worker queue record")
+    p_create_job.add_argument("--job-id", required=True)
+    p_create_job.add_argument("--source-url", required=True)
+    p_create_job.add_argument("--max-clips", type=int, default=5)
+
+    p_status = sub.add_parser("job-status", help="Update a persistent cloud video job record")
+    p_status.add_argument("--job-id", required=True)
+    p_status.add_argument("--status", required=True, choices=["running", "processing", "completed", "failed"])
+    p_status.add_argument("--details", default="{}")
+
+    p_validate = sub.add_parser("validate-job-source", help="Verify worker source matches the persistent queue record")
+    p_validate.add_argument("--job-id", required=True)
+    p_validate.add_argument("--source-url", required=True)
+    p_validate.add_argument("--source-field", choices=["source_url"], default="source_url")
 
     p_ctl = sub.add_parser("control", help="Approve / reject / regenerate a job")
     p_ctl.add_argument("--action", type=str, default="")
@@ -53,6 +77,49 @@ def main(argv=None):
             print("control needs --action and --job-id (or --payload JSON)")
             sys.exit(2)
         print(handle_control(action, job_id))
+    elif args.cmd == "process-video":
+        from .long_video import create_long_video_clips
+        try:
+            result = create_long_video_clips(args.input, args.output, max_clips=args.max_clips,
+                min_clip_seconds=args.min_seconds, max_clip_seconds=args.max_seconds,
+                language=args.language or None)
+        except Exception as exc:
+            print(f"Video processing failed: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+    elif args.cmd == "create-video-job":
+        from .job_queue import create_job_record
+        try:
+            record = create_job_record(args.job_id, args.source_url,
+                os.environ.get("GITHUB_REPOSITORY", ""), os.environ.get("GITHUB_TOKEN", ""),
+                os.environ.get("GITHUB_REF_NAME", "main"), {"max_clips": args.max_clips})
+        except Exception as exc:
+            print(f"Could not create video job: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(json.dumps(record, ensure_ascii=False, indent=2))
+    elif args.cmd == "job-status":
+        from .job_queue import update_job_record
+        try:
+            details = json.loads(args.details or "{}")
+            if not isinstance(details, dict):
+                raise ValueError("--details must be a JSON object")
+            record = update_job_record(args.job_id, args.status,
+                os.environ.get("GITHUB_REPOSITORY", ""), os.environ.get("GITHUB_TOKEN", ""),
+                os.environ.get("GITHUB_REF_NAME", "main"), details)
+        except Exception as exc:
+            print(f"Could not update video job status: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(json.dumps(record, ensure_ascii=False, indent=2))
+    elif args.cmd == "validate-job-source":
+        from .job_queue import validate_job_source
+        try:
+            record = validate_job_source(args.job_id, args.source_url,
+                os.environ.get("GITHUB_REPOSITORY", ""), os.environ.get("GITHUB_TOKEN", ""),
+                os.environ.get("GITHUB_REF_NAME", "main"), args.source_field)
+        except Exception as exc:
+            print(f"Could not validate video job source: {exc}", file=sys.stderr)
+            sys.exit(1)
+        print(json.dumps({"job_id": record["job_id"], "source_valid": True}, ensure_ascii=False))
     elif args.cmd == "carousel":
         try:
             draft, provider = generate_carousel_draft(args.topic, slide_count=args.slides, language=args.language)

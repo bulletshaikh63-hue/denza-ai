@@ -1,0 +1,113 @@
+name: Denza Long Video Worker
+run-name: Denza video ${{ inputs.job_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: "Persistent queue job ID created by the Denza dashboard"
+        required: true
+        type: string
+      video_url:
+        description: "HTTPS GitHub Release asset URL (MP4/MOV/MKV/WebM, max 500 MB)"
+        required: true
+        type: string
+      language:
+        description: "Transcription language code; blank enables auto-detection"
+        required: false
+        type: string
+        default: ""
+      max_clips:
+        description: "Maximum number of review clips"
+        required: true
+        type: choice
+        options: ["1", "2", "3", "4", "5"]
+        default: "5"
+
+permissions:
+  contents: write
+
+jobs:
+  process:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install FFmpeg and transcription dependencies
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y ffmpeg fonts-dejavu-core fonts-noto-core
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt faster-whisper opencv-python-headless
+      - name: Create persistent queued job record
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VIDEO_URL: ${{ inputs.video_url }}
+          MAX_CLIPS: ${{ inputs.max_clips }}
+        run: |
+          python -m denza.cli create-video-job --job-id "${{ inputs.job_id }}" --source-url "$VIDEO_URL" --max-clips "$MAX_CLIPS"
+      - name: Mark queued job as running
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status running --details '{"run_id": ${{ github.run_id }}}'
+      - name: Verify source belongs to queued job
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VIDEO_URL: ${{ inputs.video_url }}
+        run: |
+          python -m denza.cli validate-job-source --job-id "${{ inputs.job_id }}" --source-url "$VIDEO_URL" --source-field source_url
+      - name: Download validated source video
+        env:
+          VIDEO_URL: ${{ inputs.video_url }}
+        run: |
+          PYTHONPATH=src python - <<'PY'
+          import os
+          from pathlib import Path
+          from urllib.parse import urlparse
+          from denza.video_worker import download_release_video
+          suffix = Path(urlparse(os.environ["VIDEO_URL"]).path).suffix.lower()
+          source = download_release_video(os.environ["VIDEO_URL"], Path("worker-input") / ("source" + suffix))
+          print("Source downloaded:", source)
+          PY
+      - name: Mark job as processing
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status processing
+      - name: Generate transcript, clips and captions
+        env:
+          PYTHONPATH: src
+          VIDEO_LANGUAGE: ${{ inputs.language }}
+          MAX_CLIPS: ${{ inputs.max_clips }}
+        run: |
+          SOURCE="$(find worker-input -type f | head -n 1)"
+          python -m denza.cli process-video --input "$SOURCE" --output output/clips --max-clips "$MAX_CLIPS" --language "$VIDEO_LANGUAGE"
+      - name: Upload Clips Library review artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: denza-clips-${{ github.run_number }}
+          path: output/clips/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Mark job completed
+        if: success()
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status completed --details '{"run_id": ${{ github.run_id }}, "artifact_name": "denza-clips-${{ github.run_number }}"}'
+      - name: Mark job failed
+        if: failure()
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python -m denza.cli job-status --job-id "${{ inputs.job_id }}" --status failed --details '{"run_id": ${{ github.run_id }}, "failure": "A workflow step failed"}'
