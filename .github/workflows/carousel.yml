@@ -3,12 +3,18 @@ name: Denza Carousel Studio
 on:
   workflow_dispatch:
     inputs:
-      topic:
-        description: "Carousel topic"
+      stage:
+        description: "Generate a draft or render an explicitly approved draft"
         required: true
+        type: choice
+        options: [draft, render]
+        default: draft
+      topics:
+        description: "One to five topics, one per line"
+        required: false
         type: string
       slides:
-        description: "Number of slides"
+        description: "Number of slides per carousel"
         required: true
         type: choice
         options: ["4", "5", "6", "7", "8", "9", "10"]
@@ -25,14 +31,40 @@ on:
         type: choice
         options: [midnight, paper, mint]
         default: midnight
+      style_preset:
+        description: "Copy and visual style preset"
+        required: true
+        type: choice
+        options: [editorial, bold, minimal]
+        default: editorial
+      caption_style:
+        description: "Caption writing style"
+        required: true
+        type: choice
+        options: [balanced, concise, storytelling, educational]
+        default: balanced
+      analysis_brief:
+        description: "Audience insight and content brief"
+        required: false
+        type: string
+      source_run_id:
+        description: "Successful draft workflow run ID (render stage only)"
+        required: false
+        type: string
+      approved:
+        description: "Confirm human approval before rendering"
+        required: true
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  create-carousel:
+  carousel:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -44,22 +76,101 @@ jobs:
           sudo apt-get install -y fonts-dejavu-core fonts-noto-core
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
-      - name: Generate and quality-check carousel
+
+      - name: Validate human approval and source draft
+        if: inputs.stage == 'render'
+        env:
+          APPROVED: ${{ inputs.approved }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        run: |
+          if [ "$APPROVED" != "true" ]; then
+            echo "::error::Human approval is required before carousel rendering."
+            exit 1
+          fi
+          if ! [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]]; then
+            echo "::error::A valid source draft run ID is required."
+            exit 1
+          fi
+
+      - name: Verify the approved source run and draft artifact
+        if: inputs.stage == 'render'
+        uses: actions/github-script@v7
+        env:
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+        with:
+          script: |
+            const runId = Number(process.env.SOURCE_RUN_ID);
+            const run = await github.rest.actions.getWorkflowRun({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId
+            });
+            if (run.data.path !== '.github/workflows/carousel.yml' ||
+                run.data.event !== 'workflow_dispatch' ||
+                run.data.status !== 'completed' ||
+                run.data.conclusion !== 'success' ||
+                run.data.head_sha !== context.sha) {
+              core.setFailed('Source must be a successful draft run from this workflow and exact commit.');
+              return;
+            }
+            const artifacts = await github.rest.actions.listWorkflowRunArtifacts({
+              owner: context.repo.owner, repo: context.repo.repo, run_id: runId
+            });
+            if (!(artifacts.data.artifacts || []).some(a => a.name === 'denza-carousel-draft' && !a.expired)) {
+              core.setFailed('The source run does not contain an active approval-required draft artifact.');
+            }
+
+      - name: Download approved draft artifact
+        if: inputs.stage == 'render'
+        uses: actions/download-artifact@v4
+        with:
+          name: denza-carousel-draft
+          path: output/carousel-draft
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.source_run_id }}
+
+      - name: Generate approval-required drafts
+        if: inputs.stage == 'draft'
         env:
           PYTHONPATH: src
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          TOPIC: ${{ inputs.topic }}
+          TOPICS: ${{ inputs.topics }}
           SLIDES: ${{ inputs.slides }}
           LANGUAGE: ${{ inputs.language }}
           THEME: ${{ inputs.theme }}
+          STYLE_PRESET: ${{ inputs.style_preset }}
+          CAPTION_STYLE: ${{ inputs.caption_style }}
+          ANALYSIS_BRIEF: ${{ inputs.analysis_brief }}
         run: |
-          python -m denza.cli carousel --topic "$TOPIC" --slides "$SLIDES" --language "$LANGUAGE" --theme "$THEME" --output output/carousels
-      - name: Upload carousel exports
+          python -m denza.cli carousel --stage draft --batch-topics "$TOPICS" \
+            --slides "$SLIDES" --language "$LANGUAGE" --theme "$THEME" \
+            --style-preset "$STYLE_PRESET" --caption-style "$CAPTION_STYLE" \
+            --analysis-brief "$ANALYSIS_BRIEF"
+
+      - name: Upload approval-required draft
+        if: inputs.stage == 'draft'
         uses: actions/upload-artifact@v4
         with:
-          name: denza-carousel-${{ github.run_number }}
+          name: denza-carousel-draft
+          path: output/carousel-drafts/drafts.json
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Render only after explicit human approval
+        if: inputs.stage == 'render' && inputs.approved == true
+        env:
+          PYTHONPATH: src
+        run: |
+          python -m denza.cli carousel --stage render --approved \
+            --draft-file output/carousel-draft/drafts.json \
+            --output output/carousels
+
+      - name: Upload rendered PNG, ZIP and integrity manifests
+        if: inputs.stage == 'render' && inputs.approved == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: denza-carousel-export
           path: |
             output/carousels/**/*.png
             output/carousels/**/*.zip

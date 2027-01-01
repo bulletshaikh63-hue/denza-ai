@@ -1,6 +1,6 @@
 import unittest
 
-from denza.carousel import CarouselDraftError, create_carousel_draft
+from denza.carousel import CarouselDraftError, create_carousel_draft, generate_carousel_draft
 
 
 class CarouselDraftTests(unittest.TestCase):
@@ -67,6 +67,29 @@ class CarouselDraftTests(unittest.TestCase):
         with self.assertRaises(CarouselDraftError):
             create_carousel_draft("Topic", generator=lambda *_: long_copy, slide_count=10)
 
+
+    def test_provider_receives_analysis_brief_style_and_caption_preferences(self):
+        captured = {}
+        def provider(system, user, temperature=0.35, max_tokens=2600):
+            captured["user"] = user
+            return {"slides": self.slides}, "gemini"
+        draft, provider_name = generate_carousel_draft(
+            "Solar energy basics", analysis_brief="Audience is new learners.",
+            style_preset="minimal", caption_style="concise", provider_call=provider,
+        )
+        self.assertEqual(provider_name, "gemini")
+        self.assertEqual(draft.status, "approval_required")
+        self.assertIn("Audience is new learners.", captured["user"])
+        self.assertIn("Style preset: minimal", captured["user"])
+        self.assertIn("Caption style: concise", captured["user"])
+
+    def test_provider_preferences_are_validated(self):
+        with self.assertRaises(CarouselDraftError):
+            generate_carousel_draft("Topic", style_preset="copycat", provider_call=lambda *_a, **_k: ({}, "gemini"))
+        with self.assertRaises(CarouselDraftError):
+            generate_carousel_draft("Topic", caption_style="viral", provider_call=lambda *_a, **_k: ({}, "gemini"))
+        with self.assertRaises(CarouselDraftError):
+            generate_carousel_draft("Topic", analysis_brief="x" * 1201, provider_call=lambda *_a, **_k: ({}, "gemini"))
 
 if __name__ == "__main__":
     unittest.main()

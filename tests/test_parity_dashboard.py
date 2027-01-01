@@ -24,12 +24,17 @@ class ParityDashboardTests(unittest.TestCase):
         self.assertIn("Imported metrics stay in this browser only", html)
         self.assertIn("no live platform API is claimed", html)
 
-    def test_carousel_runs_surface_successful_export_artifacts(self):
+    def test_carousel_runs_surface_approval_preview_and_download_actions(self):
         js = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
-        self.assertIn("/actions/runs/' + encodeURIComponent(String(r.id)) + '/artifacts", js)
-        self.assertIn("Export ready:", js)
-        self.assertIn("artifact.expires_at", js)
-        self.assertIn("no downloadable artifact is currently listed", js)
+        self.assertIn("/actions/runs/' +", js)
+        self.assertIn("encodeURIComponent(String(run.id)) + '/artifacts?per_page=10", js)
+        self.assertIn("denza-carousel-draft", js)
+        self.assertIn("denza-carousel-export", js)
+        self.assertIn("Approve &amp; Render", js)
+        self.assertIn("Preview &amp; Verify", js)
+        self.assertIn("Download ZIP", js)
+        self.assertIn("/actions/artifacts/' + encodeURIComponent(String(artifactId)) + '/zip", js)
+        self.assertIn("function verifyCarouselArtifact", js)
 
     def test_media_processing_requires_explicit_rights_attestation(self):
         html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")

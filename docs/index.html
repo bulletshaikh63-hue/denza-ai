@@ -394,13 +394,21 @@
           <div class="section-head">
             <div>
               <h2 id="carousel-heading" class="page-title">Carousel Studio</h2>
-              <p class="page-sub">Topic se branded 1080×1350 carousel drafts, PNG slides aur ZIP export.</p>
+              <p class="page-sub">Draft → human approval → PNG/ZIP render. Preview aur integrity check yahin dashboard mein.</p>
             </div>
           </div>
           <form id="carousel-form" class="panel form-panel" novalidate>
             <label class="field">
               <span>Carousel topic</span>
-              <input type="text" id="carousel-topic" class="input" maxlength="200" required placeholder="e.g. 5 AI tools for students" />
+              <input type="text" id="carousel-topic" class="input" maxlength="500" placeholder="Single topic (optional when batch topics are entered)" />
+            </label>
+            <label class="field">
+              <span>Batch topics — one per line, maximum five</span>
+              <textarea id="carousel-topics" class="input" rows="3" maxlength="2500" placeholder="AI study tools&#10;How solar energy works&#10;Digital safety basics"></textarea>
+            </label>
+            <label class="field">
+              <span>Analysis brief / audience insight</span>
+              <textarea id="carousel-analysis-brief" class="input" rows="2" maxlength="1200" placeholder="Audience: beginner creators. Goal: explain practical steps with evidence."></textarea>
             </label>
             <div class="form-grid-2">
               <label class="field">
@@ -421,6 +429,18 @@
                   <option value="midnight">Midnight</option><option value="paper">Paper</option><option value="mint">Mint</option>
                 </select>
               </label>
+              <label class="field">
+                <span>Style preset</span>
+                <select id="carousel-style-preset" class="input">
+                  <option value="editorial">Editorial</option><option value="bold">Bold</option><option value="minimal">Minimal</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Caption style</span>
+                <select id="carousel-caption-style" class="input">
+                  <option value="balanced">Balanced</option><option value="concise">Concise</option><option value="storytelling">Storytelling</option><option value="educational">Educational</option>
+                </select>
+              </label>
             </div>
             <button type="submit" class="btn btn-primary btn-lg" id="carousel-submit-btn">
               <svg class="ico"><use href="#i-zap"></use></svg><span>Generate Carousel</span>
@@ -429,8 +449,9 @@
           </form>
           <div class="panel">
             <h3 class="block-title">Export workflow</h3>
-            <p class="job-meta">Denza cloud par copy generate, quality-check aur PNG/ZIP render hoga. Export GitHub Actions artifact mein milega. Har slide ko publish se pehle review karna zaroori hai.</p>
+            <p class="job-meta">Pehle draft aur quality report banta hai. Render tabhi chalega jab tum Approve & Render select karoge. Publishing is workflow ka hissa nahi hai.</p>
             <div id="carousel-runs-list" class="runs-list"></div>
+            <div id="carousel-preview-list" class="carousel-preview-list" aria-live="polite"></div>
           </div>
         </section>
 

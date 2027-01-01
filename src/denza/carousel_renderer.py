@@ -299,6 +299,8 @@ def render_carousel(
             for index, path in enumerate(paths)
         ],
     }
+    canonical_manifest = json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    manifest["manifest_sha256"] = hashlib.sha256(canonical_manifest.encode("utf-8")).hexdigest()
     manifest_path.write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",

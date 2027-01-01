@@ -10,6 +10,27 @@ class DashboardParityTests(unittest.TestCase):
             self.assertIn('data-tab="' + tab + '"', html)
             self.assertIn('id="view-' + tab + '"', html)
 
+    def test_carousel_dashboard_has_batch_approval_preview_and_download(self):
+        html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
+        app = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github" / "workflows" / "carousel.yml").read_text(encoding="utf-8")
+        self.assertIn('id="carousel-topics"', html)
+        self.assertIn('id="carousel-analysis-brief"', html)
+        self.assertIn('id="carousel-style-preset"', html)
+        self.assertIn('id="carousel-caption-style"', html)
+        self.assertIn('id="carousel-preview-list"', html)
+        self.assertIn("stage: 'draft'", app)
+        self.assertIn("stage: 'render', source_run_id", app)
+        self.assertIn("data-carousel-approve", app)
+        self.assertIn("data-carousel-preview", app)
+        self.assertIn("data-carousel-download", app)
+        self.assertIn("function verifyCarouselArtifact", app)
+        self.assertIn("100 * 1024 * 1024", app)
+        self.assertIn("source_run_id", workflow)
+        self.assertIn("actions/download-artifact@v4", workflow)
+        self.assertIn("inputs.approved == true", workflow)
+        self.assertIn("--stage render --approved", workflow)
+
     def test_calendar_exposes_persisted_approval_audit(self):
         html = (ROOT / "docs" / "index.html").read_text(encoding="utf-8")
         app = (ROOT / "docs" / "app.js").read_text(encoding="utf-8")

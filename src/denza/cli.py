@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from .pipeline import handle_control, listen_telegram, load_queue, run_pipeline, sync_dashboard
-from .carousel import CarouselDraftError, generate_carousel_draft
+from .carousel import CarouselDraftError, create_carousel_draft, generate_carousel_draft
 from .carousel_qc import evaluate_carousel_draft
 from .carousel_renderer import render_carousel
 
@@ -93,11 +93,18 @@ def main(argv=None):
     p_ctl.add_argument("--job-id", type=str, default="")
     p_ctl.add_argument("--payload", type=str, default="")
 
-    p_carousel = sub.add_parser("carousel", help="Generate an approval-required carousel draft")
-    p_carousel.add_argument("--topic", type=str, required=True)
+    p_carousel = sub.add_parser("carousel", help="Generate a draft or render an explicitly approved carousel")
+    p_carousel.add_argument("--stage", choices=["draft", "render"], default="draft")
+    p_carousel.add_argument("--topic", type=str, default="")
+    p_carousel.add_argument("--batch-topics", type=str, default="", help="Newline-separated batch of up to five topics")
     p_carousel.add_argument("--slides", type=int, default=6)
     p_carousel.add_argument("--language", choices=["hinglish", "hindi", "english"], default="hinglish")
     p_carousel.add_argument("--theme", choices=["midnight", "paper", "mint"], default="midnight")
+    p_carousel.add_argument("--style-preset", choices=["editorial", "bold", "minimal"], default="editorial")
+    p_carousel.add_argument("--caption-style", choices=["balanced", "concise", "storytelling", "educational"], default="balanced")
+    p_carousel.add_argument("--analysis-brief", type=str, default="")
+    p_carousel.add_argument("--draft-file", type=str, default="")
+    p_carousel.add_argument("--approved", action="store_true", help="Explicit human approval for the render stage")
     p_carousel.add_argument("--output", type=str, default="output/carousels")
     p_carousel.add_argument("--asset-map", type=str, default="{}", help="JSON object mapping 1-based slide numbers to registered asset IDs")
 
@@ -351,33 +358,103 @@ def main(argv=None):
             sys.exit(2)
     elif args.cmd == "carousel":
         try:
-            draft, provider = generate_carousel_draft(args.topic, slide_count=args.slides, language=args.language)
-            qc = evaluate_carousel_draft(draft)
-            if not qc["passed"]:
-                print(json.dumps({"status": "approval_required", "qc": qc, "rendered": False}, ensure_ascii=False, indent=2))
-                sys.exit(3)
-            from .carousel_assets import get_carousel_asset
             from .util import root_dir
-            try:
-                asset_map = json.loads(args.asset_map)
-            except json.JSONDecodeError as exc:
-                raise ValueError("--asset-map must be a JSON object") from exc
-            if not isinstance(asset_map, dict):
-                raise ValueError("--asset-map must be a JSON object")
+            from .carousel_assets import get_carousel_asset
             root = root_dir()
-            slide_assets = {}
-            for slide_number, asset_id in asset_map.items():
-                index = int(slide_number)
-                record = get_carousel_asset(root, asset_id)
-                record["path"] = str(root / record["path"])
-                slide_assets[index] = record
-            result = render_carousel(draft, args.output, theme=args.theme, slide_assets=slide_assets)
-            print(json.dumps({"status": draft.status, "qc": qc, "provider": provider, "topic": draft.topic,
-                              "slides": [str(path) for path in result.slide_paths],
-                              "archive": str(result.archive_path), "manifest": str(result.manifest_path),
-                              "resolution": f"{result.width}x{result.height}"}, ensure_ascii=False, indent=2))
-        except (CarouselDraftError, ValueError, OSError) as exc:
-            print(f"Carousel draft failed: {exc}", file=sys.stderr)
+            if args.stage == "draft":
+                topics = ([args.topic.strip()] if args.topic.strip() else []) + [
+                    item.strip() for item in args.batch_topics.splitlines() if item.strip()
+                ]
+                if not topics or len(topics) > 5 or any(len(item) < 3 or len(item) > 500 for item in topics):
+                    raise ValueError("Provide 1 to 5 topics, each 3 to 500 characters.")
+                if len({item.casefold() for item in topics}) != len(topics):
+                    raise ValueError("Batch topics must be unique.")
+                if len(args.analysis_brief.strip()) > 1200:
+                    raise ValueError("Analysis brief must be at most 1200 characters.")
+                drafts = []
+                for index, topic in enumerate(topics, start=1):
+                    draft, provider = generate_carousel_draft(
+                        topic, slide_count=args.slides, language=args.language,
+                        analysis_brief=args.analysis_brief, style_preset=args.style_preset,
+                        caption_style=args.caption_style,
+                    )
+                    qc = evaluate_carousel_draft(draft)
+                    if not qc["passed"]:
+                        raise ValueError(f"Carousel draft {index} did not pass quality checks; review or regenerate.")
+                    drafts.append({
+                        "id": f"carousel-{index:02d}", "topic": draft.topic,
+                        "provider": provider, "status": "approval_required", "qc": qc,
+                        "style_preset": args.style_preset, "caption_style": args.caption_style,
+                        "analysis_brief": args.analysis_brief.strip(), "theme": args.theme,
+                        "slides": [{"title": slide.title, "body": slide.body, "visual_hint": slide.visual_hint}
+                                   for slide in draft.slides],
+                    })
+                output = Path("output/carousel-drafts")
+                output.mkdir(parents=True, exist_ok=True)
+                draft_path = output / "drafts.json"
+                draft_path.write_text(json.dumps({
+                    "schema_version": 1, "status": "approval_required", "drafts": drafts,
+                }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                print(json.dumps({
+                    "status": "approval_required", "draft_count": len(drafts),
+                    "draft_file": str(draft_path), "rendered": False,
+                    "publishing_performed": False,
+                }, ensure_ascii=False, indent=2))
+            else:
+                if args.approved is not True:
+                    raise ValueError("Render stage requires explicit --approved human confirmation.")
+                if not args.draft_file:
+                    raise ValueError("--draft-file is required for the approved render stage.")
+                payload = json.loads(Path(args.draft_file).read_text(encoding="utf-8"))
+                if (not isinstance(payload, dict) or payload.get("schema_version") != 1
+                        or payload.get("status") != "approval_required"
+                        or not isinstance(payload.get("drafts"), list)
+                        or not 1 <= len(payload["drafts"]) <= 5):
+                    raise ValueError("Draft artifact schema or approval state is invalid.")
+                try:
+                    asset_map = json.loads(args.asset_map)
+                except json.JSONDecodeError as exc:
+                    raise ValueError("--asset-map must be a JSON object") from exc
+                if not isinstance(asset_map, dict):
+                    raise ValueError("--asset-map must be a JSON object")
+                rendered = []
+                for record in payload["drafts"]:
+                    if (not isinstance(record, dict) or record.get("status") != "approval_required"
+                            or not isinstance(record.get("id"), str)
+                            or not re.fullmatch(r"carousel-\d{2}", record["id"])):
+                        raise ValueError("Every batch draft must have a safe ID and approval_required state.")
+                    slides_data = record.get("slides")
+                    if not isinstance(slides_data, list) or not 3 <= len(slides_data) <= 10:
+                        raise ValueError("Draft slide data is invalid.")
+                    draft = create_carousel_draft(
+                        record.get("topic"), generator=lambda _topic, _count: slides_data,
+                        slide_count=len(slides_data),
+                    )
+                    qc = evaluate_carousel_draft(draft)
+                    if not qc["passed"]:
+                        raise ValueError("A draft failed the quality gate during approval.")
+                    slide_assets = {}
+                    for slide_number, asset_id in asset_map.items():
+                        index = int(slide_number)
+                        asset = get_carousel_asset(root, asset_id)
+                        asset["path"] = str(root / asset["path"])
+                        slide_assets[index] = asset
+                    target = Path(args.output) / record["id"]
+                    result = render_carousel(
+                        draft, target, theme=record.get("theme", args.theme), slide_assets=slide_assets
+                    )
+                    rendered.append({
+                        "id": record["id"], "topic": draft.topic, "provider": record.get("provider"),
+                        "qc": qc, "slides": [str(path) for path in result.slide_paths],
+                        "archive": str(result.archive_path), "manifest": str(result.manifest_path),
+                        "resolution": f"{result.width}x{result.height}",
+                    })
+                print(json.dumps({
+                    "status": "rendered_for_review", "approved": True, "items": rendered,
+                    "publishing_performed": False,
+                }, ensure_ascii=False, indent=2))
+        except (CarouselDraftError, ValueError, OSError, KeyError, TypeError, json.JSONDecodeError) as exc:
+            print(f"Carousel workflow failed: {exc}", file=sys.stderr)
             sys.exit(2)
     elif args.cmd == "listen":
         listen_telegram()
