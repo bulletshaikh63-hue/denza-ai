@@ -87,6 +87,7 @@ jobs:
           VERSION_CODE=$("$APKANALYZER" manifest version-code "$APK")
           test "$PACKAGE_ID" = 'com.denza.ai'
           test "$VERSION_CODE" -gt 0
+          export VERSION_CODE
           "$APKSIGNER" verify --verbose "$APK"
           APK_BYTES=$(stat -c%s "$APK")
           test "$APK_BYTES" -gt 100000
